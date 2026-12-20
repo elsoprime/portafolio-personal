@@ -28,6 +28,39 @@ test.describe('home', () => {
     }
   });
 
+  test('Sobre mí shows the whoami block and three terminal cards', async ({ page }) => {
+    await page.goto('/');
+    const about = page.locator('#sobre-mi');
+    await expect(about.getByRole('heading', { level: 2, name: 'Sobre mí' })).toBeVisible();
+    const summary = about.locator('dl[aria-label="Resumen"]');
+    await expect(summary.locator('dt')).toContainText(['rol', 'base', 'enfoque']);
+    await expect(summary).toContainText('desarrollador full stack');
+    await expect(summary).toContainText('Ancud, Chiloé');
+    await expect(summary).toContainText('código + diseño');
+    await expect(about.locator('.solve > li')).toHaveCount(3);
+    await expect(about.locator('.solve .term-bar')).toHaveCount(3);
+  });
+
+  test('the portrait, when published, lives in Sobre mí with its alt text', async ({ page }) => {
+    await page.goto('/');
+    const portrait = page.locator('#sobre-mi .about-portrait img');
+    if ((await portrait.count()) > 0) {
+      await expect(portrait).toHaveAttribute('alt', /^Retrato de /);
+      await expect(page.locator('.about-portrait figcaption')).toHaveText('~/retrato.png');
+    }
+    await expect(page.locator('.hero .about-portrait')).toHaveCount(0);
+  });
+
+  test('the photo gallery shows only when there are photos, each with alt text', async ({ page }) => {
+    await page.goto('/');
+    const shots = page.locator('#sobre-mi .gallery .shot img');
+    const count = await shots.count();
+    await expect(page.locator('#fotos')).toHaveCount(count > 0 ? 1 : 0);
+    for (let index = 0; index < count; index += 1) {
+      await expect(shots.nth(index)).toHaveAttribute('alt', /\S/);
+    }
+  });
+
   test('the navbar anchors scroll to their section', async ({ page }) => {
     await page.goto('/');
     await page.locator('nav[aria-label="Principal"] a', { hasText: 'Stack' }).click();
