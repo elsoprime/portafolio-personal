@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { HeroScene } from '@/components/hero-scene';
 import type { Profile } from '@/types/content';
 import { AncudClock } from '@/components/ancud-clock';
 import { formatClock, getAncudClock } from '@/lib/ancud-time';
@@ -6,21 +7,30 @@ import { cssVars } from '@/lib/css-vars';
 import { WEATHER_LABELS, type Weather } from '@/lib/weather';
 
 /**
- * Static hero. The 3D scene (T10) mounts into `.stage`; until then the sky gradient stays.
+ * Hero. Copy is server-rendered (it is the LCP); the 3D scene mounts into `.stage` after first paint, and the CSS sky is its poster and fallback.
  * The portrait does not live here: it belongs to Sobre mí (S7).
  */
 export function Hero({ profile, weather }: { profile: Profile; weather: Weather | null }) {
   const initialClock = formatClock(getAncudClock(new Date()));
   return (
     <section className='hero' id='hero' aria-labelledby='hero-name'>
-      <div className='sky' aria-hidden='true' />
+      <div className='sky' aria-hidden='true'>
+        <div className='stars' />
+        <div className='cloud c1' />
+        <div className='cloud c2' />
+        <div className='cloud c3' />
+        <div className='sun' />
+        <div className='moon' />
+      </div>
       <div className='glow-layer' aria-hidden='true'>
         <div className='glow glow-primary' />
         <div className='glow glow-accent' />
       </div>
 
-      {/* Mount point for the 3D scene (T10). */}
-      <div className='stage' id='escena' data-scene-mount='' />
+      {/* Mount point of the 3D scene: HeroScene loads WebGL after first paint; the CSS poster above is the fallback. */}
+      <div className='stage' id='escena' data-scene-mount=''>
+        <HeroScene weather={weather ? { state: weather.state, sunrise: weather.sunrise, sunset: weather.sunset } : null} />
+      </div>
 
       <div className='hero-scrim' aria-hidden='true' />
 

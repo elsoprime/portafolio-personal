@@ -17,7 +17,7 @@ export async function SiteFrame({ children }: { children: React.ReactNode }) {
       <main id='inicio'>{children}</main>
       <footer>
         <span>{'</>'} Construido y diseñado por {profile.displayName}</span>
-        <span>Desde Ancud, Chiloé</span>
+        <span>Desde Ancud, Chiloé · escena 3D inspirada en Chiloé, hecha a mano con WebGL</span>
         {weather ? (
           <span>
             Clima:{' '}
