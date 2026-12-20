@@ -22,7 +22,7 @@ const INTROS = {
   projects: 'Cada objeto de esta casa guarda un proyecto. Elige uno para abrirlo:',
   about: 'Quién construye este muelle.',
   gallery: 'Mi hobby es la fotografía. Estas fotos son mías.',
-  contact: 'La radio está encendida. Mi trabajo público y lo que voy construyendo está en GitHub.',
+  contact: 'Mi trabajo público y lo que voy construyendo está en GitHub.',
 } as const;
 
 const NO_PROJECTS = 'Aún no hay proyectos publicados.';
