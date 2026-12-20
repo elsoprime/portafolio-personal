@@ -1,89 +1,6 @@
-export type Project = {
-  id: number;
-  title: string;
-  excerpt: string;
-  tech: string[];
-  category: string;
-  tags: string[];
-  github?: string;
-  live?: string;
-  featured?: boolean;
-};
+import type { Profile } from '@/types/content';
 
-export type Post = {
-  id: number;
-  title: string;
-  excerpt: string;
-  tags: string[];
-  readTime?: number;
-};
-
-export type ProfileSkill = {
-  name: string;
-  level: string;
-  group: string;
-};
-
-export type ProfileEducation = {
-  title: string;
-  institution: string;
-  period: string;
-  highlight: string;
-};
-
-export type Profile = {
-  displayName: string;
-  headline: string;
-  availability: string;
-  heroCommand: string;
-  heroDescription: string;
-  contactEmail: string;
-  githubUrl: string;
-  linkedinUrl: string;
-  solve: string[];
-  skills: ProfileSkill[];
-  education: ProfileEducation;
-  portraitUrl: string;
-  portraitOpacity: number;
-  portraitBlur: number;
-  portraitScale: number;
-  portraitX: number;
-  portraitY: number;
-  maskStop: number;
-};
-
-export const fallbackProjects: Project[] = [
-  {
-    id: 1,
-    title: 'E-Commerce Headless',
-    excerpt:
-      'Plataforma B2B con catálogo dinámico, checkout modular y panel editorial conectado a CMS.',
-    tech: ['Next.js', 'TypeScript', 'Strapi'],
-    category: 'ecommerce',
-    tags: ['web', 'full-stack', 'cms'],
-    featured: true,
-  },
-  {
-    id: 2,
-    title: 'Dashboard de Operaciones',
-    excerpt:
-      'Panel analítico para monitoreo de métricas, alertas y trazabilidad en tiempo real.',
-    tech: ['React', 'PostgreSQL', 'Docker'],
-    category: 'dashboard',
-    tags: ['kpi', 'analytics', 'operaciones'],
-  },
-  {
-    id: 3,
-    title: 'Portal de Contenido',
-    excerpt:
-      'Sitio editorial optimizado para SEO con routing dinámico y publicación desde CMS.',
-    tech: ['App Router', 'ISR', 'SEO'],
-    category: 'website',
-    tags: ['seo', 'contenido'],
-  },
-];
-
-export const fallbackProfile: Profile = {
+export const fallbackProfile: Profile & { portraitUrl: string } = {
   displayName: 'Tu Nombre',
   headline: 'Desarrollador Full-Stack',
   availability: 'Disponible para nuevos retos',
@@ -112,6 +29,8 @@ export const fallbackProfile: Profile = {
     period: '2019 - 2024',
     highlight: 'Enfoque en desarrollo web y arquitectura de software',
   },
+  about: undefined,
+  hobbies: [],
   portraitUrl: '/profile-placeholder.svg',
   portraitOpacity: 0.92,
   portraitBlur: 10,

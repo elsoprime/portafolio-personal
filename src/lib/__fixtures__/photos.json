@@ -1,0 +1,26 @@
+{
+  "data": [
+    {
+      "id": 1,
+      "documentId": "photodoc00000000000000001",
+      "title": "Amanecer en el muelle",
+      "place": "Dalcahue",
+      "alt": "Muelle de madera con bruma al amanecer",
+      "order": 0,
+      "createdAt": "2026-12-20T03:58:14.269Z",
+      "updatedAt": "2026-12-20T03:58:14.269Z",
+      "publishedAt": "2026-12-20T03:58:14.269Z",
+      "image": {
+        "id": 12,
+        "documentId": "mediadoc0000000000000002",
+        "name": "muelle.jpg",
+        "alternativeText": null,
+        "width": 3000,
+        "height": 2000,
+        "formats": null,
+        "url": "/uploads/muelle_b2.jpg"
+      }
+    }
+  ],
+  "meta": { "pagination": { "page": 1, "pageSize": 25, "pageCount": 1, "total": 1 } }
+}
