@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { SiteFrame } from '@/components/layout/site-frame';
 import { ProjectCard } from '@/components/projects/project-card';
 import { Section } from '@/components/section';
-import { categoryLabel, parseCategory } from '@/lib/projects-view';
+import { parseCategory } from '@/lib/project-category';
+import { categoryLabel } from '@/lib/projects-view';
 import { getProjects } from '@/lib/strapi';
 
 export default async function ProyectosPage({

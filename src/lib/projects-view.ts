@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 const CATEGORY_LABELS: Record<string, string> = {
   automation: 'Automatización',
   dashboard: 'Dashboard y analítica',
@@ -14,19 +12,6 @@ const STATUS_TAGS: Record<string, string> = {
   prototipo: 'Prototipo',
   'en-construccion': 'En construcción',
 };
-
-const CategoryParamSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .regex(/^[a-z][a-z_-]{0,39}$/);
-
-/** `?category=` of /proyectos. Anything missing, repeated, malformed or "all" means no filter (null). */
-export function parseCategory(raw: string | string[] | undefined): string | null {
-  const parsed = CategoryParamSchema.safeParse(raw);
-  if (!parsed.success || parsed.data === 'all') return null;
-  return parsed.data;
-}
 
 export function categoryLabel(category: string): string {
   return CATEGORY_LABELS[category] ?? category;

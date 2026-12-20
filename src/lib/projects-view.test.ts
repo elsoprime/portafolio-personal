@@ -1,21 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { categoryLabel, parseCategory, projectBadge, projectInitials } from './projects-view';
-
-describe('parseCategory', () => {
-  it('returns the category in lower case', () => {
-    expect(parseCategory('website')).toBe('website');
-    expect(parseCategory('  Internal_System ')).toBe('internal_system');
-  });
-
-  it('treats a missing, "all", empty, repeated or malformed value as no filter', () => {
-    expect(parseCategory(undefined)).toBeNull();
-    expect(parseCategory('all')).toBeNull();
-    expect(parseCategory('')).toBeNull();
-    expect(parseCategory(['website', 'mobile'])).toBeNull();
-    expect(parseCategory('<script>alert(1)</script>')).toBeNull();
-    expect(parseCategory('a'.repeat(41))).toBeNull();
-  });
-});
+import { categoryLabel, projectBadge, projectInitials } from './projects-view';
 
 describe('categoryLabel', () => {
   it('labels the known categories and falls back to the raw value', () => {
