@@ -1,3 +1,6 @@
+import { HERO_ASSETS } from '@/lib/hero-assets';
+import { phaseWeights } from '@/lib/hero-phase';
+import { HERO_PHASES } from '@/types/hero';
 import { scenePhase, type ScenePhase, type SceneTime } from './ancud-time';
 
 /** Pure helpers of the hero HUD: the "Hora de la escena" slider, its phase names and the hero tone. */
@@ -29,12 +32,23 @@ export function midPhaseLabel(morning: boolean): string {
 
 export type HeroTone = 'light' | 'dark';
 
+const luminance = (hex: string): number => {
+  const channel = (start: number): number => parseInt(hex.slice(start, start + 2), 16) / 255;
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+};
+
+/** How bright the top of the picture is at scene time `t`: the plates' sky colours weighted by how much each render shows. */
+export function skyBrightness(t: number): number {
+  const weights = phaseWeights(t);
+  return HERO_PHASES.reduce((sum, phase) => sum + weights[phase] * luminance(HERO_ASSETS.skyTop[phase]), 0);
+}
+
 /**
- * Colour palette of the hero text for the scene: dark text on a bright day sky, light text from
- * t = 0.3 on (artboard: `theme = t < 0.3 ? 'light' : 'dark'`).
+ * Colour palette of the hero text for the picture: the light palette (dark text) while the sky is bright, the dark palette
+ * (light text) once it is not. It follows the real brightness of the renders (the golden-hour sky is the brightest one).
  */
 export function heroTone(t: number): HeroTone {
-  return t < 0.3 ? 'light' : 'dark';
+  return skyBrightness(t) >= 0.5 ? 'light' : 'dark';
 }
 
 /** The live weather is refreshed this often. */

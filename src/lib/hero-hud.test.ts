@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WEATHER_REFRESH_MS, heroTone, midPhaseLabel, phaseLabel, sceneTimeToSlider, shouldRefreshWeather, sliderToSceneTime } from './hero-hud';
+import { WEATHER_REFRESH_MS, heroTone, midPhaseLabel, phaseLabel, sceneTimeToSlider, shouldRefreshWeather, skyBrightness, sliderToSceneTime } from './hero-hud';
 
 describe('time slider', () => {
   it('maps the slider 0..100 to the scene time 0..1 and names its phase', () => {
@@ -52,11 +52,22 @@ describe('phase labels', () => {
 });
 
 describe('heroTone', () => {
-  it('uses the light palette (dark text) while the sky is bright and the dark palette from t = 0.3', () => {
+  it('follows the brightness of the sky of the renders: dark text by day and at golden hour, light text at night', () => {
     expect(heroTone(0)).toBe('light');
-    expect(heroTone(0.29)).toBe('light');
-    expect(heroTone(0.3)).toBe('dark');
+    expect(heroTone(0.5)).toBe('light');
+    expect(heroTone(0.75)).toBe('light');
     expect(heroTone(1)).toBe('dark');
+  });
+
+  it('switches once, going from day to night', () => {
+    const tones = Array.from({ length: 101 }, (_, i) => heroTone(i / 100));
+    expect(tones.filter((tone, i) => i > 0 && tone !== tones[i - 1])).toHaveLength(1);
+  });
+
+  it('gets darker as the night comes in', () => {
+    expect(skyBrightness(1)).toBeLessThan(skyBrightness(0.5));
+    expect(skyBrightness(0.5)).toBeGreaterThan(0.5);
+    expect(skyBrightness(1)).toBeLessThan(0.5);
   });
 });
 
