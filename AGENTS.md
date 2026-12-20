@@ -14,6 +14,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Zod at every trust boundary**, parsed before use: Strapi responses, Open-Meteo responses, route handler input, URL search params, environment variables, the GLB manifest.
 - **Types come from schemas**: use `z.infer<typeof Schema>`; no hand-written interface duplicating a schema. Domain types live in `src/types`.
 - **No unchecked casts**: no `as` or non-null `!` on external data; use `satisfies` for typed config objects.
+- **Dependencies**: add or upgrade a package only after an advisory check (`npm audit`, license, maintenance) and the owner's approval, with an exact version pin. This includes upgrades suggested by a CLI or framework reminder.
 
 <!-- BEGIN:nextjs-agent-upgrade -->
 
