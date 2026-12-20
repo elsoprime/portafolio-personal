@@ -22,7 +22,7 @@ export async function openHero(page: Page, query = ''): Promise<void> {
 export async function heroImagesLoaded(page: Page): Promise<void> {
   await hud(page).getByRole('slider', { name: 'Hora de la escena' }).focus();
   await expect
-    .poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('#escena img')].filter((img) => img.complete && img.naturalWidth > 0).length), {
+    .poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('#escena .phase img')].filter((img) => img.complete && img.naturalWidth > 0).length), {
       timeout: 30_000,
       message: 'the three backgrounds (day, tarde, night) must load',
     })

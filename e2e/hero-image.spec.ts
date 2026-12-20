@@ -10,7 +10,7 @@ test.describe('hero picture without JavaScript', () => {
 
   test('the server-rendered background of the current time is visible before any JavaScript: one picture, decoded, at full size', async ({ page }) => {
     await page.goto('/');
-    const picture = page.locator('#escena .layer-back img');
+    const picture = page.locator('#escena .layer-back .phase img');
     await expect(picture).toHaveCount(1);
     await expect(picture).toBeVisible();
     expect(await picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
@@ -37,9 +37,9 @@ test.describe('hero picture', () => {
       if (response.request().resourceType() === 'script') scripts.push({ url: response.url(), body: '' });
     });
     await openHero(page, '?hora=dia');
-    await expect(page.locator('#escena .layer-back img')).toHaveCount(1);
+    await expect(page.locator('#escena .layer-back .phase img')).toHaveCount(1);
     await heroImagesLoaded(page);
-    await expect(page.locator('#escena .layer-back img')).toHaveCount(1 + 2);
+    await expect(page.locator('#escena .layer-back .phase img')).toHaveCount(1 + 2);
     expect(scripts.length).toBeGreaterThan(0);
     for (const script of scripts) {
       const response = await page.request.get(script.url);
@@ -145,27 +145,12 @@ test.describe('hero picture', () => {
     expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(5);
   });
 
-  test('the brujos of the lab (D14) cross the sky only in the last quarter of the cycle: absent by day, dusk and early night, flying at the end of the night', async ({ page }) => {
-    await openHero(page, '?hora=dia&clima=despejado');
-    await heroImagesLoaded(page);
-    const legend = page.locator('#escena .coast-legend .legend');
-    const brujos = page.locator('#escena .coast-legend .brujo');
-    const running = (): Promise<number> =>
-      page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect instanceof KeyframeEffect && a.effect.target?.closest('.coast-legend .brujo')).length);
-    await expect(brujos).toHaveCount(2);
-    await expect(legend).toHaveCSS('opacity', '0');
-    await expect.poll(running).toBe(0);
-    const slider = hud(page).getByRole('slider', { name: 'Hora de la escena' });
-    for (const hour of ['50', '70']) {
-      await slider.fill(hour);
-      await expect(legend, `hora ${hour}`).toHaveCSS('opacity', '0');
-    }
-    await slider.fill('90');
-    await expect(legend).toHaveCSS('opacity', '1');
-    await expect.poll(running).toBe(2);
-    // The brujos are the lab's broom figures, drawn in the page: none of the silhouettes of our own remains (D11).
-    const own = await page.evaluate(() => document.querySelectorAll('#escena .night-sky .flyer, #escena [data-figure], #escena [class~="pincoya"], #escena [class~="trauco"]').length);
+  test('the old broom brujos are gone from the coast SVG (S17): the night figures are the cast of hero-myth, and none of our own silhouettes remains (D11)', async ({ page }) => {
+    await openHero(page, '?hora=noche&clima=despejado');
+    await expect(page.locator('#escena .brujo, #escena #marea-brujo, #escena .coast-legend .legend .place')).toHaveCount(0);
+    const own = await page.evaluate(() => document.querySelectorAll('#escena .night-sky, #escena [data-figure], #escena [class~="pincoya"], #escena [class~="trauco"]').length);
     expect(own).toBe(0);
+    await expect(page.locator('#escena .coast-legend .legend')).toHaveCSS('opacity', '1');
   });
 
   test('with reduced motion nothing in the page is animating', async ({ page }) => {
