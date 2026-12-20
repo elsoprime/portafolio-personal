@@ -10,6 +10,7 @@ export function artBoxVars() {
   const cluster = houseCluster(HERO_ASSETS);
   return cssVars({
     '--ar': HERO_ASSETS.width / HERO_ASSETS.height,
+    '--hz': `${((HERO_ASSETS.horizon / HERO_ASSETS.height) * 100).toFixed(2)}%`,
     '--fit': (HERO_FRAMING.houseFit * HERO_ASSETS.width) / (cluster.right - cluster.left),
     '--hx': cluster.center,
     '--fx': HERO_FRAMING.focusX,

@@ -22,13 +22,12 @@ test.describe('home', () => {
     await expect(credit).toHaveCount(weatherShown ? 1 : 0);
   });
 
-  test('the footer credits the boats (Poly by Google, CC-BY 3.0) and says the scene is a Blender render, not WebGL', async ({ page }) => {
+  test('the footer credits the illustration (generated with AI, edited by the owner, D10) and no longer the Poly boats or Blender', async ({ page }) => {
     await page.goto('/');
     const footer = page.locator('footer');
-    await expect(footer).toContainText('Botes: Poly by Google (CC-BY 3.0)');
-    await expect(footer.getByRole('link', { name: 'Poly by Google' })).toHaveAttribute('href', 'https://poly.pizza');
-    await expect(footer).toContainText('renderizada en Blender');
-    await expect(footer).not.toContainText(/webgl|3D/i);
+    await expect(footer).toContainText('Ilustración generada con IA y editada por Esteban Leonardo');
+    await expect(footer).not.toContainText(/Poly|poly\.pizza|Blender|webgl|3D/i);
+    await expect(footer.locator('a[href*="poly"]')).toHaveCount(0);
   });
 
   test('keeps the portrait out of the hero', async ({ page }) => {

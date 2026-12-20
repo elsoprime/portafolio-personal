@@ -124,7 +124,7 @@ describe('runCommand', () => {
     expect(texts('ubicacion')).toEqual([
       'Ancud, Isla Grande de Chiloé, Chile · 41°52′S 73°49′W',
       'Hora en Ancud: 12:01 · Tu hora (Santiago): 12:01 · misma hora que Ancud',
-      'Paisaje inspirado en Chiloé: palafitos de Castro, mar interior y cordillera.',
+      'Paisaje inspirado en Chiloé: palafitos de Castro y mar interior.',
     ]);
     expect(texts('ubicacion', { ...CONTEXT, visitorTime: null })[1]).toBe('Hora en Ancud: 12:01');
   });

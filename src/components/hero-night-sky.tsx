@@ -1,5 +1,6 @@
 import { cssVars } from '@/lib/css-vars';
-import { CALEUCHE_LIGHTS, FLYERS, MYTH_PLACES, ROCK_BOX, SHAPE_BOX, mythBox, nightStars, type Box } from '@/lib/hero-night';
+import { HERO_ASSETS } from '@/lib/hero-assets';
+import { FLYERS, MYTH_PLACES, ROCK_BOX, SHAPE_BOX, mythBox, nightStars, type Box } from '@/lib/hero-night';
 import { ROCK, SILHOUETTES } from '@/lib/myth-paths';
 
 const STARS = nightStars();
@@ -7,22 +8,21 @@ const SILHOUETTE = '#05060b';
 /** A touch lighter than the figures, so the Trauco reads against the rock it hides behind. */
 const ROCK_FILL = '#10141f';
 
-/** A silhouette placed by its bottom centre `(x, y)` in render pixels, drawn `scale` times its viewbox. */
+/** A silhouette placed by its bottom centre `(x, y)` in background pixels, drawn `scale` times its viewbox. */
 const place = (shape: keyof typeof SHAPE_BOX, x: number, y: number, scale: number): string => transform(mythBox(SHAPE_BOX[shape], x, y, scale), scale);
 const transform = (box: Box, scale: number): string => `translate(${box.x.toFixed(1)} ${box.y.toFixed(1)}) scale(${scale})`;
 
 /**
- * The night over the render, as inline SVG in render pixels (it scales with the picture): twinkling stars, a rare shooting
- * star and the mythology of Chiloé (D5): brujo chilote and Voladora crossing the sky, the Caleuche with its lights on the bay,
- * the Pincoya on her rock and the Trauco peeking over another, both on skerries in the bay in front of the horizon. Everything is CSS-animated on its schedule, visible only at night
+ * The night over the background, as inline SVG in background pixels (it scales with the picture): twinkling stars, a rare shooting
+ * star and the mythology of Chiloé (D5): brujo chilote and Voladora crossing the sky, the Pincoya on her rock and the Trauco
+ * peeking over another, both on skerries in the bay in front of the horizon (the Caleuche is part of the coast layer). Everything is CSS-animated on its schedule, visible only at night
  * (`--night`, `[data-fx~=night]`) and hidden with reduced motion. No Imbunche, no broom witches.
  */
 export function HeroNightSky() {
-  const caleuche = MYTH_PLACES.caleuche;
   const pincoya = MYTH_PLACES.pincoya;
   const trauco = MYTH_PLACES.trauco;
   return (
-    <svg className='night-sky' viewBox='0 0 1600 680' preserveAspectRatio='none' aria-hidden='true' focusable='false'>
+    <svg className='night-sky' viewBox={`0 0 ${HERO_ASSETS.width} ${HERO_ASSETS.height}`} preserveAspectRatio='none' aria-hidden='true' focusable='false'>
       <defs>
         <radialGradient id='myth-aura'>
           <stop offset='0' stopColor='#73b3ff' stopOpacity='0.35' />
@@ -60,16 +60,6 @@ export function HeroNightSky() {
             </g>
           </g>
         ))}
-
-        <g className='caleuche' style={cssVars({ '--period': `${caleuche.period}s`, '--offset': `${caleuche.offset}s` })}>
-          <g transform={place('caleuche', 0, caleuche.y, caleuche.scale)}>
-            <ellipse cx='50' cy='30' rx='70' ry='26' fill='url(#myth-aura)' />
-            <path d={SILHOUETTES.caleuche} fill={SILHOUETTE} />
-            {CALEUCHE_LIGHTS.map(([x, y], i) => (
-              <circle className='light' key={i} cx={x} cy={y} r='2.1' style={cssVars({ '--delay': `${(i * 0.37).toFixed(2)}s` })} />
-            ))}
-          </g>
-        </g>
 
         <g className='pincoya' style={cssVars({ '--period': `${pincoya.period}s`, '--offset': `${pincoya.offset}s` })}>
           <ellipse cx={pincoya.x} cy={pincoya.y - 14} rx='22' ry='20' fill='url(#myth-teal)' />

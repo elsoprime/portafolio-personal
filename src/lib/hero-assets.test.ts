@@ -4,10 +4,15 @@ import { describe, expect, it } from 'vitest';
 import { HERO_ASSETS } from '@/lib/hero-assets';
 import { HERO_PHASES } from '@/types/hero';
 
-const PUBLIC_HERO = path.join(process.cwd(), 'public', 'hero');
+const PUBLIC_HERO = path.join(process.cwd(), 'public', 'hero', 'marea');
 
 describe('hero manifest', () => {
-  it('lists four houses inside the render, left to right without overlapping', () => {
+  it('is the 1921 x 819 MAREA background', () => {
+    expect(HERO_ASSETS).toMatchObject({ width: 1921, height: 819 });
+    expect([...HERO_ASSETS.widths]).toEqual([960, 1921]);
+  });
+
+  it('lists four houses inside the background, left to right without overlapping', () => {
     const { houses, width, height } = HERO_ASSETS;
     expect(houses).toHaveLength(4);
     let previousEnd = 0;
@@ -22,21 +27,30 @@ describe('hero manifest', () => {
     }
   });
 
-  it('measures the horizon (where the sea starts) inside the render, under the cordillera peak and above the houses', () => {
-    const top = Math.min(...HERO_ASSETS.houses.map((house) => house.y));
-    expect(HERO_ASSETS.horizon).toBeGreaterThan(HERO_ASSETS.height * 0.3);
-    expect(HERO_ASSETS.horizon).toBeLessThan(top);
+  it('measures the horizon (where the sea starts) in the lower half of the background, above the end of the houses', () => {
+    const bottom = Math.max(...HERO_ASSETS.houses.map((house) => house.y + house.height));
+    expect(HERO_ASSETS.horizon).toBeGreaterThan(HERO_ASSETS.height * 0.55);
+    expect(HERO_ASSETS.horizon).toBeLessThan(HERO_ASSETS.height * 0.75);
+    expect(HERO_ASSETS.horizon).toBeLessThan(bottom);
   });
 
-  it('has every file it promises: plate and front per time of day, windows at night, in each width and format', () => {
-    const names = [...HERO_PHASES.flatMap((phase) => [`plate-${phase}`, `front-${phase}`]), 'windows-night'];
-    for (const name of names) {
+  it('keeps each house box on its own house: the cuts sit where the neighbour\'s annex ends (the red shed to x 999, the yellow porch roof to 1179, the green side shed from 1331)', () => {
+    const [red, yellow, cyan, green] = HERO_ASSETS.houses;
+    expect(red.x + red.width).toBeGreaterThanOrEqual(995);
+    expect(yellow.x + yellow.width).toBeGreaterThanOrEqual(1176);
+    expect(cyan.x + cyan.width).toBeLessThanOrEqual(green.x);
+    expect(green.x).toBeLessThanOrEqual(1331);
+  });
+
+  it('has every file it promises: each time of day in each width and format, and the boats', () => {
+    for (const phase of HERO_PHASES) {
       for (const width of HERO_ASSETS.widths) {
         for (const format of HERO_ASSETS.formats) {
-          expect(existsSync(path.join(PUBLIC_HERO, `${name}-${width}.${format}`)), `${name}-${width}.${format}`).toBe(true);
+          expect(existsSync(path.join(PUBLIC_HERO, `${phase}-${width}.${format}`)), `${phase}-${width}.${format}`).toBe(true);
         }
       }
     }
+    for (const boat of ['lancha-0', 'lancha-1', 'caleuche']) expect(existsSync(path.join(PUBLIC_HERO, `${boat}.avif`)), boat).toBe(true);
   });
 
   it('gives a sky colour for every time of day, never wider than the render', () => {

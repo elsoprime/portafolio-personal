@@ -17,14 +17,8 @@ export async function SiteFrame({ children }: { children: React.ReactNode }) {
       <main id='inicio'>{children}</main>
       <footer>
         <span>{'</>'} Construido y diseñado por {profile.displayName}</span>
-        <span>Desde Ancud, Chiloé · escena inspirada en Chiloé, renderizada en Blender</span>
-        <span>
-          Botes:{' '}
-          <a href='https://poly.pizza' rel='noopener noreferrer' target='_blank'>
-            Poly by Google
-          </a>{' '}
-          (CC-BY 3.0)
-        </span>
+        <span>Desde Ancud, Chiloé · paisaje inspirado en Chiloé</span>
+        <span>Ilustración generada con IA y editada por {profile.displayName}</span>
         {weather ? (
           <span>
             Clima:{' '}

@@ -129,7 +129,7 @@ function ubicacion(context: ConsoleContext): ConsoleResult {
   return done([
     line('Ancud, Isla Grande de Chiloé, Chile · 41°52′S 73°49′W'),
     line(`Hora en Ancud: ${context.ancudClock}${context.visitorTime ? ` · ${context.visitorTime}` : ''}`, 'dim'),
-    line('Paisaje inspirado en Chiloé: palafitos de Castro, mar interior y cordillera.', 'dim'),
+    line('Paisaje inspirado en Chiloé: palafitos de Castro y mar interior.', 'dim'),
   ]);
 }
 

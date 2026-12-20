@@ -48,7 +48,7 @@ test.describe('weather layers', () => {
     await hud(page).getByRole('slider', { name: 'Hora de la escena' }).fill('100');
     await expect(page.locator('#escena .night-sky')).toBeVisible();
     await expect(page.locator('#escena .night-sky')).toHaveCSS('opacity', '1');
-    await expect(page.locator('#escena .windows')).toBeVisible();
+    await expect(page.locator('#escena .coast .legend')).toHaveCSS('opacity', '1');
   });
 });
 

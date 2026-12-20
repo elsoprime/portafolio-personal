@@ -1,5 +1,6 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { OLD_RECT, edgeSteps } from '../../scripts/marea/halo.mjs';
+import { OLD_RECT, edgeSteps, readFrame } from '../../scripts/marea/halo.mjs';
 
 const WIDTH = 1921;
 const HEIGHT = 819;
@@ -41,4 +42,25 @@ describe('edgeSteps (halo check around the old houses rectangle)', () => {
     const warm = { ...day, data: new Uint8Array(day.data.length).fill(200) };
     expect(edgeSteps(frame(12), warm).left.samples).toBe(0);
   });
+});
+
+describe('published tarde and night backgrounds', () => {
+  const root = process.cwd();
+  /** The measured steps of the owner's original shader at these edges were 4 (left/right) and 16 (top) levels in tarde; a clean picture reads like day.webp itself. */
+  const CLEAN = { medianOverControl: 2, signed: 3 };
+
+  for (const phase of ['tarde', 'night']) {
+    for (const format of ['webp', 'avif']) {
+      it(`${phase}-1921.${format} has no lighter box around the houses: its steps on the old rectangle's edges are those of the day picture`, async () => {
+        const day = await readFrame(path.join(root, 'scripts', 'marea', 'source', 'day.webp'));
+        const control = edgeSteps(day, day);
+        const steps = edgeSteps(await readFrame(path.join(root, 'public', 'hero', 'marea', `${phase}-1921.${format}`)), day);
+        for (const edge of ['left', 'right', 'top'] as const) {
+          expect(steps[edge].samples, edge).toBeGreaterThan(100);
+          expect(steps[edge].median, `${edge} median`).toBeLessThanOrEqual(control[edge].median + CLEAN.medianOverControl);
+          expect(Math.abs(steps[edge].signed), `${edge} signed`).toBeLessThanOrEqual(CLEAN.signed);
+        }
+      });
+    }
+  }
 });

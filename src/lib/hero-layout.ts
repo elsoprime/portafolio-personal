@@ -11,16 +11,16 @@ import type { HeroAssets, HeroBox } from '@/types/hero';
  */
 
 export const HERO_FRAMING = {
-  /** Share of the hero width the four houses fill at most. */
-  houseFit: 0.92,
-  /** Where the middle of the houses sits, as a share of the hero width: right of the copy on wide screens. */
-  focusX: 0.74,
+  /** Share of the hero width the four houses fill at most (a phone shows about half of the picture: the launches and the Caleuche are placed for it, see hero-coast.ts). */
+  houseFit: 0.76,
+  /** Where the middle of the houses sits, as a share of the hero width: right of the copy on wide screens, with the last house still inside at 1440 px. */
+  focusX: 0.67,
   /** The same on narrow screens, where the houses are centred. */
   focusXNarrow: 0.5,
   /** Up to this viewport width the narrow focus is used (the stylesheet's mobile breakpoint). */
   narrowMax: 900,
-  /** Narrow screens only: px kept free under the picture, for the HUD, which is taller there. */
-  insetNarrow: 110,
+  /** Narrow screens only: px kept free under the picture, for the HUD (about 200 px tall there): the launches moored in front of the pier must not hide behind it. */
+  insetNarrow: 210,
   /** When the picture is taller than the hero, this share of the overflow is cropped from the top (the rest from the bottom). */
   cropTop: 0.6,
 } as const;

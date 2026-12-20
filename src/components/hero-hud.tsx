@@ -193,7 +193,7 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
           <span>Noche</span>
         </div>
         <p className='weather-note'>{weatherNote}</p>
-        <p className='weather-note landscape-note'>Paisaje inspirado en Chiloé: palafitos de Castro, mar interior y cordillera.</p>
+        <p className='weather-note landscape-note'>Paisaje inspirado en Chiloé: palafitos de Castro y mar interior. Ilustración generada con IA y editada por Esteban Leonardo.</p>
       </div>
       <div className='hud-actions'>
         <button className='pill hud-scene' type='button' aria-pressed={timeMode.kind === 'live'} onClick={goLive}>

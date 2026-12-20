@@ -1,8 +1,10 @@
 /**
- * Night life of the hero, in the coordinates of the render (1600 x 680 source pixels): the twinkling stars and the
- * mythology of Chiloé (D5: brujo chilote, Voladora, Caleuche, Pincoya, Trauco; no Imbunche, no broom witches).
+ * Night life of the hero, in the coordinates of the background (1921 x 819 source pixels): the twinkling stars and the
+ * mythology of Chiloé (D5: brujo chilote, Voladora, Pincoya, Trauco; no Imbunche, no broom witches). The Caleuche is the
+ * owner's painting (D8), part of the coast layer (hero-coast.tsx), not a silhouette here.
  * The schedules (period, offset, visible share) come from the scene they replace; the stylesheet animates them.
  */
+import { HERO_ASSETS } from '@/lib/hero-assets';
 
 export type Star = { x: number; y: number; r: number; delay: number; duration: number };
 
@@ -15,12 +17,15 @@ function lcg(seed: number): () => number {
   };
 }
 
-/** Stars over the sky, above the cordillera (y < 300), on top of the ones baked in the render. */
+/** Highest row the sky is clear in the whole width: the hills of the islands start below it. */
+export const SKY_BOTTOM = 330;
+
+/** Stars over the open sky (above the hills of the islands), on top of the ones baked in the background. */
 export function nightStars(count = 56, seed = 11): Star[] {
   const rnd = lcg(seed);
   return Array.from({ length: count }, () => ({
-    x: Math.round(rnd() * 1600),
-    y: Math.round(10 + rnd() * 270),
+    x: Math.round(rnd() * HERO_ASSETS.width),
+    y: Math.round(10 + rnd() * (SKY_BOTTOM - 20)),
     r: Number((0.9 + rnd() * 1.4).toFixed(1)),
     delay: Number((rnd() * 6).toFixed(1)),
     duration: Number((2.5 + rnd() * 4).toFixed(1)),
@@ -31,34 +36,28 @@ export type Flyer = { id: string; shape: 'brujo' | 'voladora'; y: number; scale:
 
 /** Figures crossing the sky: each is on screen for about half of its period. */
 export const FLYERS = [
-  { id: 'brujo-1', shape: 'brujo', y: 112, scale: 0.7, period: 30, offset: 3, direction: 1 },
-  { id: 'voladora', shape: 'voladora', y: 58, scale: 0.8, period: 24, offset: 13, direction: -1 },
-  { id: 'brujo-2', shape: 'brujo', y: 28, scale: 0.5, period: 37, offset: 22, direction: -1 },
+  { id: 'brujo-1', shape: 'brujo', y: 135, scale: 0.84, period: 30, offset: 3, direction: 1 },
+  { id: 'voladora', shape: 'voladora', y: 70, scale: 0.96, period: 24, offset: 13, direction: -1 },
+  { id: 'brujo-2', shape: 'brujo', y: 34, scale: 0.6, period: 37, offset: 22, direction: -1 },
 ] as const satisfies readonly Flyer[];
 
 /** Viewbox of each silhouette, to place it by its bottom centre. */
 export const SHAPE_BOX = {
   brujo: { width: 100, height: 40 },
   voladora: { width: 100, height: 40 },
-  caleuche: { width: 100, height: 46 },
   pincoya: { width: 60, height: 60 },
   trauco: { width: 30, height: 50 },
 } as const;
 
-/** Warm portholes and lanterns of the Caleuche (viewbox coordinates of its silhouette). */
-export const CALEUCHE_LIGHTS = [
-  [22, 39], [34, 39], [46, 39], [58, 39], [70, 39], [82, 39], [9, 29], [30.2, 4], [50.2, 1], [70.2, 9],
-] as const satisfies readonly (readonly [number, number])[];
-
 /**
- * Where the still figures stand (render pixels, bottom centre) and how big they are drawn. The Pincoya and the Trauco
- * stand on small rock skerries in the bay, in front of the horizon (never over the mountain or the sky): see `mythBox`.
+ * Where the still figures stand (background pixels, bottom centre) and how big they are drawn. The Pincoya and the Trauco
+ * stand on small rock skerries in the open water of the bay between the island and the houses, in front of the horizon
+ * (`HERO_ASSETS.horizon`, never over the hills or the sky): see `mythBox`.
  */
 export const MYTH_PLACES = {
-  caleuche: { y: 374, scale: 1.1, period: 110, offset: 25 },
-  pincoya: { x: 1232, y: 378, scale: 0.5, period: 70, offset: 20 },
+  pincoya: { x: 560, y: 606, scale: 0.6, period: 70, offset: 20 },
   /** Peeks over `rock`, which hides its legs: `y` is where its feet would be, `rock` the rock's bottom centre and scale. */
-  trauco: { x: 905, y: 366, scale: 0.45, period: 40, offset: 4, rock: { y: 370, scale: 0.75 } },
+  trauco: { x: 705, y: 578, scale: 0.55, period: 40, offset: 4, rock: { y: 584, scale: 0.8 } },
 } as const;
 
 /** Viewbox of the skerry the Trauco hides behind (`ROCK` in myth-paths.ts). */

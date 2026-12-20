@@ -55,10 +55,10 @@ img { max-width: 100%; }
 .theme-toggle { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 50%; }
 .theme-toggle svg { width: 18px; height: 18px; }
 
-/* ---------- Hero: the Blender renders as image layers (D4) ---------- */
+/* ---------- Hero: the MAREA backgrounds as image layers crossfaded by the scene time (D4) ---------- */
 .hero { position: relative; height: max(700px, 100vh); overflow: hidden; isolation: isolate; color: var(--text); container-type: size; }
 .stage { position: absolute; inset: 0; z-index: 1; }
-/* Edge colours of each render (sky on top, sea below), continued where the picture does not reach the edges of the hero (phones). */
+/* Edge colours of each background (sky on top, sea below), continued where the picture does not reach the edges of the hero (phones). */
 .sky-fill, .sky-fill i { position: absolute; inset: 0; }
 .sky-fill i { transition: opacity .8s var(--ease); }
 .sky-fill i[data-phase='tarde'] { opacity: var(--o-tarde, 0); }
@@ -89,13 +89,9 @@ img { max-width: 100%; }
 .layer-front { transform: translate3d(calc(var(--px, 0) * 2px), calc(var(--py, 0) * 1.5px), 0); }
 .phase { position: absolute; inset: 0; }
 .phase img { width: 100%; height: 100%; max-width: none; user-select: none; }
-/* day is the opaque bottom; tarde and night fade in over it (see phaseOpacities). */
+/* day is the opaque bottom; tarde and night fade in over it (see phaseOpacities, which eases the blend so one picture holds for most of each half). */
 .phase[data-phase='tarde'] { z-index: 1; opacity: var(--o-tarde, 0); transition: opacity .8s var(--ease); }
 .phase[data-phase='night'] { z-index: 2; opacity: var(--o-night, 0); transition: opacity .8s var(--ease); }
-/* Phones only (see the narrow block): softens the render's own hard horizon and the smeared mountain foot above it. */
-.horizon-haze { display: none; }
-.windows { position: absolute; inset: 0; z-index: 3; }
-.windows .phase { opacity: var(--night, 0); }
 /* ---------- Scene life and weather (CSS only; --fx-* and --night are set by the server and the HUD) ---------- */
 .fx, .night-sky { position: absolute; z-index: 4; pointer-events: none; }
 .fx i { position: absolute; display: block; }
@@ -107,7 +103,7 @@ img { max-width: 100%; }
 .hero[data-motion='paused'] .stage *, .hero[data-offscreen='true'] .stage * { animation-play-state: paused !important; }
 
 /* Clouds drift across the sky above the horizon; wind makes them (and the mist) faster. */
-.fx-clouds { inset: 0 0 52% 0; opacity: calc(var(--fx-clouds, 0) * (1 - var(--night, 0) * .55)); overflow: hidden; }
+.fx-clouds { inset: 0 0 calc(100% - var(--hz)) 0; opacity: calc(var(--fx-clouds, 0) * (1 - var(--night, 0) * .55)); overflow: hidden; }
 .fx-clouds i { height: 22%; border-radius: 50%; filter: blur(14px); background: radial-gradient(closest-side, rgba(255, 255, 255, .85), transparent); animation: cloudDrift calc(170s / (1 + var(--fx-wind, 0) * 3)) linear infinite alternate; }
 .fx-clouds i:nth-child(1) { left: -8%; top: 14%; width: 62%; }
 .fx-clouds i:nth-child(2) { left: 34%; top: 38%; width: 52%; height: 16%; animation-duration: calc(230s / (1 + var(--fx-wind, 0) * 3)); animation-direction: alternate-reverse; }
@@ -122,7 +118,7 @@ img { max-width: 100%; }
 @keyframes mistDrift { to { translate: 9% 0; } }
 
 /* Water shimmer: fine light lines over the sea, sliding a little. */
-.fx-shimmer { inset: 49.5% 0 0 0; overflow: hidden; opacity: calc(.55 - var(--night, 0) * .25); mask-image: linear-gradient(to bottom, transparent, #000 18%); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18%); }
+.fx-shimmer { inset: var(--hz) 0 0 0; overflow: hidden; opacity: calc(.55 - var(--night, 0) * .25); mask-image: linear-gradient(to bottom, transparent, #000 18%); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18%); }
 .fx-shimmer i { inset: -2% -4%; background: repeating-linear-gradient(to bottom, transparent 0 9px, rgba(255, 255, 255, .1) 9px 11px, transparent 11px 20px); animation: shimmer 7s ease-in-out infinite alternate; }
 .fx-shimmer i:nth-child(2) { background: repeating-linear-gradient(to bottom, transparent 0 14px, rgba(255, 255, 255, .08) 14px 15px, transparent 15px 31px); animation-duration: 11s; animation-direction: alternate-reverse; }
 @keyframes shimmer { from { translate: -1.5% 0; opacity: .5; } to { translate: 1.5% 3px; opacity: 1; } }
@@ -146,26 +142,19 @@ img { max-width: 100%; }
 .fx-wind i:nth-child(3) { top: 61%; animation-delay: -1.8s; width: 36%; }
 @keyframes windStreak { from { translate: -40% 0; } to { translate: 360% 0; } }
 
-/* Night: stars twinkle, a shooting star now and then, windows breathe, the mythology of Chiloé on its schedules. */
+/* Night: stars twinkle, a shooting star now and then, the mythology of Chiloé on its schedules (the windows are lit in the night background itself). */
 .night-sky { inset: 0; width: 100%; height: 100%; opacity: var(--night, 0); }
 .star { fill: #fff; animation: twinkle var(--dur, 4s) ease-in-out var(--delay, 0s) infinite alternate; }
 @keyframes twinkle { from { opacity: .1; } to { opacity: 1; } }
 .shooting-star { opacity: 0; animation: shoot 29s linear 6s infinite; }
-@keyframes shoot { 0% { opacity: 0; translate: 0 0; } 1% { opacity: 1; } 4% { opacity: 0; translate: 300px 126px; } 100% { opacity: 0; translate: 300px 126px; } }
-.windows { animation: windowGlow 6s ease-in-out infinite alternate; }
-.hero:not([data-fx~='night']) .windows { animation-play-state: paused; }
-@keyframes windowGlow { from { opacity: .62; } to { opacity: 1; } }
-.flyer, .caleuche, .pincoya, .trauco { animation-duration: var(--period); animation-delay: calc(var(--offset) * -1); animation-iteration-count: infinite; animation-timing-function: linear; opacity: 0; }
+@keyframes shoot { 0% { opacity: 0; translate: 0 0; } 1% { opacity: 1; } 4% { opacity: 0; translate: 360px 152px; } 100% { opacity: 0; translate: 360px 152px; } }
+.flyer, .pincoya, .trauco { animation-duration: var(--period); animation-delay: calc(var(--offset) * -1); animation-iteration-count: infinite; animation-timing-function: linear; opacity: 0; }
 .fly-right { animation-name: flyRight; }
 .fly-left { animation-name: flyLeft; }
-@keyframes flyRight { 0% { opacity: 1; translate: -140px 0; } 50% { opacity: 1; translate: 1740px 0; } 50.1%, 100% { opacity: 0; translate: 1740px 0; } }
-@keyframes flyLeft { 0% { opacity: 1; translate: 1740px 0; } 50% { opacity: 1; translate: -140px 0; } 50.1%, 100% { opacity: 0; translate: -140px 0; } }
+@keyframes flyRight { 0% { opacity: 1; translate: -170px 0; } 50% { opacity: 1; translate: 2090px 0; } 50.1%, 100% { opacity: 0; translate: 2090px 0; } }
+@keyframes flyLeft { 0% { opacity: 1; translate: 2090px 0; } 50% { opacity: 1; translate: -170px 0; } 50.1%, 100% { opacity: 0; translate: -170px 0; } }
 .bob { animation: bob 3.2s ease-in-out infinite alternate; }
 @keyframes bob { from { translate: 0 -5px; } to { translate: 0 5px; } }
-.caleuche { animation-name: caleucheSail; }
-@keyframes caleucheSail { 0% { opacity: 0; translate: 380px 0; } 16% { opacity: .92; } 45% { opacity: .92; } 65% { opacity: 0; translate: 1140px 0; } 100% { opacity: 0; translate: 1140px 0; } }
-.light { fill: #ffb860; animation: flicker 2.3s ease-in-out var(--delay, 0s) infinite alternate; }
-@keyframes flicker { from { opacity: .55; } to { opacity: 1; } }
 .pincoya { animation-name: pincoyaVisit; }
 @keyframes pincoyaVisit { 0% { opacity: 0; } 8% { opacity: .95; } 55% { opacity: .95; } 70%, 100% { opacity: 0; } }
 .reflection { fill: #4de6d9; opacity: .14; }
@@ -174,6 +163,37 @@ img { max-width: 100%; }
 .trauco { animation-name: traucoPeek; }
 @keyframes traucoPeek { 0% { opacity: 0; translate: 0 8px; } 6% { opacity: .95; translate: 0 0; } 16% { opacity: .95; translate: 0 0; } 22%, 100% { opacity: 0; translate: 0 8px; } }
 
+/*
+ * Coast layer (hero-coast.tsx): the owner's launches (rocking at their moorings, never sailing), swans, gulls and the Caleuche,
+ * adapted from hero-lab/assets/coast.css. --sunlight, --life and --myth come from the hero (coastVars in hero-fx.ts): the boats dim
+ * in the golden hour and at night, the day life fades out, the Caleuche appears in the last part of the night.
+ */
+.coast { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+.coast .anchorage { filter: brightness(var(--sunlight, 1)) saturate(calc(.4 + var(--sunlight, 1) * .6)); }
+.coast .mooring { fill: none; stroke: #493c2e; stroke-width: 1.65; }
+.coast .boat { transform-origin: 85px 81px; animation: moor 5.8s ease-in-out infinite; }
+.coast .boat.second { animation-duration: 7.2s; animation-delay: -3s; }
+@keyframes moor { 0%, 100% { transform: translateY(0) rotate(-.6deg); } 50% { transform: translateY(2px) rotate(.65deg); } }
+.coast .daylife { opacity: var(--life, 1); filter: brightness(var(--sunlight, 1)) saturate(calc(.4 + var(--sunlight, 1) * .6)); }
+.coast .swan { animation: swim 26s ease-in-out infinite alternate; }
+.coast .gull, .coast .flock { animation: soar 20s ease-in-out infinite alternate; }
+.coast .trailing { animation-duration: 23s; animation-delay: -4s; }
+.coast .flock { animation-duration: 34s; animation-direction: alternate-reverse; }
+.coast .wing { animation: beat 2.6s ease-in-out infinite; }
+@keyframes swim { from { transform: translate(-75px, 12px); } to { transform: translate(133px, -8px); } }
+@keyframes soar { 0% { transform: translate(-350px, 23px); } 48% { transform: translate(-80px, -42px); } 100% { transform: translate(260px, 8px); } }
+@keyframes beat { 0%, 60%, 100% { transform: scaleY(1); } 76% { transform: scaleY(-.56); } }
+.coast .legend { opacity: var(--myth, 0); }
+.coast .marea-caleuche { animation: apparition 34s ease-in-out infinite; opacity: .84; }
+.hero:not([data-fx~='night']) .coast .marea-caleuche { animation-play-state: paused; }
+@keyframes apparition { 0%, 100% { transform: translate(-3px, 0); opacity: .86; } 34% { transform: translate(4px, 1px); opacity: .96; } 66% { transform: translate(7px, 0); opacity: .17; } 77% { opacity: .08; } }
+/* Narrow screens show less than half of the picture: the launches and the Caleuche move (hero-coast.ts COAST_NARROW) to stay in it. */
+@media (max-width: 900px) {
+  .coast .place { translate: var(--dx, 0) var(--dy, 0); scale: var(--ds, 1); }
+  .coast .mooring { display: none; }
+  .coast .swan { translate: 91px 0; animation-name: channel; }
+}
+@keyframes channel { from { transform: translate(0, 0); } to { transform: translate(33px, 4px); } }
 .hero-scrim { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(90deg, color-mix(in srgb, var(--bg) 82%, transparent) 0%, color-mix(in srgb, var(--bg) 50%, transparent) 36%, transparent 56%); mask-image: linear-gradient(to bottom, black 0%, black 50%, transparent 62%); -webkit-mask-image: linear-gradient(to bottom, black 0%, black 50%, transparent 62%); }
 .hero-fade { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .hero-copy { position: absolute; left: 40px; top: 96px; width: min(720px, 52vw); pointer-events: auto; }
@@ -386,7 +406,6 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .layers { mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 90%, transparent 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 90%, transparent 100%); }
   /* The scrim ends above the horizon (about 56% of the hero here), so it does not add a band of its own to it. */
   .hero-scrim { mask-image: linear-gradient(to bottom, black 0%, black 42%, transparent 52%); -webkit-mask-image: linear-gradient(to bottom, black 0%, black 42%, transparent 52%); }
-  .horizon-haze { display: block; position: absolute; left: 0; right: 0; z-index: 3; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); mask-image: linear-gradient(to bottom, transparent, #000 40%, #000 60%, transparent); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%, #000 60%, transparent); pointer-events: none; }
   .house-tag { font-size: 10px; padding: 5px 7px; }
   .house-tag .n { display: none; }
   .hud { left: 10px; right: 10px; bottom: 10px; flex-wrap: wrap; gap: 10px; }

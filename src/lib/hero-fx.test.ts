@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WEATHER_STATES } from '@/lib/weather-states';
-import { WEATHER_FX, activeLayers, heroVars } from '@/lib/hero-fx';
+import { WEATHER_FX, activeLayers, coastVars, heroVars } from '@/lib/hero-fx';
 
 describe('weather layers', () => {
   it('has a mapping for every weather state', () => {
@@ -36,10 +36,11 @@ describe('activeLayers', () => {
     for (const state of WEATHER_STATES) expect(activeLayers({ weather: state, t: 0 }).includes('wind')).toBe(state === 'viento');
   });
 
-  it('turns the night layers on from the first bit of night, not before', () => {
+  it('turns the night layers on once the night picture starts to show (the blend is held for the first 40 % of the half), not before', () => {
     expect(activeLayers({ weather: 'despejado', t: 0 })).not.toContain('night');
     expect(activeLayers({ weather: 'despejado', t: 0.5 })).not.toContain('night');
-    expect(activeLayers({ weather: 'despejado', t: 0.55 })).toContain('night');
+    expect(activeLayers({ weather: 'despejado', t: 0.55 })).not.toContain('night');
+    expect(activeLayers({ weather: 'despejado', t: 0.74 })).toContain('night');
     expect(activeLayers({ weather: 'despejado', t: 1 })).toContain('night');
   });
 });
@@ -49,5 +50,26 @@ describe('heroVars', () => {
     expect(heroVars({ t: 0, weather: 'despejado' })).toMatchObject({ '--o-tarde': '0', '--o-night': '0', '--night': '0', '--fx-rain': '0' });
     expect(heroVars({ t: 0.75, weather: 'lluvia' })).toMatchObject({ '--o-tarde': '1', '--o-night': '0.5', '--night': '0.5', '--fx-rain': '1', '--fx-overcast': '0.8' });
     expect(heroVars({ t: 1, weather: 'niebla' })).toMatchObject({ '--o-night': '1', '--night': '1', '--fx-mist': '1' });
+  });
+});
+
+describe('coastVars', () => {
+  it('has all the day life and full light at noon, and the opposite at night', () => {
+    expect(coastVars(0)).toEqual({ life: 1, myth: 0, sunlight: 1 });
+    expect(coastVars(1)).toEqual({ life: 0, myth: 1, sunlight: 0.4 });
+  });
+
+  it('dims the boats in the golden hour without showing the Caleuche', () => {
+    expect(coastVars(0.5)).toEqual({ life: 1, myth: 0, sunlight: 0.75 });
+  });
+
+  it('shows the Caleuche only in the last part of the night', () => {
+    expect(coastVars(0.7).myth).toBe(0);
+    expect(coastVars(0.9).myth).toBe(1);
+    expect(coastVars(0.8).myth).toBeGreaterThan(0);
+  });
+
+  it('is written as CSS variables for the stylesheet', () => {
+    expect(heroVars({ t: 1, weather: 'despejado' })).toMatchObject({ '--life': '0', '--myth': '1', '--sunlight': '0.4' });
   });
 });

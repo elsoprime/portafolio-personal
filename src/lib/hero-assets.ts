@@ -2,11 +2,11 @@
 import type { HeroAssets } from '@/types/hero';
 
 export const HERO_ASSETS = {
-  "width": 1600,
-  "height": 680,
+  "width": 1921,
+  "height": 819,
   "widths": [
-    800,
-    1600
+    960,
+    1921
   ],
   "formats": [
     "avif",
@@ -14,39 +14,44 @@ export const HERO_ASSETS = {
   ],
   "houses": [
     {
-      "x": 772,
-      "y": 381,
-      "width": 126,
-      "height": 185
+      "x": 797,
+      "y": 344,
+      "width": 198,
+      "height": 270
     },
     {
-      "x": 898,
-      "y": 419,
-      "width": 111,
-      "height": 147
+      "x": 995,
+      "y": 344,
+      "width": 181,
+      "height": 270
     },
     {
-      "x": 1009,
-      "y": 398,
-      "width": 119,
-      "height": 168
+      "x": 1176,
+      "y": 344,
+      "width": 155,
+      "height": 270
     },
     {
-      "x": 1128,
-      "y": 401,
-      "width": 120,
-      "height": 165
+      "x": 1331,
+      "y": 344,
+      "width": 206,
+      "height": 270
     }
   ],
-  "horizon": 334,
+  "horizon": 536,
   "skyTop": {
-    "day": "#aabfd8",
-    "tarde": "#f9ecde",
-    "night": "#223d62"
+    "day": "#52a0ed",
+    "tarde": "#6d739b",
+    "night": "#070e20"
   },
   "seaBottom": {
-    "day": "#678dba",
-    "tarde": "#b7a590",
-    "night": "#45556b"
+    "day": "#367482",
+    "tarde": "#773d2b",
+    "night": "#0a1629"
+  },
+  "copyLuma": {
+    "day": 0.799,
+    "tarde": 0.692,
+    "night": 0.188
   }
 } as const satisfies HeroAssets;

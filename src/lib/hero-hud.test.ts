@@ -52,10 +52,11 @@ describe('phase labels', () => {
 });
 
 describe('heroTone', () => {
-  it('follows the brightness of the sky of the renders: dark text by day and at golden hour, light text at night', () => {
+  it('follows the brightness of the picture under the copy: dark text by day and at golden hour, light text at night', () => {
     expect(heroTone(0)).toBe('light');
     expect(heroTone(0.5)).toBe('light');
-    expect(heroTone(0.75)).toBe('light');
+    expect(heroTone(0.6)).toBe('light');
+    expect(heroTone(0.9)).toBe('dark');
     expect(heroTone(1)).toBe('dark');
   });
 
@@ -67,6 +68,7 @@ describe('heroTone', () => {
   it('gets darker as the night comes in', () => {
     expect(skyBrightness(1)).toBeLessThan(skyBrightness(0.5));
     expect(skyBrightness(0.5)).toBeGreaterThan(0.5);
+    expect(skyBrightness(0)).toBeGreaterThan(skyBrightness(0.5));
     expect(skyBrightness(1)).toBeLessThan(0.5);
   });
 });

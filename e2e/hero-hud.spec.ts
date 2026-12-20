@@ -12,7 +12,7 @@ test.describe('HUD', () => {
     await expect(bar).toContainText('Ancud, Chiloé');
     await expect(bar).toContainText('41°52′S 73°49′W');
     await expect(bar.locator('.hud-visitor')).toHaveText(/^Tu hora \(.+\): ([01]\d|2[0-3]):[0-5]\d · .+/);
-    await expect(bar).toContainText('Paisaje inspirado en Chiloé: palafitos de Castro, mar interior y cordillera.');
+    await expect(bar).toContainText('Paisaje inspirado en Chiloé: palafitos de Castro y mar interior.');
     // Live weather (Open-Meteo, credit in the note) or the honest "not available".
     await expect(bar.locator('.weather-note').first()).toHaveText(/^(Clima en vivo: Open-Meteo \(CC BY 4\.0\)|Clima en vivo no disponible por ahora\.)$/);
   });

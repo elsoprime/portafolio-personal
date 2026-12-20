@@ -17,7 +17,7 @@ import { WEATHER_LABELS, type Weather } from '@/lib/weather';
 const SNAPPED_T = { day: 0, tarde: 0.5, night: 1 } as const;
 
 /**
- * Hero. The copy and the picture are server-rendered: the picture is the pre-rendered Blender layers of the current
+ * Hero. The copy and the picture are server-rendered: the picture is the MAREA background of the current
  * time of day (the LCP), crossfaded and animated with CSS; the HUD and the hotspots are the only client JavaScript.
  * The portrait does not live here: it belongs to Sobre mí (S7).
  */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dominantPhase, phaseOpacities, phaseWeights } from '@/lib/hero-phase';
+import type { HeroPhase } from '@/types/hero';
 
 describe('phaseWeights', () => {
   it('is day at t=0, tarde at t=0.5 and night at t=1', () => {
@@ -8,9 +9,24 @@ describe('phaseWeights', () => {
     expect(phaseWeights(1)).toEqual({ day: 0, tarde: 0, night: 1 });
   });
 
-  it('blends day into tarde before the middle and tarde into night after it', () => {
+  it('blends day into tarde before the middle and tarde into night after it, evenly in the middle of each half', () => {
     expect(phaseWeights(0.25)).toEqual({ day: 0.5, tarde: 0.5, night: 0 });
     expect(phaseWeights(0.75)).toEqual({ day: 0, tarde: 0.5, night: 0.5 });
+  });
+
+  it('holds one picture for the first 40 % of each half and the other for the last 40 % (no two half-suns for long)', () => {
+    const holds: [number, HeroPhase][] = [[0.1, 'day'], [0.175, 'day'], [0.325, 'tarde'], [0.4, 'tarde'], [0.6, 'tarde'], [0.675, 'tarde'], [0.825, 'night'], [0.9, 'night']];
+    for (const [t, phase] of holds) expect(phaseWeights(t)[phase], `t=${t}`).toBeCloseTo(1, 9);
+  });
+
+  it('never goes backwards: the day only gives way and the night only grows', () => {
+    let previous = phaseWeights(0);
+    for (let t = 0.01; t <= 1; t += 0.01) {
+      const now = phaseWeights(t);
+      expect(now.day).toBeLessThanOrEqual(previous.day + 1e-12);
+      expect(now.night).toBeGreaterThanOrEqual(previous.night - 1e-12);
+      previous = now;
+    }
   });
 
   it('always sums to 1 and clamps out-of-range or invalid times', () => {
@@ -31,6 +47,8 @@ describe('phaseOpacities', () => {
     expect(phaseOpacities(0.5)).toEqual({ tarde: 1, night: 0 });
     expect(phaseOpacities(0.75)).toEqual({ tarde: 1, night: 0.5 });
     expect(phaseOpacities(1)).toEqual({ tarde: 1, night: 1 });
+    expect(phaseOpacities(0.1)).toEqual({ tarde: 0, night: 0 });
+    expect(phaseOpacities(0.9)).toEqual({ tarde: 1, night: 1 });
   });
 
   it('reproduces the weights when the opaque layers are blended bottom to top', () => {

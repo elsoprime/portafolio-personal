@@ -18,13 +18,13 @@ export async function openHero(page: Page, query = ''): Promise<void> {
   if (clima) await expect(bar).toHaveAttribute('data-scene-weather', clima);
 }
 
-/** The renders of the other times of day arrive after first paint: waits until all of them are decoded. */
+/** The backgrounds of the other times of day arrive after first paint: waits until all three are decoded. */
 export async function heroImagesLoaded(page: Page): Promise<void> {
   await expect
     .poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('#escena img')].filter((img) => img.complete && img.naturalWidth > 0).length), {
       timeout: 30_000,
-      message: 'the three plates, three fronts and the night windows must load',
+      message: 'the three backgrounds (day, tarde, night) must load',
     })
-    .toBe(7);
+    .toBe(3);
 }
 

@@ -9,7 +9,7 @@ import { phaseOpacities, phaseWeights } from '@/lib/hero-phase';
 export type WeatherFx = {
   /** Rain streaks (1 = downpour). */
   rain: number;
-  /** Mist banks over the sea and the cordillera. */
+  /** Mist banks over the sea and the hills. */
   mist: number;
   /** Drift speed of clouds and mist (0..1; 1 is about three times as fast as calm). */
   wind: number;
@@ -51,14 +51,28 @@ export function activeLayers({ weather, t }: { weather: WeatherState; t: number 
 
 const fixed = (n: number): string => n.toFixed(3).replace(/\.?0+$/, '') || '0';
 
-/** CSS custom properties for the hero: the stacked renders' opacity, the night level and the weather layers. */
+/**
+ * How the owner's boats and creatures (the coast layer) sit in each light: the day life (swans, gulls) fades out as the night
+ * comes, the Caleuche shows only in the last part of the night, and everything on the water dims in the golden hour and at night
+ * (a brightness factor: 1 at noon, 0.75 at dusk, 0.4 at night) so the daylight paintings of the boats do not glow in the dark.
+ */
+export function coastVars(t: number): { life: number; myth: number; sunlight: number } {
+  const { tarde, night } = phaseWeights(t);
+  return { life: 1 - night, myth: Math.max(0, 2 * night - 1), sunlight: 1 - 0.25 * tarde - 0.6 * night };
+}
+
+/** CSS custom properties for the hero: the stacked backgrounds' opacity, the night level, the coast layer and the weather layers. */
 export function heroVars({ t, weather }: { t: number; weather: WeatherState }): Record<string, string> {
   const opacity = phaseOpacities(t);
   const fx = WEATHER_FX[weather];
+  const coast = coastVars(t);
   return {
     '--o-tarde': fixed(opacity.tarde),
     '--o-night': fixed(opacity.night),
     '--night': fixed(phaseWeights(t).night),
+    '--life': fixed(coast.life),
+    '--myth': fixed(coast.myth),
+    '--sunlight': fixed(coast.sunlight),
     '--fx-rain': fixed(fx.rain),
     '--fx-mist': fixed(fx.mist),
     '--fx-wind': fixed(fx.wind),
