@@ -35,7 +35,8 @@ const WIDTHS = [960, 1921];
  * against 188 KB, and +2.2 s of mobile Slow 4G LCP). On screen at 1440 px the two are within 1 % of each other. So the backgrounds are WebP only;
  * the small sprites below stay AVIF (+ the lab's WebP) at q90, where the bytes are negligible.
  */
-const WEBP = { quality: 80, effort: 6 };
+/** Night is dark and WebP bands its shadows at q80 (SSIM over the houses 0.957), so it takes q90 (0.979, like the AVIF q65 it replaces); day and tarde are 0.983 and 0.978 at q80. */
+const WEBP_QUALITY = { day: 80, tarde: 80, night: 90 };
 /** Sprites keep their native size at the same quality: a 2x crop is indistinguishable from the lab's WebP (SSIM >= 0.998). */
 const SPRITE_AVIF = { quality: 90, effort: 6, chromaSubsampling: '4:4:4' };
 const BOATS = ['lancha-0', 'lancha-1', 'caleuche'];
@@ -65,7 +66,7 @@ async function writeBackground(name, image, outDir) {
   for (const width of WIDTHS) {
     const height = Math.round((image.height * width) / image.width);
     const file = `${name}-${width}.webp`;
-    await sharp(rgbaBuffer(image), rawInput(image)).resize(width, height).removeAlpha().webp(WEBP).toFile(path.join(outDir, file));
+    await sharp(rgbaBuffer(image), rawInput(image)).resize(width, height).removeAlpha().webp({ quality: WEBP_QUALITY[name], effort: 6 }).toFile(path.join(outDir, file));
     sizes[file] = (await stat(path.join(outDir, file))).size;
   }
   return sizes;
