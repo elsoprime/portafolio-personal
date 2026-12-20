@@ -18,6 +18,9 @@ const RESTING_TIME = { t: 0.5, morning: false } as const;
 /** The weather is checked once a minute; it is fetched every 15 minutes (`shouldRefreshWeather`). */
 const WEATHER_CHECK_MS = 60_000;
 
+// Development override: start loading it as soon as this module runs, not after hydration (the effect below reads it).
+if (typeof window !== 'undefined') void loadSceneOverride(window.location.search);
+
 const asWeatherState = (value: string): WeatherState | undefined => WEATHER_STATES.find((state) => state === value);
 
 /**

@@ -17,6 +17,17 @@ test.describe('HUD', () => {
     await expect(bar.locator('.weather-note').first()).toHaveText(/^(Clima en vivo: Open-Meteo \(CC BY 4\.0\)|Clima en vivo no disponible por ahora\.)$/);
   });
 
+  test('the visitor time and the dev override show as soon as the page hydrates, never the --:-- placeholder', async ({ page }) => {
+    await page.goto('/?hora=noche&clima=despejado');
+    const bar = hud(page);
+    // Hydration of the dev build is the only wait: the clock is read on mount and the override starts loading with the module.
+    await expect(bar.locator('.hud-visitor')).toHaveText(/^Tu hora \(.+\): ([01]\d|2[0-3]):[0-5]\d/, { timeout: 10_000 });
+    await expect(bar.locator('.hud-visitor')).not.toContainText('--:--');
+    await expect(bar).toHaveAttribute('data-scene-mode', 'manual', { timeout: 10_000 });
+    await expect(bar).toHaveAttribute('data-scene-phase', 'noche');
+    await expect(bar).toHaveAttribute('data-scene-weather', 'despejado');
+  });
+
   test('the time slider moves the scene time, names its phase and "Hora real" goes back to live', async ({ page }) => {
     await openHero(page);
     const bar = hud(page);
