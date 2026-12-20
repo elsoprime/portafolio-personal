@@ -3,8 +3,10 @@
 import Image from 'next/image';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { enterHouse } from '@/components/house-store';
-import type { HousePanel } from '@/types/house';
+import { ProjectObjectArt } from '@/components/project-object-art';
+import { enterHouse, selectProject } from '@/components/house-store';
+import { adjacentProject } from '@/lib/project-objects';
+import type { HousePanel, ProjectObject } from '@/types/house';
 
 type Props = {
   panels: readonly HousePanel[];
@@ -16,6 +18,62 @@ type Props = {
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
+function ProjectLinks({ project }: { project: ProjectObject }) {
+  if (!project.github && !project.live) return null;
+  return (
+    <p className='hp-links'>
+      {project.github ? (
+        <a className='pill' href={project.github} target='_blank' rel='noreferrer'>
+          Repositorio ↗
+        </a>
+      ) : null}
+      {project.live ? (
+        <a className='pill' href={project.live} target='_blank' rel='noreferrer'>
+          Sitio ↗
+        </a>
+      ) : null}
+    </p>
+  );
+}
+
+/** The project opened inside its object: the real screenshot when there is one (D2), else the illustrative layout, labelled. */
+function ProjectDetail({ project }: { project: ProjectObject }) {
+  return (
+    <>
+      {project.previewUrl ? (
+        <figure className='object-preview has-image'>
+          <Image src={project.previewUrl} alt={`Captura de ${project.title}`} fill sizes='470px' />
+        </figure>
+      ) : (
+        <figure className='object-preview' data-kind={project.kind}>
+          <ProjectObjectArt kind={project.kind} className='object-art object-art-large' />
+          <figcaption>Vista ilustrativa</figcaption>
+        </figure>
+      )}
+      <div className='mini'>
+        <span className='badge'>{project.status}</span>
+        <p>{project.excerpt}</p>
+      </div>
+      {project.description ? <p>{project.description}</p> : null}
+      {project.tech.length > 0 ? (
+        <ul className='tech-list' aria-label='Tecnologías'>
+          {project.tech.map((item) => (
+            <li className='tech' key={item}>
+              {item}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <ProjectLinks project={project} />
+      <p className='hp-links'>
+        <button className='pill' type='button' onClick={() => selectProject(null)}>
+          ← Volver a los objetos
+        </button>
+      </p>
+    </>
+  );
+}
+
 function PanelBody({ panel }: { panel: HousePanel }) {
   switch (panel.kind) {
     case 'projects':
@@ -23,12 +81,20 @@ function PanelBody({ panel }: { panel: HousePanel }) {
         <>
           <p>{panel.intro}</p>
           {panel.projects.length > 0 ? (
-            <ul className='hp-list'>
+            <ul className='object-list' aria-label='Objetos de la casa'>
               {panel.projects.map((project) => (
-                <li className='mini' key={project.slug}>
-                  <span className='badge'>{project.status}</span>
-                  <h3>{project.title}</h3>
-                  <p>{project.excerpt}</p>
+                <li className='object-card' key={project.slug} data-kind={project.kind}>
+                  <button className='object-open' type='button' onClick={() => selectProject(project.slug)}>
+                    <ProjectObjectArt kind={project.kind} />
+                    <span className='object-text'>
+                      <span className='badge'>{project.objectName}</span>
+                      <b>{project.title}</b>
+                      <span className='object-status'>{project.status}</span>
+                      <span className='object-excerpt'>{project.excerpt}</span>
+                      {project.tech.length > 0 ? <span className='object-tech'>{project.tech.join(' · ')}</span> : null}
+                    </span>
+                  </button>
+                  <ProjectLinks project={project} />
                 </li>
               ))}
             </ul>
@@ -104,15 +170,24 @@ function PanelBody({ panel }: { panel: HousePanel }) {
  * on every change of house. Desktop: a card on the left; phones: a bottom sheet (the HUD is hidden while a house is entered).
  * Esc and the focus return are handled by `HouseLayer`; Tab stays inside the dialog.
  */
-export function HousePanelView({ panels, panel, onLeave }: Props) {
+export function HousePanelView({ panels, panel, project, onLeave }: Props) {
   const rootRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
+  const selected = panel.kind === 'projects' && project !== null ? panel.projects.find((candidate) => candidate.slug === project) : undefined;
+  const slugs = panel.kind === 'projects' ? panel.projects.map((candidate) => candidate.slug) : [];
+
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
-  }, [panel.index]);
+  }, [panel.index, selected?.slug]);
 
+  // Inside a project the arrows go through the projects; otherwise through the four houses.
   const go = (step: 1 | -1): void => {
+    if (selected) {
+      const slug = adjacentProject(slugs, selected.slug, step);
+      if (slug) selectProject(slug);
+      return;
+    }
     const next = panels[(panel.index + step + panels.length) % panels.length];
     if (next) enterHouse(next.index);
   };
@@ -133,14 +208,14 @@ export function HousePanelView({ panels, panel, onLeave }: Props) {
   };
 
   return createPortal(
-    <aside className='house-panel' ref={rootRef} role='dialog' aria-modal='true' aria-labelledby='hp-title' data-house={panel.index} data-kind={panel.kind} onKeyDown={trapTab}>
+    <aside className='house-panel' ref={rootRef} role='dialog' aria-modal='true' aria-labelledby='hp-title' data-house={panel.index} data-kind={panel.kind} data-project={selected?.slug} onKeyDown={trapTab}>
       <div className='hp-head'>
         <div>
           <p className='eyebrow'>
-            {String(panel.index + 1).padStart(2, '0')} · {panel.casa}
+            {String(panel.index + 1).padStart(2, '0')} · {selected ? `${panel.title} · ${selected.objectName}` : panel.casa}
           </p>
           <h2 id='hp-title' tabIndex={-1} ref={headingRef}>
-            {panel.title}
+            {selected ? selected.title : panel.title}
           </h2>
         </div>
         <button className='pill' type='button' onClick={() => onLeave()}>
@@ -148,15 +223,15 @@ export function HousePanelView({ panels, panel, onLeave }: Props) {
         </button>
       </div>
       {/* Focusable so the keyboard can scroll it when the content is taller than the panel. */}
-      <div className='hp-body' tabIndex={0} role='region' aria-label={`Contenido de ${panel.title}`}>
-        <PanelBody panel={panel} />
+      <div className='hp-body' tabIndex={0} role='region' aria-label={`Contenido de ${selected ? selected.title : panel.title}`}>
+        {selected ? <ProjectDetail project={selected} /> : <PanelBody panel={panel} />}
       </div>
       <div className='hp-foot'>
         <button className='pill' type='button' onClick={() => go(-1)}>
-          ← Casa anterior
+          {selected ? '← Proyecto anterior' : '← Casa anterior'}
         </button>
         <button className='pill' type='button' onClick={() => go(1)}>
-          Casa siguiente →
+          {selected ? 'Proyecto siguiente →' : 'Casa siguiente →'}
         </button>
         {panel.anchor ? (
           <a

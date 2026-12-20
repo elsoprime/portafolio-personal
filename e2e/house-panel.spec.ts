@@ -17,7 +17,8 @@ const label = (page: Page, title: string) => page.locator('#hero .labels').getBy
 async function enter(page: Page, title: string) {
   await label(page, title).click();
   const dialog = page.getByRole('dialog', { name: title });
-  await expect(dialog).toBeVisible();
+  // Generous: in the dev server the lazy panel chunk may still be compiling the first time.
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
   return dialog;
 }
 
@@ -87,7 +88,7 @@ test.describe('house panel', () => {
     const photos = await page.locator('#fotos .shot').count();
 
     const projects = await enter(page, 'Proyectos');
-    await expect(projects.locator('.hp-list li').first()).toContainText(/\S/);
+    await expect(projects.locator('.object-card').first()).toContainText(/\S/);
     await projects.getByRole('button', { name: /Salir/ }).click();
 
     const about = await enter(page, 'Sobre mí');

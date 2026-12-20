@@ -424,6 +424,7 @@ html[data-house-open] { overflow: hidden; scrollbar-gutter: stable; }
 @keyframes panelIn { from { opacity: 0; transform: translateX(-24px); } }
 .hp-head { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
 .hp-head .pill, .hp-foot .pill { white-space: nowrap; flex: none; }
+.hp-foot .pill { padding: 6px 11px; font-size: 12px; }
 .eyebrow { margin: 0 0 8px; font: 12px var(--font-mono), ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text); }
 .house-panel h2 { margin: 0; font: 700 40px/1 var(--font-display), ui-sans-serif, sans-serif; letter-spacing: -.03em; color: var(--text-strong); }
 .house-panel h2:focus-visible { outline-offset: 6px; }
@@ -443,12 +444,51 @@ html[data-house-open] { overflow: hidden; scrollbar-gutter: stable; }
 .hp-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
 .hp-note { font: 12px var(--font-mono), ui-monospace, monospace; color: var(--muted); }
 .hp-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--glass-line); }
+/* Projects as objects (S6): a card per object, and the project opened inside it. */
+.object-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+.object-card { border-radius: 16px; background: color-mix(in srgb, var(--surface-hover) 70%, transparent); border: 1px solid var(--glass-line); transition: border-color .2s, transform .2s var(--ease); }
+.object-card:hover, .object-card:focus-within { border-color: var(--accent-text); transform: translateX(3px); }
+.object-open { display: grid; grid-template-columns: 92px 1fr; gap: 14px; align-items: center; width: 100%; padding: 12px 14px; text-align: left; cursor: pointer; color: var(--text); background: none; border: 0; border-radius: inherit; font: inherit; }
+.object-open:focus-visible { outline-offset: -3px; }
+.object-art { display: block; width: 100%; height: auto; overflow: visible; }
+.object-text { display: grid; gap: 3px; min-width: 0; }
+.object-text b { font-size: 15px; color: var(--text-strong); }
+.object-status { justify-self: start; font: 11px var(--font-mono), ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.object-excerpt { font-size: 13px; line-height: 1.45; color: var(--muted); }
+.object-tech { font: 11px var(--font-mono), ui-monospace, monospace; color: var(--muted); }
+.object-card .hp-links { margin: 0; padding: 0 14px 12px 120px; }
+.object-card .hp-links .pill, .hp-body .hp-links .pill { padding: 5px 10px; font-size: 12px; }
+.object-preview { position: relative; display: grid; place-items: center; margin: 12px 0 0; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 14px; border: 1px solid var(--glass-line); background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 38%, var(--surface)), color-mix(in srgb, var(--accent) 24%, var(--surface))); }
+.object-preview.has-image img { object-fit: cover; }
+.object-preview .object-art-large { width: 46%; max-height: 78%; }
+.object-preview figcaption { position: absolute; right: 10px; bottom: 8px; padding: 3px 9px; border-radius: 999px; font: 11px var(--font-mono), ui-monospace, monospace; letter-spacing: .06em; color: var(--text); background: color-mix(in srgb, var(--surface) 82%, transparent); border: 1px solid var(--glass-line); }
+.hp-body .tech-list { margin-top: 12px; }
+/* Object colours (original flat illustrations, warm like the houses of the render). */
+.o-shadow { fill: rgba(0, 0, 0, .3); }
+.o-cover { fill: #6b3f23; }
+.o-page { fill: #f1e4c8; }
+.o-page-r { fill: #e6d4ae; }
+.o-line { fill: none; stroke: #8b7a5a; stroke-width: 1.6; stroke-linecap: round; }
+.o-line-dark { fill: none; stroke: #5b3a22; stroke-width: 1.6; }
+.o-ribbon { fill: #06d6a0; }
+.o-frame { fill: #8a5a35; stroke: #5b3a22; stroke-width: 1.5; }
+.o-paper { fill: #eadfc6; }
+.o-ink { fill: #3a3a46; }
+.o-pic { fill: #7c8fa6; }
+.o-cork { fill: #b98b57; }
+.o-glass { fill: rgba(173, 216, 230, .32); stroke: #9ccbd8; stroke-width: 2; }
+.o-water { fill: #3d8fb0; opacity: .85; }
+.o-wood { fill: none; stroke: #8a5a35; stroke-width: 3; stroke-linecap: round; }
+.o-wood-fill { fill: #a06b3f; stroke: #5b3a22; stroke-width: 1.5; }
+.o-roof { fill: #c0392b; }
+.o-wall { fill: #f1e4c8; }
 @media (max-width: 900px) {
   /* A bottom sheet: the HUD (also at the bottom) would cover it, so it is hidden while a house is entered. */
   .house-panel { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; max-height: 58dvh; padding: 20px; animation-name: sheetIn; }
   @keyframes sheetIn { from { opacity: 0; transform: translateY(24px); } }
   .house-panel h2 { font-size: 30px; }
-  .hp-foot .pill { padding: 6px 10px; font-size: 12px; }
+  .object-open { grid-template-columns: 72px 1fr; }
+  .object-card .hp-links { padding-left: 100px; }
   .hero[data-house] .hud { opacity: 0; visibility: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
