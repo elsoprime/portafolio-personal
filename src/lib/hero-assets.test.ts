@@ -53,6 +53,12 @@ describe('hero manifest', () => {
     for (const boat of ['lancha-0', 'lancha-1', 'caleuche']) expect(existsSync(path.join(PUBLIC_HERO, `${boat}.avif`)), boat).toBe(true);
   });
 
+  it('has the lab sprites (S17): the Corcovado, the islets and the five night figures, each in AVIF and in the lab WebP as the fallback', () => {
+    for (const name of ['corcovado', 'islotes', 'brujo', 'voladora', 'pincoya', 'trauco', 'invunche']) {
+      for (const format of ['avif', 'webp']) expect(existsSync(path.join(PUBLIC_HERO, `${name}.${format}`)), `${name}.${format}`).toBe(true);
+    }
+  });
+
   it('gives a sky colour for every time of day, never wider than the render', () => {
     for (const phase of HERO_PHASES) expect(HERO_ASSETS.skyTop[phase]).toMatch(/^#[0-9a-f]{6}$/);
     expect(Math.max(...HERO_ASSETS.widths)).toBeLessThanOrEqual(HERO_ASSETS.width);

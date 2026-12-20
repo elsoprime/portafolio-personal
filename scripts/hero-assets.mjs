@@ -6,14 +6,16 @@
  *   npm run hero:assets
  *
  * Inputs (committed, scripts/marea/source/): day.webp (1921 x 819 illustration, generated with AI and edited by the
- * owner, D10), lancha-0.webp, lancha-1.webp and caleuche.webp (the owner's boats, D8).
+ * owner, D10), and the owner's lab sprites (D8, S17): lancha-0/1.webp and caleuche.webp (boats), corcovado.webp, islotes.webp and
+ * the five night figures brujo, voladora, pincoya, trauco and invunche (.webp, 216 x 240).
  * tarde and night are not stored: they are baked here from day.webp with scripts/marea/solar.frag (a headless browser
  * runs the shader once per phase), so the pipeline reproduces them and the halo fix is part of the source.
  *
- * Outputs: <phase>-<width>.avif / .webp for day, tarde, night at 960 and 1921 px wide; lancha-0/1.avif and caleuche.avif.
+ * Outputs: <phase>-<width>.avif / .webp for day, tarde, night at 960 and 1921 px wide; every sprite as <name>.avif at its
+ * native size (never downscaled) plus the lab's own <name>.webp copied byte for byte as the fallback (CSS image-set() and <picture>).
  * The folder is wiped first, and so are the earlier Blender layers that sat directly in public/hero/ (plate-*, front-*, windows-*).
  */
-import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -27,15 +29,16 @@ const MANIFEST = path.join(ROOT, 'src', 'lib', 'hero-assets.ts');
 const PHASES = ['day', 'tarde', 'night'];
 /** The picture is 1921 px wide: one wider is never made (no upscaling); 960 is for phones at 1x and small screens. */
 const WIDTHS = [960, 1921];
-const AVIF = { quality: 65, effort: 6, chromaSubsampling: '4:2:0' };
-const WEBP = { quality: 80, effort: 6 };
-const BOAT_AVIF = { quality: 55, effort: 6 };
-/** Boats are drawn at half their file size on the picture (coast.svg: 170 x 85, 148 x 99): the AVIF keeps 2x for sharp edges. */
-const BOATS = [
-  ['lancha-0', 340],
-  ['lancha-1', 340],
-  ['caleuche', 296],
-];
+/**
+ * Detail parity with the lab (S16, S17). Backgrounds: AVIF 4:4:4 at q90 keeps 98-99 % of the source's Laplacian variance over the
+ * houses (q65 4:2:0 kept 91 %; see the T27 report) and is smaller than the lab's own WebP (day 384 KB against 413 KB).
+ */
+const AVIF = { quality: 90, effort: 6, chromaSubsampling: '4:4:4' };
+const WEBP = { quality: 85, effort: 6 };
+/** Sprites keep their native size at the same quality: a 2x crop is indistinguishable from the lab's WebP (SSIM >= 0.998). */
+const SPRITE_AVIF = { quality: 90, effort: 6, chromaSubsampling: '4:4:4' };
+const BOATS = ['lancha-0', 'lancha-1', 'caleuche'];
+const MYTH_SPRITES = ['corcovado', 'islotes', 'brujo', 'voladora', 'pincoya', 'trauco', 'invunche'];
 
 /**
  * The four houses (Proyectos, Sobre mí, Galería, Contacto), left to right, in source pixels. Measured on day.webp: the
@@ -69,12 +72,17 @@ async function writeBackground(name, image, outDir) {
   return sizes;
 }
 
-async function writeBoats(outDir) {
+/** Boats and night sprites: AVIF at native size, and the lab's WebP unchanged next to it for browsers without AVIF (the boats are AVIF only, as before). */
+async function writeSprites(outDir) {
   const sizes = {};
-  for (const [name, width] of BOATS) {
+  for (const name of [...BOATS, ...MYTH_SPRITES]) {
     const file = `${name}.avif`;
-    await sharp(path.join(SOURCE_DIR, `${name}.webp`)).resize(width).avif(BOAT_AVIF).toFile(path.join(outDir, file));
+    await sharp(path.join(SOURCE_DIR, `${name}.webp`)).avif(SPRITE_AVIF).toFile(path.join(outDir, file));
     sizes[file] = (await stat(path.join(outDir, file))).size;
+    if (MYTH_SPRITES.includes(name)) {
+      await copyFile(path.join(SOURCE_DIR, `${name}.webp`), path.join(outDir, `${name}.webp`));
+      sizes[`${name}.webp`] = (await stat(path.join(outDir, `${name}.webp`))).size;
+    }
   }
   return sizes;
 }
@@ -156,7 +164,7 @@ export async function buildHeroAssets({ outDir = OUT_DIR, manifestFile = MANIFES
     copy[phase] = copyLuma(image);
     Object.assign(bytes, await writeBackground(phase, image, outDir));
   }
-  Object.assign(bytes, await writeBoats(outDir));
+  Object.assign(bytes, await writeSprites(outDir));
 
   const manifest = {
     width: day.width,
