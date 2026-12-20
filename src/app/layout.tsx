@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono, Space_Grotesk } from 'next/font/google';
-import { PageTransition } from '@/components/motion/page-transition';
 import { ThemeProvider } from '@/components/providers/theme-provider';
 import './globals.css';
 
@@ -38,16 +37,16 @@ export default function RootLayout({
     <html
       lang='es'
       suppressHydrationWarning
-      className={`${fontDisplay.variable} ${fontBody.variable} ${fontMono.variable} h-full antialiased`}
+      className={`${fontDisplay.variable} ${fontBody.variable} ${fontMono.variable}`}
     >
-      <body className='min-h-full flex flex-col'>
+      <body>
         <ThemeProvider
           attribute='data-theme'
           defaultTheme='dark'
           enableSystem
           disableTransitionOnChange
         >
-          <PageTransition>{children}</PageTransition>
+          {children}
         </ThemeProvider>
       </body>
     </html>

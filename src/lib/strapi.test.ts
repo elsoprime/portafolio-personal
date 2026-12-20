@@ -3,7 +3,6 @@ import { env } from './env';
 import {
   getExperiences,
   getPhotos,
-  getPosts,
   getProfile,
   getProjects,
   getSkills,
@@ -11,7 +10,6 @@ import {
 import experiencesFixture from './__fixtures__/experiences.json';
 import mediaFixture from './__fixtures__/media.json';
 import photosFixture from './__fixtures__/photos.json';
-import postsFixture from './__fixtures__/posts.json';
 import profileFixture from './__fixtures__/profile.json';
 import projectsFixture from './__fixtures__/projects.json';
 import skillsFixture from './__fixtures__/skills.json';
@@ -148,6 +146,7 @@ describe('getProfile', () => {
       displayName: 'Esteban Leonardo',
       headline: 'Desarrollador Full Stack',
       heroCommand: 'cat profile.md',
+      availability: undefined,
       githubUrl: 'https://github.com/elsoprime',
       hobbies: ['fotografía', 'videojuegos', 'deporte'],
       solve: [],
@@ -334,24 +333,5 @@ describe('getSkills', () => {
     asProduction();
     respondWithStatus(503);
     await expect(getSkills()).rejects.toThrow('Strapi responded 503 for /api/skills');
-  });
-});
-
-describe('getPosts', () => {
-  it('normalizes a valid payload', async () => {
-    asProduction();
-    respondWith(postsFixture);
-    await expect(getPosts()).resolves.toEqual([
-      { id: 1, title: 'Nota de ejemplo', excerpt: 'Resumen del fixture.', tags: ['nextjs'], readTime: 4 },
-    ]);
-  });
-
-  it('throws in production on a schema mismatch and falls back in development', async () => {
-    respondWith({ items: [] });
-    asProduction();
-    await expect(getPosts()).rejects.toThrow('Strapi returned an unexpected payload for /api/posts');
-    vi.unstubAllEnvs();
-    asDevelopment();
-    await expect(getPosts()).resolves.toEqual([]);
   });
 });

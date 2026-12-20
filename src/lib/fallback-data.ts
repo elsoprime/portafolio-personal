@@ -1,37 +1,24 @@
 import type { Profile } from '@/types/content';
 
-export const fallbackProfile: Profile & { portraitUrl: string } = {
-  displayName: 'Tu Nombre',
-  headline: 'Desarrollador Full-Stack',
-  availability: 'Disponible para nuevos retos',
+// Development-only copy of the real profile, used when Strapi is unreachable (see strapi.ts).
+// It repeats what is published in Strapi; nothing here is invented.
+export const fallbackProfile: Profile = {
+  displayName: 'Esteban Leonardo',
+  headline: 'Desarrollador Full Stack',
+  availability: undefined,
   heroCommand: 'cat profile.md',
   heroDescription:
-    'Diseño y construyo productos web con foco en experiencia, rendimiento y arquitectura mantenible.',
-  contactEmail: 'tu@email.com',
-  githubUrl: 'https://github.com/tu-usuario',
-  linkedinUrl: 'https://www.linkedin.com/in/tu-usuario',
-  solve: [
-    'Convierto requerimientos difusos en interfaces claras y medibles.',
-    'Acelero frontends sin sacrificar calidad técnica ni accesibilidad.',
-    'Diseño arquitectura pragmática para iterar rápido sin deuda descontrolada.',
-  ],
-  skills: [
-    { name: 'Next.js', level: 'avanzado', group: 'Core Stack' },
-    { name: 'TypeScript', level: 'avanzado', group: 'Core Stack' },
-    { name: 'React', level: 'avanzado', group: 'Core Stack' },
-    { name: 'Node.js', level: 'intermedio', group: 'Especialidad' },
-    { name: 'Strapi', level: 'intermedio', group: 'Especialidad' },
-    { name: 'PostgreSQL', level: 'intermedio', group: 'Especialidad' },
-  ],
-  education: {
-    title: 'Ingeniería en Informática',
-    institution: 'Tu institución',
-    period: '2019 - 2024',
-    highlight: 'Enfoque en desarrollo web y arquitectura de software',
-  },
-  about: undefined,
-  hobbies: [],
-  portraitUrl: '/profile-placeholder.svg',
+    'Diseño y construyo productos web completos: la interfaz que ves y la API que la sostiene.',
+  contactEmail: undefined,
+  githubUrl: 'https://github.com/elsoprime',
+  linkedinUrl: undefined,
+  solve: [],
+  skills: [],
+  education: undefined,
+  about:
+    'Soy Esteban Leonardo, desarrollador full stack en Ancud, al norte de la Isla Grande de Chiloé. Me mueve el cruce entre código y diseño: que algo funcione bien y también se sienta bien. En mis tiempos libres, mi hobby es la fotografía; también los videojuegos y el deporte.',
+  hobbies: ['fotografía', 'videojuegos', 'deporte'],
+  portraitUrl: undefined,
   portraitOpacity: 0.92,
   portraitBlur: 10,
   portraitScale: 1,

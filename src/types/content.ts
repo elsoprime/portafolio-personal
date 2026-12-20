@@ -2,7 +2,6 @@ import type { z } from 'zod';
 import type {
   ExperienceSchema,
   PhotoSchema,
-  PostSchema,
   ProfileSchema,
   ProjectSchema,
   SkillSchema,
@@ -17,4 +16,3 @@ export type ProfileEducation = NonNullable<Profile['education']>;
 export type Photo = z.output<typeof PhotoSchema>;
 export type Experience = z.output<typeof ExperienceSchema>;
 export type Skill = z.output<typeof SkillSchema>;
-export type Post = z.output<typeof PostSchema>;

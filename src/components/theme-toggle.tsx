@@ -22,8 +22,8 @@ export function ThemeToggle() {
 
   if (!mounted) {
     return (
-      <button className='theme-toggle' aria-label='Cambiar tema' type='button'>
-        <Sun className='theme-toggle-icon' />
+      <button className='pill theme-toggle' aria-label='Cambiar tema' type='button'>
+        <Sun aria-hidden='true' />
       </button>
     );
   }
@@ -32,13 +32,13 @@ export function ThemeToggle() {
 
   return (
     <button
-      className='theme-toggle'
+      className='pill theme-toggle'
       aria-label='Cambiar tema'
       type='button'
       onClick={() => setTheme(isDark ? 'light' : 'dark')}
       title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
     >
-      {isDark ? <Sun className='theme-toggle-icon' /> : <Moon className='theme-toggle-icon' />}
+      {isDark ? <Sun aria-hidden='true' /> : <Moon aria-hidden='true' />}
     </button>
   );
 }

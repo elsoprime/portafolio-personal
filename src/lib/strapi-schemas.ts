@@ -122,7 +122,7 @@ export const ProfileSchema = z
   .transform((row) => ({
     displayName: row.displayName,
     headline: row.headline,
-    availability: row.availability || 'Disponible para nuevos retos',
+    availability: row.availability || undefined,
     heroCommand: row.heroCommand || 'cat profile.md',
     heroDescription: row.heroDescription,
     contactEmail: row.contactEmail || undefined,
@@ -196,23 +196,6 @@ export const SkillSchema = z
     icon: row.icon || undefined,
     category: row.category,
     level: row.level,
-  }));
-
-// Posts stay until T6 removes the blog.
-export const PostSchema = z
-  .object({
-    id: z.number(),
-    title: z.string(),
-    excerpt: z.string(),
-    tags: StringList,
-    readTime: z.number().nullish(),
-  })
-  .transform((row) => ({
-    id: row.id,
-    title: row.title,
-    excerpt: row.excerpt,
-    tags: row.tags,
-    readTime: row.readTime ?? undefined,
   }));
 
 export function listOf<S extends z.ZodType>(row: S) {

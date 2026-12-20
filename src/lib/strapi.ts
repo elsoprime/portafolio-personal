@@ -3,14 +3,13 @@ import { env } from './env';
 import {
   ExperienceSchema,
   PhotoSchema,
-  PostSchema,
   ProfileSchema,
   ProjectSchema,
   SkillSchema,
   listOf,
   singleOf,
 } from './strapi-schemas';
-import type { Experience, Photo, Post, Profile, Project, Skill } from '@/types/content';
+import type { Experience, Photo, Profile, Project, Skill } from '@/types/content';
 
 function getHeaders(): HeadersInit {
   return {
@@ -60,11 +59,6 @@ export async function getProjects(): Promise<Project[]> {
     '/api/projects?sort=order:asc&populate[0]=thumbnail&populate[1]=preview',
     listOf(ProjectSchema),
   );
-  return payload?.data ?? [];
-}
-
-export async function getPosts(): Promise<Post[]> {
-  const payload = await fetchFromStrapi('/api/posts?sort=publishedAt:desc', listOf(PostSchema));
   return payload?.data ?? [];
 }
 
