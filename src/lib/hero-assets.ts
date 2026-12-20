@@ -42,5 +42,10 @@ export const HERO_ASSETS = {
     "day": "#aabfd8",
     "tarde": "#f9ecde",
     "night": "#223d62"
+  },
+  "seaBottom": {
+    "day": "#678dba",
+    "tarde": "#b7a590",
+    "night": "#45556b"
   }
 } as const satisfies HeroAssets;

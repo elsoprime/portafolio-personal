@@ -1,34 +1,23 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
-// Shared by the hero UI specs. The scene is WebGL: tests that need it skip (with the reason) when the
-// browser has none; the no-WebGL fallback is covered in scene-no-webgl.spec.ts.
+// Shared by the hero specs. The hero is server-rendered image layers + CSS: nothing here waits for WebGL or a lazy chunk.
 
-export async function sceneState(page: Page): Promise<'ready' | 'fallback'> {
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.dataset.scene ?? ''), { timeout: 60_000, message: 'html[data-scene] must reach "ready" or "fallback"' })
-    .toMatch(/^(ready|fallback)$/);
-  const scene = await page.evaluate(() => document.documentElement.dataset.scene);
-  return scene === 'fallback' ? 'fallback' : 'ready';
-}
-
-export async function openReadyHero(page: Page, query = ''): Promise<void> {
+/** Opens the page, waits until it has hydrated (the HUD sets data-hero-tone) and the four house hotspots are there. `query` is the dev-only `?hora=…&clima=…` override. */
+export async function openHero(page: Page, query = ''): Promise<void> {
   await page.goto(`/${query}`);
-  test.skip((await sceneState(page)) !== 'ready', 'no WebGL here: the labels and the scene controls need the scene');
-  await expect(page.locator('.labels .house-tag').first()).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-hero-tone', /.+/);
+  await expect(page.locator('#hero .hotspot')).toHaveCount(4);
+  await expect(page.locator('#hero .hotspot').first()).toBeVisible();
 }
 
-export async function settledX(page: Page, tag: Locator): Promise<number> {
-  let last = Number.NaN;
+/** The renders of the other times of day arrive after first paint: waits until all of them are decoded. */
+export async function heroImagesLoaded(page: Page): Promise<void> {
   await expect
-    .poll(async () => {
-      const now = (await tag.boundingBox())?.x ?? Number.NaN;
-      const still = Math.abs(now - last) < 0.2;
-      last = now;
-      return still;
-    }, { timeout: 15_000, intervals: [400] })
-    .toBe(true);
-  return last;
+    .poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('#escena img')].filter((img) => img.complete && img.naturalWidth > 0).length), {
+      timeout: 30_000,
+      message: 'the three plates, three fronts and the night windows must load',
+    })
+    .toBe(7);
 }
-
 
 export const hud = (page: Page) => page.getByRole('group', { name: 'Controles de la escena' });

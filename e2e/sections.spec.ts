@@ -8,7 +8,7 @@ test.describe('home', () => {
     await expect(page.locator('.hero .headline')).toHaveText('Desarrollador Full Stack');
     await expect(page.getByRole('link', { name: 'Explorar proyectos →' })).toBeVisible();
     await expect(page.locator('.hero a[href="https://github.com/elsoprime"]')).toBeVisible();
-    await expect(page.locator('#escena[data-scene-mount]')).toHaveCount(1);
+    await expect(page.locator('#escena')).toHaveCount(1);
   });
 
   test('status line shows Ancud, an HH:MM clock and, if the weather is available, its credit', async ({ page }) => {
@@ -24,7 +24,7 @@ test.describe('home', () => {
 
   test('keeps the portrait out of the hero', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.hero img')).toHaveCount(0);
+    await expect(page.locator('.hero img:not(#escena img)')).toHaveCount(0);
   });
 
   test('every navbar anchor points at a rendered section', async ({ page }) => {
@@ -114,6 +114,8 @@ test.describe('home', () => {
   test('the theme toggle switches data-theme', async ({ page }) => {
     await page.goto('/');
     const html = page.locator('html');
+    // The hero HUD sets data-hero-tone once the page has hydrated: clicking before that would do nothing.
+    await expect(html).toHaveAttribute('data-hero-tone', /.+/);
     const before = await html.getAttribute('data-theme');
     await page.getByRole('button', { name: 'Cambiar tema' }).click();
     await expect(html).not.toHaveAttribute('data-theme', before ?? '');

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { hud, openReadyHero } from './hero-helpers';
+import { heroImagesLoaded, hud, openHero } from './hero-helpers';
 
 test.setTimeout(120_000);
 
@@ -18,7 +18,7 @@ test.describe('HUD', () => {
   });
 
   test('the time slider moves the scene time, names its phase and "Hora real" goes back to live', async ({ page }) => {
-    await openReadyHero(page);
+    await openHero(page);
     const bar = hud(page);
     const slider = bar.getByRole('slider', { name: 'Hora de la escena' });
     await expect(bar).toHaveAttribute('data-scene-mode', 'live');
@@ -44,7 +44,8 @@ test.describe('HUD', () => {
 
   test('the slider changes what the scene looks like, and the hero text keeps its contrast', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openReadyHero(page);
+    await openHero(page);
+    await heroImagesLoaded(page);
     const slider = hud(page).getByRole('slider', { name: 'Hora de la escena' });
     const title = page.getByRole('heading', { level: 1 });
     const luminance = async (): Promise<number> =>
@@ -62,43 +63,36 @@ test.describe('HUD', () => {
     expect((await page.locator('#escena').screenshot()).equals(day)).toBe(false);
   });
 
-  test('the Clima select offers the six states and changes the scene', async ({ page }) => {
+  test('the Clima select offers the six states and turns the weather layers on', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openReadyHero(page, '?hora=dia&clima=despejado');
+    await openHero(page, '?hora=dia&clima=despejado');
+    await heroImagesLoaded(page);
     const bar = hud(page);
     const select = bar.getByRole('combobox', { name: /Clima de la escena/ });
     await expect(select.locator('option')).toHaveText(['Despejado', 'Nublado', 'Llovizna', 'Lluvia', 'Niebla', 'Viento']);
     await expect(bar).toHaveAttribute('data-scene-weather', 'despejado');
-    const clear = await page.locator('#escena').screenshot();
+    await expect(page.locator('#hero')).not.toHaveAttribute('data-fx', /rain/);
     await select.selectOption('lluvia');
     await expect(bar).toHaveAttribute('data-scene-weather', 'lluvia');
+    await expect(page.locator('#hero')).toHaveAttribute('data-fx', /(^| )rain( |$)/);
     await expect(bar.locator('.weather-note').first()).toContainText('Clima simulado');
-    await expect.poll(async () => (await page.locator('#escena').screenshot()).equals(clear)).toBe(false);
   });
 
-  test('Calidad toggles between alta and baja', async ({ page }) => {
-    await openReadyHero(page);
-    const quality = hud(page).getByRole('button', { name: /^Calidad (alta|baja)$/ });
-    const before = (await quality.textContent()) ?? '';
-    await quality.click();
-    await expect(quality).not.toHaveText(before);
-    await quality.click();
-    await expect(quality).toHaveText(before);
-    await expect(page.locator('.labels .house-tag').first()).toBeVisible();
-  });
-
-  test('Pausar and Reanudar toggle the animation', async ({ page }) => {
-    await openReadyHero(page);
+  test('Pausar and Reanudar freeze and resume the scene', async ({ page }) => {
+    await openHero(page);
     const pause = hud(page).getByRole('button', { name: /^(Pausar|Reanudar)$/ });
     await expect(pause).toHaveText('Pausar');
+    await expect(page.locator('#hero')).toHaveAttribute('data-motion', 'running');
     await pause.click();
     await expect(pause).toHaveText('Reanudar');
+    await expect(page.locator('#hero')).toHaveAttribute('data-motion', 'paused');
     await pause.click();
     await expect(pause).toHaveText('Pausar');
+    await expect(page.locator('#hero')).toHaveAttribute('data-motion', 'running');
   });
   test('with reduced motion the pause button says so and is disabled', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openReadyHero(page);
+    await openHero(page);
     await expect(hud(page).getByRole('button', { name: 'Movimiento reducido' })).toBeDisabled();
   });
 });
@@ -106,7 +100,7 @@ test.describe('HUD', () => {
 test.describe('accessibility', () => {
   for (const hora of ['dia', 'noche'] as const) {
     test(`the hero with its labels and HUD has no critical or serious violations (${hora})`, async ({ page }) => {
-      await openReadyHero(page, `?hora=${hora}&clima=despejado`);
+      await openHero(page, `?hora=${hora}&clima=despejado`);
       await page.waitForTimeout(800);
       const results = await new AxeBuilder({ page }).include('#hero').analyze();
       const blocking = results.violations.filter((violation) => violation.impact === 'critical' || violation.impact === 'serious');
@@ -115,12 +109,12 @@ test.describe('accessibility', () => {
   }
 
   test('every HUD control is reachable with the keyboard and has an accessible name', async ({ page }) => {
-    await openReadyHero(page);
+    await openHero(page);
     const bar = hud(page);
     await expect(bar.getByRole('slider', { name: 'Hora de la escena' })).toBeVisible();
     await expect(bar.getByRole('button', { name: /Hora real/ })).toBeVisible();
     await expect(bar.getByRole('combobox', { name: /Clima de la escena/ })).toBeVisible();
-    await expect(bar.getByRole('button', { name: /^Calidad (alta|baja)$/ })).toBeVisible();
+    await expect(bar.getByRole('button', { name: /^Calidad/ })).toHaveCount(0);
     await expect(bar.getByRole('button', { name: /^(Pausar|Reanudar)$/ })).toBeVisible();
     const slider = bar.getByRole('slider', { name: 'Hora de la escena' });
     await slider.focus();

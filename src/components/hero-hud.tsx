@@ -1,15 +1,14 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useState } from 'react';
-import { useSceneController } from '@/components/scene-controller';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { formatClock, getAncudClock, scenePhase, visitorTime } from '@/lib/ancud-time';
+import { activeLayers, heroVars } from '@/lib/hero-fx';
 import { heroTone, midPhaseLabel, phaseLabel, sceneTimeToSlider, shouldRefreshWeather, sliderToSceneTime } from '@/lib/hero-hud';
 import type { Weather, WeatherState } from '@/lib/weather';
 import { WEATHER_LABELS, WEATHER_STATES } from '@/lib/weather-states';
-import { computeSceneInputs } from '@/lib/scene-inputs';
 import { loadSceneOverride } from '@/lib/load-scene-override';
-import type { SceneQuality } from '@/scene/quality';
+import { computeSceneInputs } from '@/lib/scene-inputs';
 
 type TimeMode = { kind: 'live' } | { kind: 'manual'; t: number; morning: boolean };
 type WeatherMode = { kind: 'live' } | { kind: 'manual'; state: WeatherState };
@@ -23,19 +22,19 @@ const asWeatherState = (value: string): WeatherState | undefined => WEATHER_STAT
 
 /**
  * Bottom bar of the hero: Ancud place and time, the visitor's time, the scene time slider ("Hora real" returns to
- * the live Ancud time), the weather (live from the server, or chosen by hand), quality and pause.
- * It drives the scene through the shared controller; with no WebGL the CSS hides the scene-only controls.
+ * the live Ancud time), the weather (live from the server, or chosen by hand) and pause.
+ * It drives the image scene by writing CSS variables and data attributes on `.hero` (see `heroVars`); the stylesheet
+ * does the crossfade, the weather layers and the pause. No React state per frame, nothing to load.
  */
 export function HeroHud({ weather, initialClock }: { weather: Weather | null; initialClock: string }) {
-  const controller = useSceneController();
+  const hudRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
   const [now, setNow] = useState<Date | null>(null);
   const [liveWeather, setLiveWeather] = useState<Weather | null>(weather);
   const [timeMode, setTimeMode] = useState<TimeMode>({ kind: 'live' });
   const [weatherMode, setWeatherMode] = useState<WeatherMode>({ kind: 'live' });
   const [overrideLoaded, setOverrideLoaded] = useState(false);
-  const [qualityChoice, setQualityChoice] = useState<SceneQuality | null>(null);
-  const [pausedChoice, setPausedChoice] = useState<boolean | null>(null);
+  const [pausedChoice, setPausedChoice] = useState(false);
   const [announcement, setAnnouncement] = useState('');
 
   // Ancud clock: read right after mount, then on every minute boundary.
@@ -92,25 +91,14 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
   const weatherState: WeatherState = weatherMode.kind === 'manual' ? weatherMode.state : (liveWeather?.state ?? 'nublado');
   const timeKnown = timeMode.kind === 'manual' || liveTime !== null;
 
-  // Scene time: the live time eases in, the slider jumps (as in the artboard).
-  useEffect(() => {
-    if (!controller || !overrideLoaded || !timeKnown) return;
-    controller.setTime({ t: time.t, morning: time.morning }, { immediate: timeMode.kind === 'manual' });
-  }, [controller, overrideLoaded, timeKnown, time.t, time.morning, timeMode.kind]);
-
-  useEffect(() => {
-    if (controller && overrideLoaded) controller.setWeather(weatherState);
-  }, [controller, overrideLoaded, weatherState]);
-
-  useEffect(() => {
-    if (controller && qualityChoice) controller.setQuality(qualityChoice);
-  }, [controller, qualityChoice]);
-
-  useEffect(() => {
-    if (!controller || pausedChoice === null) return;
-    if (pausedChoice) controller.pause();
-    else controller.resume();
-  }, [controller, pausedChoice]);
+  // The scene: opacity of the three renders and the weather layers, as variables on the hero (the CSS eases them).
+  useLayoutEffect(() => {
+    const hero = hudRef.current?.closest<HTMLElement>('.hero');
+    if (!hero || !overrideLoaded || !timeKnown) return;
+    for (const [name, value] of Object.entries(heroVars({ t: time.t, weather: weatherState }))) hero.style.setProperty(name, value);
+    hero.dataset.fx = activeLayers(weatherState).join(' ');
+    hero.dataset.weather = weatherState;
+  }, [overrideLoaded, timeKnown, time.t, weatherState]);
 
   // The hero (and the navbar over it) take the light or the dark palette to stay readable over the sky of the moment.
   useLayoutEffect(() => {
@@ -122,8 +110,13 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
     };
   }, [timeKnown, time.t]);
 
-  const quality = qualityChoice ?? controller?.quality ?? 'high';
-  const paused = reducedMotion || (pausedChoice ?? controller?.paused ?? false);
+  const paused = reducedMotion || pausedChoice;
+
+  // Pause freezes the scene animations (clouds, rain, water, stars, figures); the time and the weather still change.
+  useLayoutEffect(() => {
+    const hero = hudRef.current?.closest<HTMLElement>('.hero');
+    if (hero) hero.dataset.motion = paused ? 'paused' : 'running';
+  }, [paused]);
   const clock = now ? formatClock(getAncudClock(now)) : initialClock;
   const visitor = now ? visitorTime(now, Intl.DateTimeFormat().resolvedOptions().timeZone)?.text : undefined;
   const liveShown = weatherMode.kind === 'live' && liveWeather !== null;
@@ -153,6 +146,7 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
   return (
     <div
       className='hud'
+      ref={hudRef}
       role='group'
       aria-label='Controles de la escena'
       data-scene-mode={timeMode.kind}
@@ -211,16 +205,7 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
             ))}
           </select>
         </label>
-        <button
-          className='pill hud-scene'
-          type='button'
-          onClick={() => {
-            setQualityChoice(quality === 'high' ? 'low' : 'high');
-          }}
-        >
-          {quality === 'high' ? 'Calidad alta' : 'Calidad baja'}
-        </button>
-        <button className='pill hud-scene' type='button' disabled={reducedMotion} onClick={() => setPausedChoice(!paused)}>
+        <button className='pill hud-scene' type='button' disabled={reducedMotion} onClick={() => setPausedChoice(!pausedChoice)}>
           {reducedMotion ? 'Movimiento reducido' : paused ? 'Reanudar' : 'Pausar'}
         </button>
       </div>

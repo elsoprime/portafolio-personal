@@ -28,11 +28,11 @@ describe('artLayout', () => {
     expect(art.y).toBeLessThan(0);
   });
 
-  it('fits the four houses on a phone: picture smaller than cover, anchored to the bottom, centred', () => {
+  it('fits the four houses on a phone: picture smaller than cover, above the HUD, centred', () => {
     const hero = { width: 390, height: 760 };
     const art = artLayout(hero, HERO_ASSETS);
     expect(art.width).toBeLessThan(hero.height * (HERO_ASSETS.width / HERO_ASSETS.height));
-    expect(art.y + art.height).toBeCloseTo(hero.height, 6);
+    expect(art.y + art.height).toBeCloseTo(hero.height - HERO_FRAMING.insetNarrow, 6);
     for (let i = 0; i < 4; i++) {
       const rect = hotspotRect(hero, HERO_ASSETS, i);
       expect(rect.x).toBeGreaterThanOrEqual(0);
@@ -43,12 +43,14 @@ describe('artLayout', () => {
     expect((first.x + last.x + last.width) / 2).toBeCloseTo(hero.width / 2, 0);
   });
 
-  it.each(VIEWPORTS)('never leaves a gap at the sides or the bottom ($name) and keeps every house in frame', ({ width, height }) => {
+  it.each(VIEWPORTS)('never leaves a gap at the sides, only the intended one at the bottom ($name) and keeps every house in frame', ({ width, height }) => {
     const hero = { width, height };
     const art = artLayout(hero, HERO_ASSETS);
     expect(art.x).toBeLessThanOrEqual(1e-9);
     expect(art.x + art.width).toBeGreaterThanOrEqual(width - 1e-9);
-    expect(art.y + art.height).toBeGreaterThanOrEqual(height - 1e-9);
+    // On narrow screens the picture stops short of the bottom on purpose (the HUD sits there, over the sea-fill).
+    const bottomGap = width <= HERO_FRAMING.narrowMax ? HERO_FRAMING.insetNarrow : 0;
+    expect(art.y + art.height).toBeGreaterThanOrEqual(height - bottomGap - 1e-9);
     for (let i = 0; i < 4; i++) {
       const rect = hotspotRect(hero, HERO_ASSETS, i);
       expect(rect.x, `house ${i} left`).toBeGreaterThanOrEqual(-1);

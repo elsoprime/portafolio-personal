@@ -14,11 +14,13 @@ export const HERO_FRAMING = {
   /** Share of the hero width the four houses fill at most. */
   houseFit: 0.92,
   /** Where the middle of the houses sits, as a share of the hero width: right of the copy on wide screens. */
-  focusX: 0.7,
+  focusX: 0.74,
   /** The same on narrow screens, where the houses are centred. */
   focusXNarrow: 0.5,
   /** Up to this viewport width the narrow focus is used (the stylesheet's mobile breakpoint). */
   narrowMax: 900,
+  /** Narrow screens only: px kept free under the picture, for the HUD, which is taller there. */
+  insetNarrow: 110,
   /** When the picture is taller than the hero, this share of the overflow is cropped from the top (the rest from the bottom). */
   cropTop: 0.6,
 } as const;
@@ -44,10 +46,12 @@ export function artLayout(hero: Size, assets: Geometry, framing = HERO_FRAMING):
   const fit = (hero.width * framing.houseFit * assets.width) / (cluster.right - cluster.left);
   const width = Math.max(hero.width, Math.min(cover, fit));
   const height = width / aspect;
-  const focus = hero.width <= framing.narrowMax ? framing.focusXNarrow : framing.focusX;
+  const narrow = hero.width <= framing.narrowMax;
+  const focus = narrow ? framing.focusXNarrow : framing.focusX;
+  const inset = narrow ? framing.insetNarrow : 0;
   const x = clamp(hero.width - width, focus * hero.width - cluster.center * width, 0);
   const spare = hero.height - height;
-  const y = Math.max(spare, spare * framing.cropTop);
+  const y = Math.max(spare - inset, Math.min(0, spare) * framing.cropTop);
   return { x, y, width, height, scale: width / assets.width };
 }
 

@@ -16,6 +16,7 @@ export type HeroAssets = {
   formats: readonly ['avif', 'webp'];
   /** The four houses, left to right: Proyectos, Sobre mí, Galería, Contacto. */
   houses: readonly [HeroBox, HeroBox, HeroBox, HeroBox];
-  /** Average colour of the top rows of each plate, to continue the sky above the picture on narrow screens. */
+  /** Average colour of the top and bottom rows of each plate, to continue the picture above and below it on narrow screens. */
   skyTop: Readonly<Record<HeroPhase, string>>;
+  seaBottom: Readonly<Record<HeroPhase, string>>;
 };

@@ -1,42 +1,46 @@
 import Link from 'next/link';
+import { HeroArt } from '@/components/hero-art';
+import { HeroHotspots } from '@/components/hero-hotspots';
 import { HeroHud } from '@/components/hero-hud';
-import { HeroLabels } from '@/components/hero-labels';
-import { HeroScene } from '@/components/hero-scene';
+import { HeroMotion } from '@/components/hero-motion';
 import type { Profile } from '@/types/content';
 import { AncudClock } from '@/components/ancud-clock';
 import { formatClock, getAncudClock } from '@/lib/ancud-time';
 import { cssVars } from '@/lib/css-vars';
+import { activeLayers, heroVars } from '@/lib/hero-fx';
+import { dominantPhase } from '@/lib/hero-phase';
+import { computeSceneInputs } from '@/lib/scene-inputs';
 import { WEATHER_LABELS, type Weather } from '@/lib/weather';
 
+/** The picture is the render of the current time of day (the one a no-JS visitor sees); the HUD then drives the blend, so snap to it. */
+const SNAPPED_T = { day: 0, tarde: 0.5, night: 1 } as const;
+
 /**
- * Hero. Copy is server-rendered (it is the LCP); the 3D scene mounts into `.stage` after first paint, and the CSS sky is its poster and fallback.
+ * Hero. The copy and the picture are server-rendered: the picture is the pre-rendered Blender layers of the current
+ * time of day (the LCP), crossfaded and animated with CSS; the HUD and the hotspots are the only client JavaScript.
  * The portrait does not live here: it belongs to Sobre mí (S7).
  */
 export function Hero({ profile, weather }: { profile: Profile; weather: Weather | null }) {
-  const initialClock = formatClock(getAncudClock(new Date()));
+  const now = new Date();
+  const initialClock = formatClock(getAncudClock(now));
+  const inputs = computeSceneInputs({ now, weather: weather ? { state: weather.state, sunrise: weather.sunrise, sunset: weather.sunset } : null });
+  const phase = dominantPhase(inputs.time.t);
   return (
-    <section className='hero' id='hero' aria-labelledby='hero-name'>
-      <div className='sky' aria-hidden='true'>
-        <div className='stars' />
-        <div className='cloud c1' />
-        <div className='cloud c2' />
-        <div className='cloud c3' />
-        <div className='sun' />
-        <div className='moon' />
-      </div>
-      <div className='glow-layer' aria-hidden='true'>
-        <div className='glow glow-primary' />
-        <div className='glow glow-accent' />
-      </div>
-
-      {/* Mount point of the 3D scene: HeroScene loads WebGL after first paint; the CSS poster above is the fallback. */}
-      <div className='stage' id='escena' data-scene-mount=''>
-        <HeroScene weather={weather ? { state: weather.state, sunrise: weather.sunrise, sunset: weather.sunset } : null} />
-      </div>
+    <section
+      className='hero'
+      id='hero'
+      aria-labelledby='hero-name'
+      data-fx={activeLayers(inputs.weather).join(' ')}
+      data-weather={inputs.weather}
+      data-motion='running'
+      style={heroVars({ t: SNAPPED_T[phase], weather: inputs.weather })}
+    >
+      <HeroArt phase={phase} />
 
       <div className='hero-scrim' aria-hidden='true' />
 
-      <HeroLabels />
+      <HeroHotspots />
+      <HeroMotion />
 
       <div className='hero-fade'>
         <div className='hero-copy'>

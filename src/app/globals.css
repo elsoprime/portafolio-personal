@@ -15,8 +15,6 @@ html[data-hero-tone='dark'] .navbar:not(.solid) {
   --glass: rgba(14, 14, 22, .62); --glass-line: rgba(226, 232, 240, .12);
   /* Text variants of the accent colors: identical in dark, darker in light so text keeps WCAG AA contrast. */
   --accent-text: var(--accent); --primary-text: var(--primary-light);
-  /* Static hero sky until the 3D scene (T10) takes over. */
-  --sky1: #0b1020; --sky2: #1b1f3a; --sky3: #3b2a55; --sky4: #6b4560;
 }
 /* The hero, and the navbar while it floats over it, take the palette of the sky of the moment (html[data-hero-tone], set by the HUD): dark text on a bright day sky, whatever the page theme. */
 [data-theme='light'],
@@ -27,7 +25,6 @@ html[data-hero-tone='light'] .navbar:not(.solid) {
   --text: #0f172a; --text-strong: #020617; --muted: #475569; --border: #c8d4e3;
   --glass: rgba(255, 255, 255, .66); --glass-line: rgba(15, 23, 42, .12);
   --accent-text: #0a7a61; --primary-text: #5b44d9;
-  --sky1: #8fb8e0; --sky2: #bcd5ec; --sky3: #e6dcd0; --sky4: #f3dcc2;
 }
 
 * { box-sizing: border-box; }
@@ -58,42 +55,45 @@ img { max-width: 100%; }
 .theme-toggle { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 50%; }
 .theme-toggle svg { width: 18px; height: 18px; }
 
-/* ---------- Hero (static; the 3D scene mounts into .stage) ---------- */
-.hero { position: relative; height: max(700px, 100vh); overflow: hidden; isolation: isolate; color: var(--text); }
-.sky { position: absolute; inset: 0; z-index: 0; background: linear-gradient(to bottom, var(--sky1) 0%, var(--sky2) 30%, var(--sky3) 58%, var(--sky4) 80%); }
-.glow-layer { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-.glow { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .22; }
-.glow-primary { width: 520px; height: 420px; left: -140px; top: -120px; background: var(--primary); }
-.glow-accent { width: 420px; height: 360px; right: 10%; top: 20%; background: var(--accent); opacity: .12; }
+/* ---------- Hero: the Blender renders as image layers (D4) ---------- */
+.hero { position: relative; height: max(700px, 100vh); overflow: hidden; isolation: isolate; color: var(--text); container-type: size; }
 .stage { position: absolute; inset: 0; z-index: 1; }
-.scene-host, .scene-canvas { position: absolute; inset: 0; }
-.scene-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; }
-.hero .sky { transition: opacity .8s var(--ease); }
-html[data-scene='ready'] .hero .sky { opacity: 0; }
-.scene-host[tabindex] .scene-canvas canvas { cursor: grab; }
-.scene-host[tabindex] .scene-canvas canvas:active { cursor: grabbing; }
-.scene-host[data-hover] .scene-canvas canvas { cursor: pointer; }
-.scene-host:focus-visible { outline-offset: -6px; }
+/* Edge colours of each render (sky on top, sea below), continued where the picture does not reach the edges of the hero (phones). */
+.sky-fill, .sky-fill i { position: absolute; inset: 0; }
+.sky-fill i { transition: opacity .8s var(--ease); }
+.sky-fill i[data-phase='tarde'] { opacity: var(--o-tarde, 0); }
+.sky-fill i[data-phase='night'] { opacity: var(--o-night, 0); }
 
-/* Poster: CSS sky tinted by HeroScene for the real Ancud time (variables on .hero); also the no-WebGL look. */
-.stars { position: absolute; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%; opacity: var(--night, 0); }
-.cloud { position: absolute; height: 46px; border-radius: 50%; background: radial-gradient(closest-side, var(--cloud, #fff), transparent); opacity: var(--cloud-o, .5); filter: blur(6px); animation: drift 140s linear infinite alternate; }
-.cloud.c1 { left: -10%; top: 14%; width: 70%; }
-.cloud.c2 { left: 30%; top: 24%; width: 55%; height: 30px; animation-duration: 180s; }
-.cloud.c3 { left: -5%; top: 33%; width: 48%; height: 26px; animation-duration: 120s; }
-@keyframes drift { to { translate: 8vw 0; } }
-.sun { position: absolute; left: 58%; top: var(--sun-y, 60%); width: var(--sun-size, 120px); aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); opacity: var(--sun-o, 0); background: radial-gradient(circle, var(--sun-core, #ffd27a) 0 34%, color-mix(in srgb, var(--sun-core, #ffd27a) 45%, transparent) 52%, transparent 70%); }
-.moon { position: absolute; left: 47%; top: 15%; width: 52px; height: 52px; border-radius: 50%; opacity: var(--moon-o, 0); background: radial-gradient(circle at 36% 34%, #f6f3ea, #c9c5b8 72%); box-shadow: 0 0 44px 10px rgba(220, 226, 255, .16); }
-
-/* No-WebGL fallback: four palafitos on a turntable. */
-.fallback { position: absolute; inset: 0; display: grid; place-items: end center; padding-bottom: 22vh; perspective: 900px; }
-.turntable { position: relative; width: 520px; height: 200px; transform-style: preserve-3d; transform: rotateX(-8deg); animation: turn 14s var(--ease) 1; }
-@keyframes turn { from { transform: rotateX(-8deg) rotateY(-360deg); } }
-.ph { position: absolute; bottom: 40px; width: 96px; height: 86px; transform-style: preserve-3d; }
-.ph .front, .ph .side { position: absolute; inset: 0; background: var(--house); }
-.ph .side { width: 80px; transform-origin: left; transform: translateX(96px) rotateY(90deg); filter: brightness(.7); }
-.ph .roof { position: absolute; left: -8px; right: -8px; bottom: 100%; height: 42px; clip-path: polygon(50% 0, 100% 100%, 0 100%); background: #2f3e46; }
-.ph .stilts { position: absolute; top: 100%; left: 8px; right: 8px; height: 40px; background: repeating-linear-gradient(90deg, #3b2f2a 0 6px, transparent 6px 26px); }
+/*
+ * Picture box. The render (aspect --ar) is as wide as the hero covers it, but never wider than what fits the four houses
+ * in --fit hero widths (phones: the houses fill the width and the picture sits on the bottom; the sky-fill continues it).
+ * The middle of the houses (--hx of the picture) goes to --fx of the hero width, kept inside the hero. Same arithmetic as
+ * artLayout() in src/lib/hero-layout.ts. The labels use the same box, so a house hotspot in percent is on its house.
+ */
+.art-box {
+  --focus: var(--fx);
+  --inset: 0px;
+  --w: max(100cqw, min(max(100cqw, calc(100cqh * var(--ar))), calc(100cqw * var(--fit))));
+  --h: calc(var(--w) / var(--ar));
+  position: absolute;
+  width: var(--w);
+  height: var(--h);
+  left: clamp(calc(100cqw - var(--w)), calc(var(--focus) * 100cqw - var(--hx) * var(--w)), 0px);
+  top: max(calc(100cqh - var(--h) - var(--inset)), calc(min(0px, 100cqh - var(--h)) * var(--crop)));
+}
+.layers, .layer, .phase, .phase picture, .phase img { display: block; }
+.layers { position: absolute; inset: 0; }
+/* A few px wider than the box on every side: the parallax moves the layers without showing an edge. */
+.layer { position: absolute; inset: -6px; will-change: transform; transition: transform .4s var(--ease); }
+.layer-back { transform: translate3d(calc(var(--px, 0) * -3px), calc(var(--py, 0) * -2px), 0); }
+.layer-front { transform: translate3d(calc(var(--px, 0) * 2px), calc(var(--py, 0) * 1.5px), 0); }
+.phase { position: absolute; inset: 0; }
+.phase img { width: 100%; height: 100%; max-width: none; user-select: none; }
+/* day is the opaque bottom; tarde and night fade in over it (see phaseOpacities). */
+.phase[data-phase='tarde'] { z-index: 1; opacity: var(--o-tarde, 0); transition: opacity .8s var(--ease); }
+.phase[data-phase='night'] { z-index: 2; opacity: var(--o-night, 0); transition: opacity .8s var(--ease); }
+.windows { position: absolute; inset: 0; z-index: 3; }
+.windows .phase { opacity: var(--night, 0); }
 .hero-scrim { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(90deg, color-mix(in srgb, var(--bg) 82%, transparent) 0%, color-mix(in srgb, var(--bg) 50%, transparent) 36%, transparent 56%); mask-image: linear-gradient(to bottom, black 0%, black 50%, transparent 62%); -webkit-mask-image: linear-gradient(to bottom, black 0%, black 50%, transparent 62%); }
 .hero-fade { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .hero-copy { position: absolute; left: 40px; top: 96px; width: min(720px, 52vw); pointer-events: auto; }
@@ -245,14 +245,16 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
 @keyframes revealType { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes parallax { from { translate: 0 -6%; } to { translate: 0 6%; } }
 @keyframes progress { to { scale: 1 1; } }
-/* ---------- House labels (positioned every frame by HeroLabels) ---------- */
-.labels { position: absolute; inset: 0; z-index: 6; pointer-events: none; visibility: hidden; }
-html[data-scene='ready'] .labels { visibility: visible; }
-.house-tag { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; border: 0; border-radius: 999px; padding: 7px 12px; white-space: nowrap; font: 600 12px var(--font-mono), ui-monospace, monospace; color: #0a0a0f; background: #f8fafc; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); transition: background .2s; animation: popIn .5s var(--ease) calc(1.7s + var(--d, 0) * .12s) backwards; }
+/* ---------- House hotspots (positioned in percent of the picture box) ---------- */
+.labels { z-index: 6; pointer-events: none; }
+.hotspot { position: absolute; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: transparent; cursor: pointer; pointer-events: auto; }
+.hotspot::before { content: ''; position: absolute; inset: -3% -2%; border-radius: 40% 40% 10px 10px; pointer-events: none; opacity: 0; transition: opacity .25s; background: radial-gradient(closest-side, rgba(255, 226, 160, .5), transparent 78%); }
+.hotspot:hover::before, .hotspot:focus-visible::before { opacity: 1; }
+.hotspot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.house-tag { position: relative; white-space: nowrap; border-radius: 999px; padding: 7px 12px; font: 600 12px var(--font-mono), ui-monospace, monospace; color: #0a0a0f; background: #f8fafc; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); transition: background .2s; animation: popIn .5s var(--ease) calc(.5s + var(--d, 0) * .12s) backwards; }
 @keyframes popIn { from { opacity: 0; scale: .5; } }
-.house-tag::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: var(--stem, 12px); background: rgba(248, 250, 252, .75); }
 .house-tag .n { opacity: .6; }
-.house-tag:hover, .house-tag:focus-visible { background: #06d6a0; }
+.hotspot:hover .house-tag, .hotspot:focus-visible .house-tag { background: #06d6a0; }
 
 /* ---------- HUD ---------- */
 .hud { position: absolute; z-index: 6; left: 40px; right: 40px; bottom: 22px; display: flex; align-items: center; gap: 18px; padding: 10px 14px; border-radius: 18px; background: var(--glass); border: 1px solid var(--glass-line); backdrop-filter: blur(14px); font: 12px var(--font-mono), ui-monospace, monospace; animation: fadeUp .8s var(--ease) 1.1s backwards; }
@@ -269,8 +271,6 @@ html[data-scene='ready'] .labels { visibility: visible; }
 .ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
 .hud-actions { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
 .pill:disabled { cursor: default; opacity: .8; }
-/* Without WebGL the scene controls have nothing to drive; the place, the clocks and the weather stay. */
-html[data-scene='fallback'] .hud-scene { display: none; }
 @keyframes heroOut { to { opacity: 0; translate: 0 -70px; } }
 @supports (animation-timeline: view()) {
   .reveal { animation: revealUp linear both; animation-timeline: view(); animation-range: entry 5% cover 28%; }
@@ -300,6 +300,10 @@ html[data-scene='fallback'] .hud-scene { display: none; }
   .status .dot { display: inline-block; margin-right: 6px; vertical-align: 1px; }
   .about-portrait { position: static; order: -1; justify-self: center; max-width: 300px; }
   .whoami dl { grid-template-columns: 1fr; }
+  /* The HUD is about 190px tall here: the picture sits above most of it, so the houses stay clear. */
+  .art-box { --focus: var(--fx-narrow); --inset: var(--inset-narrow); }
+  /* The picture does not reach the top and bottom here: its edges melt into the sky-fill. */
+  .layers { mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 90%, transparent 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 90%, transparent 100%); }
   .hero-scrim { mask-image: linear-gradient(to bottom, black 0%, black 52%, transparent 60%); -webkit-mask-image: linear-gradient(to bottom, black 0%, black 52%, transparent 60%); }
   .house-tag { font-size: 10px; padding: 5px 7px; }
   .house-tag .n { display: none; }
