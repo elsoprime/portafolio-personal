@@ -3,8 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { WEATHER_FX } from '@/lib/hero-fx';
 import { phaseWeights } from '@/lib/hero-phase';
-import { getHeroScene, subscribeHeroScene, type HeroSceneState } from '@/lib/hero-scene-store';
-import { WATER_FRAGMENT, WATER_LIMITS, WATER_PHASES, WATER_VERTEX, guardDecision, waterCanvasSize, waterTextureUrl, waterTextureWidth, waveEnergy, type GuardDecision } from '@/lib/hero-water';
+import { getHeroScene, sceneInteracted, subscribeHeroScene, type HeroSceneState } from '@/lib/hero-scene-store';
+import { WATER_FRAGMENT, WATER_LIMITS, WATER_PHASES, WATER_VERTEX, guardDecision, heroSrcParts, waterCanvasSize, waterTextureUrl, waterTextureWidth, waveEnergy, type GuardDecision } from '@/lib/hero-water';
 
 /** What the host reports in `data-state` (the stylesheet shows the canvas only while it is `on`). */
 type WaterState = 'loading' | 'measuring' | 'on' | 'fallback' | 'unsupported' | 'lost';
@@ -37,8 +37,18 @@ function releasePipeline(pipeline: Pipeline): void {
   pipeline.gl.deleteProgram(pipeline.program);
 }
 
-/** One program and one texture per background; null (and nothing left allocated) if any step fails. */
-function createPipeline(gl: WebGL2RenderingContext, images: readonly HTMLImageElement[]): Pipeline | null {
+const PLACEHOLDER = new Uint8Array([0, 0, 0, 255]);
+
+function uploadTexture(gl: WebGL2RenderingContext, texture: WebGLTexture, index: number, image: HTMLImageElement | null): void {
+  gl.activeTexture(gl.TEXTURE0 + index);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  if (image) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+  // A background not downloaded yet (nothing weighs on it, so the shader never samples it) is one black pixel.
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, PLACEHOLDER);
+}
+
+/** One program and one texture per background (a 1 px placeholder for the ones not downloaded); null (and nothing left allocated) if any step fails. */
+function createPipeline(gl: WebGL2RenderingContext, images: readonly (HTMLImageElement | null)[]): Pipeline | null {
   const program = gl.createProgram();
   if (!program) return null;
   const vertex = compile(gl, gl.VERTEX_SHADER, WATER_VERTEX);
@@ -70,7 +80,7 @@ function createPipeline(gl: WebGL2RenderingContext, images: readonly HTMLImageEl
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    uploadTexture(gl, texture, index, image);
     gl.uniform1i(gl.getUniformLocation(program, `tex${index}`), index);
   }
   const at = (name: string): WebGLUniformLocation | null => gl.getUniformLocation(program, name);
@@ -128,6 +138,9 @@ export function HeroWater() {
     setState('loading');
 
     const narrow = window.matchMedia(NARROW).matches;
+    // The background the `<img>` of the hero picked: its width is the one the textures use (no second width on phones).
+    const heroImg = host.closest('.hero')?.querySelector<HTMLImageElement>('.phase img[fetchpriority="high"]');
+    const shown = heroSrcParts(heroImg?.currentSrc)?.phase;
     let disposed = false;
     let finished = false;
     let lost = false;
@@ -137,13 +150,48 @@ export function HeroWater() {
     let elapsed = 0;
     let decision: GuardDecision = 'measuring';
     let pipeline: Pipeline | null = null;
-    let images: HTMLImageElement[] = [];
+    const images: (HTMLImageElement | null)[] = WATER_PHASES.map(() => null);
+    const pending = new Set<number>();
+    const width = waterTextureWidth(heroImg?.currentSrc, narrow);
     let size = { width: 0, height: 0 };
     const samples: number[] = [];
 
+    /** The backgrounds that count now: those with weight in the blend, all of them after the first touch of the slider, the `<img>`'s own before the HUD reports. */
+    const wanted = (): number[] => {
+      const scene = getHeroScene();
+      const weights = scene ? phaseWeights(scene.t) : null;
+      return WATER_PHASES.flatMap((phase, index) => (sceneInteracted() || (weights ? weights[phase] > 0 : phase === shown) ? [index] : []));
+    };
+
+    /** Downloads one background (once) and, if the program already exists, uploads it. */
+    const fetchPhase = (index: number): Promise<void> => {
+      const phase = WATER_PHASES[index];
+      if (!phase || images[index] || pending.has(index)) return Promise.resolve();
+      pending.add(index);
+      return loadImage(waterTextureUrl(phase, width)).then((image) => {
+        pending.delete(index);
+        if (disposed) return;
+        images[index] = image;
+        const texture = pipeline?.textures[index];
+        if (pipeline && texture) uploadTexture(pipeline.gl, texture, index, image);
+        // Paused or off screen nothing repaints on its own: the picture that was waiting for this background is drawn now.
+        if (raf === 0 && !finished && !lost && decision === 'run') drawNow();
+      });
+    };
+
+    const fetchWanted = (): void => {
+      if (!pipeline) return;
+      for (const index of wanted()) {
+        void fetchPhase(index).catch(() => {
+          if (!disposed && !finished) fallback();
+        });
+      }
+    };
+
     const drawNow = (): void => {
       const scene = getHeroScene();
-      if (pipeline && scene) draw(pipeline, size, scene, elapsed);
+      // A background that weighs in the blend but is still downloading: keep the last frame (the CSS layers below carry the blend).
+      if (pipeline && scene && wanted().every((index) => images[index])) draw(pipeline, size, scene, elapsed);
     };
 
     const resize = (): void => {
@@ -206,6 +254,7 @@ export function HeroWater() {
     };
 
     const onScene = (): void => {
+      fetchWanted();
       // Paused (or off screen) the loop is stopped, but a new time of day or weather still repaints the still water once.
       if (raf === 0 && !disposed && !finished && !lost && decision === 'run') drawNow();
       sync();
@@ -248,12 +297,10 @@ export function HeroWater() {
     resizing.observe(host);
     const unsubscribe = subscribeHeroScene(onScene);
 
-    const width = waterTextureWidth(narrow);
-    void Promise.all(WATER_PHASES.map((phase) => loadImage(waterTextureUrl(phase, width))))
-      .then((loaded) => {
+    void Promise.all(wanted().map(fetchPhase))
+      .then(() => {
         if (disposed) return;
-        images = loaded;
-        pipeline = createPipeline(gl, loaded);
+        pipeline = createPipeline(gl, images);
         if (!pipeline) {
           fallback();
           return;

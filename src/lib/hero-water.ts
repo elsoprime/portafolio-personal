@@ -84,9 +84,22 @@ export function waterCanvasSize({ boxWidth, dpr, narrow }: { boxWidth: number; d
   return { width, height: Math.max(2, Math.round((width * HERO_ASSETS.height) / HERO_ASSETS.width)) };
 }
 
-/** Which width of the backgrounds to upload as textures: the small one on phones (a third of the video memory). */
-export function waterTextureWidth(narrow: boolean): number {
-  return narrow ? Math.min(...HERO_ASSETS.widths) : Math.max(...HERO_ASSETS.widths);
+const HERO_SRC = /\/hero\/marea\/(day|tarde|night)-(\d+)\.(?:avif|webp)(?:[?#]|$)/;
+
+/** Phase and width of a hero background URL (the `currentSrc` of the `<img>`), or null for anything else. */
+export function heroSrcParts(src: string | undefined): { phase: HeroPhase; width: number } | null {
+  const match = HERO_SRC.exec(src ?? '');
+  const phase = WATER_PHASES.find((p) => p === match?.[1]);
+  const width = Number(match?.[2]);
+  return phase && HERO_ASSETS.widths.some((w) => w === width) ? { phase, width } : null;
+}
+
+/**
+ * Which width of the backgrounds to upload as textures: the one the `<img>` already picked (`currentSrc`), so a phone does not
+ * download a second width. Only without it (not parseable) the small one on phones and the full one elsewhere.
+ */
+export function waterTextureWidth(currentSrc: string | undefined, narrow: boolean): number {
+  return heroSrcParts(currentSrc)?.width ?? (narrow ? Math.min(...HERO_ASSETS.widths) : Math.max(...HERO_ASSETS.widths));
 }
 
 export const waterTextureUrl = (phase: HeroPhase, width: number): string => `/hero/marea/${phase}-${width}.avif`;

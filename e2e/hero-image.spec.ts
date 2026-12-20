@@ -31,14 +31,15 @@ test.describe('hero picture without JavaScript', () => {
 });
 
 test.describe('hero picture', () => {
-  test('loads the other times of day after first paint, never three.js', async ({ page }) => {
+  test('loads the other times of day only on the first touch of the slider, never three.js', async ({ page }) => {
     const scripts: { url: string; body: string }[] = [];
     page.on('response', (response) => {
       if (response.request().resourceType() === 'script') scripts.push({ url: response.url(), body: '' });
     });
-    await openHero(page);
-    await expect(page.locator('#escena .layer-back img')).toHaveCount(1 + 2, { timeout: 30_000 });
+    await openHero(page, '?hora=dia');
+    await expect(page.locator('#escena .layer-back img')).toHaveCount(1);
     await heroImagesLoaded(page);
+    await expect(page.locator('#escena .layer-back img')).toHaveCount(1 + 2);
     expect(scripts.length).toBeGreaterThan(0);
     for (const script of scripts) {
       const response = await page.request.get(script.url);

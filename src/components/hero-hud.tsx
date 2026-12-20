@@ -9,7 +9,7 @@ import type { Weather, WeatherState } from '@/lib/weather';
 import { WEATHER_LABELS, WEATHER_STATES } from '@/lib/weather-states';
 import { loadSceneOverride } from '@/lib/load-scene-override';
 import { computeSceneInputs } from '@/lib/scene-inputs';
-import { publishHeroScene } from '@/lib/hero-scene-store';
+import { markSceneInteraction, publishHeroScene } from '@/lib/hero-scene-store';
 
 type TimeMode = { kind: 'live' } | { kind: 'manual'; t: number; morning: boolean };
 type WeatherMode = { kind: 'live' } | { kind: 'manual'; state: WeatherState };
@@ -187,6 +187,8 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
           step={1}
           value={sceneTimeToSlider(time.t)}
           aria-valuetext={phaseLabel(time.t, time.morning)}
+          onPointerDown={markSceneInteraction}
+          onFocus={markSceneInteraction}
           onChange={(event) => {
             const next = sliderToSceneTime(event.currentTarget.valueAsNumber, time.morning);
             setTimeMode({ kind: 'manual', t: next.t, morning: next.morning });

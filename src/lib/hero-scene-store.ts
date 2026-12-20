@@ -19,6 +19,17 @@ export function publishHeroScene(next: HeroSceneState): void {
   for (const listener of [...listeners]) listener();
 }
 
+let interacted = false;
+
+/** True once the visitor has touched the time slider: from then on every phase image is wanted (D15, on demand). */
+export const sceneInteracted = (): boolean => interacted;
+
+export function markSceneInteraction(): void {
+  if (interacted) return;
+  interacted = true;
+  for (const listener of [...listeners]) listener();
+}
+
 /** Calls `listener` after every change; returns the function that stops it. */
 export function subscribeHeroScene(listener: () => void): () => void {
   listeners.add(listener);
