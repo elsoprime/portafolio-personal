@@ -19,6 +19,6 @@ describe('heroImage', () => {
 
 describe('heroSizes', () => {
   it('is the picture width of artLayout: cover capped at the width that fits the houses', () => {
-    expect(heroSizes()).toMatch(/^max\(100vw, min\(max\(100vw, 234\.6vh\), 1\d\d\.\dvw\)\)$/);
+    expect(heroSizes()).toMatch(/^max\(100vw, min\(max\(100vw, 234\.6vh\), 2\d\d\.\dvw\)\)$/);
   });
 });

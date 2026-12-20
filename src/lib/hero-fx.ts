@@ -28,14 +28,14 @@ export const WEATHER_FX = {
   viento: { rain: 0, mist: 0, wind: 1, overcast: 0.15, clouds: 0.7 },
 } as const satisfies Record<WeatherState, WeatherFx>;
 
-export type LayerName = 'rain' | 'mist' | 'overcast' | 'clouds' | 'wind' | 'night';
+export type LayerName = 'rain' | 'mist' | 'overcast' | 'clouds' | 'wind' | 'myth';
 
 /** Wind streaks only for a real wind (the other states drift their clouds and mist faster, but draw no streaks). */
 const WIND_STREAKS_FROM = 0.8;
 
 /**
  * Layers that are on (and so animated); the others stay hidden and paused, and cost nothing. Space-separated in
- * `data-fx`, for `[data-fx~=...]` selectors. 'night' covers the stars, the mythology and the window glow.
+ * `data-fx`, for `[data-fx~=...]` selectors. 'myth' is the last quarter of the cycle (t > 0.75): the night cast, the Caleuche and the cabin lamps.
  */
 export function activeLayers({ weather, t }: { weather: WeatherState; t: number }): LayerName[] {
   const fx = WEATHER_FX[weather];
@@ -45,7 +45,7 @@ export function activeLayers({ weather, t }: { weather: WeatherState; t: number 
   if (fx.overcast > 0) layers.push('overcast');
   if (fx.clouds > 0) layers.push('clouds');
   if (fx.wind >= WIND_STREAKS_FROM) layers.push('wind');
-  if (phaseWeights(t).night > 0) layers.push('night');
+  if (coastVars(t).myth > 0) layers.push('myth');
   return layers;
 }
 
@@ -61,11 +61,22 @@ export function coastVars(t: number): { life: number; myth: number; sunlight: nu
   return { life: 1 - night, myth: Math.max(0, 2 * night - 1), sunlight: 1 - 0.25 * tarde - 0.6 * night };
 }
 
-/** CSS custom properties for the hero: the stacked backgrounds' opacity, the night level, the coast layer and the weather layers. */
+/**
+ * How the Corcovado painting sits in each light (the lab's setPhase): darker at dusk and much darker at night (`--peak`), warmed in the golden
+ * hour and cooled at night (`--warm` is a sepia amount, `--blue` a hue rotation in degrees). The lab's linear 'warm' and 'night' are the
+ * weights of the tarde and night backgrounds here (the same numbers at 0, 0.5 and 1).
+ */
+export function corcovadoVars(t: number): { peak: number; warm: number; blue: number } {
+  const { tarde, night } = phaseWeights(t);
+  return { peak: 1 - 0.17 * tarde - 0.65 * night, warm: 0.56 * tarde + 0.7 * night, blue: 160 * night };
+}
+
+/** CSS custom properties for the hero: the stacked backgrounds' opacity, the night level, the coast layer, the Corcovado and the weather layers. */
 export function heroVars({ t, weather }: { t: number; weather: WeatherState }): Record<string, string> {
   const opacity = phaseOpacities(t);
   const fx = WEATHER_FX[weather];
   const coast = coastVars(t);
+  const corcovado = corcovadoVars(t);
   return {
     '--o-tarde': fixed(opacity.tarde),
     '--o-night': fixed(opacity.night),
@@ -74,6 +85,9 @@ export function heroVars({ t, weather }: { t: number; weather: WeatherState }): 
     '--life': fixed(coast.life),
     '--myth': fixed(coast.myth),
     '--sunlight': fixed(coast.sunlight),
+    '--peak': fixed(corcovado.peak),
+    '--warm': fixed(corcovado.warm),
+    '--blue': `${fixed(corcovado.blue)}deg`,
     '--fx-rain': fixed(fx.rain),
     '--fx-mist': fixed(fx.mist),
     '--fx-wind': fixed(fx.wind),

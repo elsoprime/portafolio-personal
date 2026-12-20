@@ -11,12 +11,12 @@ import type { HeroAssets, HeroBox } from '@/types/hero';
  */
 
 export const HERO_FRAMING = {
-  /** Share of the hero width the four houses fill at most (a phone shows about half of the picture: the launches and the Caleuche are placed for it, see hero-coast.ts). */
-  houseFit: 0.76,
-  /** Where the middle of the houses sits, as a share of the hero width: right of the copy on wide screens, far enough left that the green launch (right edge at x 1625) is not clipped at 1440 px. */
-  focusX: 0.64,
-  /** The same on narrow screens, where the houses are centred. */
-  focusXNarrow: 0.5,
+  /** Share of the hero width the four houses fill at most: 0.8 makes the picture 208 % of the hero width on a phone (the lab: 212vw), the widest that still shows the orange launch (left edge x 624) and the four house boxes (right edge x 1537) whole. */
+  houseFit: 0.8,
+  /** Where the middle of the houses sits, as a share of the hero width on wide screens. With the lab's anchor (60 % of the picture at 60 % of the screen) the picture starts 276 px left of a 1440 px hero and the green launch (right edge at x 1688) is in frame. */
+  focusX: 0.61,
+  /** The same on narrow screens: a phone shows about x 619-1542 of the picture (the lab: 609-1515) with the Caleuche, both launches and every house in frame. */
+  focusXNarrow: 0.594,
   /** Up to this viewport width the narrow focus is used (the stylesheet's mobile breakpoint). */
   narrowMax: 900,
   /** Narrow screens only: px kept free under the picture, for the HUD (about 200 px tall there): the launches moored in front of the pier must not hide behind it. */

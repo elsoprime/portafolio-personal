@@ -76,7 +76,8 @@ img { max-width: 100%; }
   position: absolute;
   width: var(--w);
   height: var(--h);
-  left: clamp(calc(100cqw - var(--w)), calc(var(--focus) * 100cqw - var(--hx) * var(--w)), 0px);
+  --left: clamp(calc(100cqw - var(--w)), calc(var(--focus) * 100cqw - var(--hx) * var(--w)), 0px);
+  left: var(--left);
   top: max(calc(100cqh - var(--h) - var(--inset)), calc(min(0px, 100cqh - var(--h)) * var(--crop)));
 }
 .layers, .layer, .phase, .phase picture, .phase img { display: block; }
@@ -99,15 +100,15 @@ img { max-width: 100%; }
 /* Darkens the middle of a crossfade (blendDip in hero-phase.ts) so the two half-suns and the muddy mix are hard to read; invisible at rest. */
 .blend-dip { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: #070b18; opacity: var(--dip, 0); transition: opacity .8s var(--ease); }
 /* ---------- Scene life and weather (CSS only; --fx-* and --night are set by the server and the HUD) ---------- */
-.fx, .night-sky { position: absolute; z-index: 4; pointer-events: none; }
+.fx { position: absolute; z-index: 4; pointer-events: none; }
 .fx i { position: absolute; display: block; }
 /* Every scene layer is hidden and paused until its weather or the night turns it on (data-fx on .hero); pause and off-screen stop them all.
    The paused rule is `.hero .fx *` (two classes) so the `animation` shorthand of the children (one class) cannot reset it to running: it did, and the 56 stars,
    the figures and the wind streaks kept animating, unseen, all day. */
-.fx, .night-sky { visibility: hidden; opacity: 0; transition: opacity .8s var(--ease), visibility 0s linear .8s; }
-.hero .fx *, .hero .night-sky * { animation-play-state: paused; }
-.hero[data-fx~='clouds'] .fx-clouds, .hero[data-fx~='mist'] .fx-mist, .hero[data-fx~='overcast'] .fx-overcast, .hero[data-fx~='rain'] .fx-rain, .hero[data-fx~='wind'] .fx-wind, .hero[data-fx~='night'] .night-sky, .fx-shimmer { visibility: visible; transition-delay: 0s; }
-.hero[data-fx~='clouds'] .fx-clouds *, .hero[data-fx~='mist'] .fx-mist *, .hero[data-fx~='rain'] .fx-rain *, .hero[data-fx~='wind'] .fx-wind *, .hero[data-fx~='night'] .night-sky *, .fx-shimmer * { animation-play-state: running; }
+.fx { visibility: hidden; opacity: 0; transition: opacity .8s var(--ease), visibility 0s linear .8s; }
+.hero .fx * { animation-play-state: paused; }
+.hero[data-fx~='clouds'] .fx-clouds, .hero[data-fx~='mist'] .fx-mist, .hero[data-fx~='overcast'] .fx-overcast, .hero[data-fx~='rain'] .fx-rain, .hero[data-fx~='wind'] .fx-wind, .fx-shimmer { visibility: visible; transition-delay: 0s; }
+.hero[data-fx~='clouds'] .fx-clouds *, .hero[data-fx~='mist'] .fx-mist *, .hero[data-fx~='rain'] .fx-rain *, .hero[data-fx~='wind'] .fx-wind *, .fx-shimmer * { animation-play-state: running; }
 .hero[data-motion='paused'] .stage *, .hero[data-offscreen='true'] .stage * { animation-play-state: paused !important; }
 /* A hidden tab pauses every animation of the hero, not only the scene (the copy, the labels, the scroll-linked fade too). */
 .hero[data-hidden='true'] *, .hero[data-hidden='true'] *::before, .hero[data-hidden='true'] *::after { animation-play-state: paused !important; }
@@ -153,27 +154,29 @@ img { max-width: 100%; }
 .fx-wind i:nth-child(3) { top: 61%; animation-delay: -1.8s; width: 36%; }
 @keyframes windStreak { from { translate: -40% 0; } to { translate: 360% 0; } }
 
-/* Night: stars twinkle and a shooting star crosses now and then (the windows are lit in the night background itself; the Caleuche and the brujos are in the coast layer). */
-.night-sky { inset: 0; width: 100%; height: 100%; opacity: var(--night, 0); }
-.star { fill: #fff; }
-/* The stars twinkle in three groups (three animations instead of one per star: each animated SVG node costs a main-thread repaint). */
-.star-group { animation: twinkle var(--dur, 4s) ease-in-out var(--delay, 0s) infinite alternate; }
-@keyframes twinkle { from { opacity: .1; } to { opacity: 1; } }
-.shooting-star { opacity: 0; animation: shoot 29s linear 6s infinite; }
-/* SVG elements animate `transform`, never the `translate`/`scale` properties: on SVG those run on the main thread and cost ~250 ms/s for three figures (measured). */
-@keyframes shoot { 0% { opacity: 0; transform: translate(0, 0); } 1% { opacity: 1; } 4% { opacity: 0; transform: translate(360px, 152px); } 100% { opacity: 0; transform: translate(360px, 152px); } }
+/*
+ * Corcovado (hero-corcovado.tsx): the owner's mountain painting behind the houses (S17, supersedes D7). Same box, mask and clip-path as the
+ * lab (hero-lab/coast.css); the clip-path follows the roofs so the houses stay in front of it. --peak, --warm and --blue (corcovadoVars in
+ * hero-fx.ts) darken it and tint it blue at night.
+ */
+.corcovado { position: absolute; z-index: 3; left: 51%; top: 10%; width: 47%; height: 56%; opacity: .87; pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent, #000 20%, #000 83%, transparent), linear-gradient(#000 45%, transparent 80%);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%, #000 83%, transparent), linear-gradient(#000 45%, transparent 80%);
+  mask-composite: intersect; -webkit-mask-composite: source-in;
+  clip-path: polygon(0 0, 100% 0, 100% 77%, 82% 78%, 65% 80%, 64% 69%, 59% 61%, 59% 57%, 58% 57%, 58% 60%, 53% 59%, 46% 70%, 44% 70%, 38% 59%, 34% 60%, 24% 70%, 21% 69%, 14% 58%, 0 70%);
+  filter: brightness(var(--peak, 1)) sepia(var(--warm, 0)) hue-rotate(var(--blue, 0deg)); }
 
 /*
- * Coast layer (hero-coast.tsx): the owner's launches (rocking at their moorings, never sailing), swans, gulls, the Caleuche and the brujos,
- * adapted from hero-lab/assets/coast.css. --sunlight, --life and --myth come from the hero (coastVars in hero-fx.ts): the boats dim
- * in the golden hour and at night, the day life fades out, the Caleuche and the brujos appear in the last quarter of the cycle (night).
+ * Coast layer (hero-coast.tsx): the owner's launches (rocking at their moorings, never sailing, a lamp in each cabin at night), swans, gulls and the
+ * Caleuche, from hero-lab/coast.css (S17). --sunlight, --life and --myth come from the hero (coastVars in hero-fx.ts): the boats dim
+ * in the golden hour and at night, the day life fades out, the Caleuche and the cabin lamps appear in the last quarter of the cycle (night).
  */
 .coast, .coast-legend { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
-/* The dimming is a filter on the SVG root (compositor): on a group inside the animated SVG it cost 250 ms/s of main thread. The Caleuche is in its own SVG, undimmed. */
-.coast { filter: brightness(var(--sunlight, 1)) saturate(calc(.4 + var(--sunlight, 1) * .6)); }
+/* The dimming is a filter on the SVG root (compositor): on a group inside the animated SVG it cost 250 ms/s of main thread. The Caleuche and the lamps are in their own SVG, undimmed. */
+.coast { filter: brightness(var(--sunlight, 1)); }
 .coast .mooring { fill: none; stroke: #493c2e; stroke-width: 1.65; }
-.coast .boat { transform-origin: 85px 81px; animation: moor 5.8s ease-in-out infinite; }
-.coast .boat.second { animation-duration: 7.2s; animation-delay: -3s; }
+.coast .boat, .coast-legend .boat { transform-origin: 85px 81px; animation: moor 5.8s ease-in-out infinite; }
+.coast .boat.second, .coast-legend .boat.second { animation-duration: 7.2s; animation-delay: -3s; }
 @keyframes moor { 0%, 100% { transform: translateY(0) rotate(-.6deg); } 50% { transform: translateY(2px) rotate(.65deg); } }
 .coast .daylife { opacity: var(--life, 1); }
 .coast .swan { animation: swim 26s ease-in-out infinite alternate; }
@@ -184,21 +187,60 @@ img { max-width: 100%; }
 @keyframes swim { from { transform: translate(-75px, 12px); } to { transform: translate(133px, -8px); } }
 @keyframes soar { 0% { transform: translate(-350px, 23px); } 48% { transform: translate(-80px, -42px); } 100% { transform: translate(260px, 8px); } }
 @keyframes beat { 0%, 60%, 100% { transform: scaleY(1); } 76% { transform: scaleY(-.56); } }
-.coast-legend .legend { opacity: var(--myth, 0); }
+.coast-legend .legend, .coast-legend .cabin-light { opacity: var(--myth, 0); }
 .coast-legend .marea-caleuche { animation: apparition 34s ease-in-out infinite; opacity: .84; }
-.coast-legend .brujo { animation: passage 22s linear -7s infinite; }
-.coast-legend .brujo.late { animation-duration: 27s; animation-delay: -9s; }
-@keyframes passage { 0% { transform: translate(-460px, 47px); opacity: 0; } 18%, 77% { opacity: .92; } 50% { transform: translate(40px, -28px); } 100% { transform: translate(560px, 17px); opacity: 0; } }
-/* More specific than the animation shorthands above, so the paused state wins. */
-.hero:not([data-fx~='night']) .coast-legend .marea-caleuche, .hero:not([data-fx~='night']) .coast-legend .brujo { animation-play-state: paused; }
+/* More specific than the animation shorthands above, so the paused state wins until the night shows them. */
+.hero:not([data-fx~='myth']) .coast-legend :is(.marea-caleuche, .boat) { animation-play-state: paused; }
 @keyframes apparition { 0%, 100% { transform: translate(-3px, 0); opacity: .86; } 34% { transform: translate(4px, 1px); opacity: .96; } 66% { transform: translate(7px, 0); opacity: .17; } 77% { opacity: .08; } }
-/* Narrow screens show less than half of the picture: the launches and the Caleuche move (hero-coast.ts COAST_NARROW) to stay in it. */
+/* A hero of a narrow aspect (phones) shows less than half of the picture: the lab moves the launches and their moorings to stay in it (max-aspect-ratio 13/10). */
+@container (max-aspect-ratio: 13/10) {
+  .berth-orange { transform: translate(624px, 550px) scale(1.3); }
+  .berth-green { transform: translate(1498px, 547px) scale(-1.28, 1.28); }
+  .coast .mooring-orange { d: path("M840 604Q808 606 808 546"); }
+  .coast .mooring-green { d: path("M1285 598Q1320 612 1354 549"); }
+}
 @media (max-width: 900px) {
-  .coast .place, .coast-legend .place { translate: var(--dx, 0) var(--dy, 0); scale: var(--ds, 1); }
-  .coast .mooring { display: none; }
   .coast .swan { translate: 91px 0; animation-name: channel; }
 }
 @keyframes channel { from { transform: translate(0, 0); } to { transform: translate(33px, 4px); } }
+
+/*
+ * Night cast (hero-myth.tsx), from hero-lab/coast.css: the Brujo and the Voladora cross the sky, the Pincoya rises with the tide, the Trauco and the
+ * Invunche stand on their islets. Hidden with display (so no image is requested by day) until the last quarter of the cycle (data-fx~='myth',
+ * t > 0.75); opacity follows --myth. Positions are percentages of the picture (1921 x 819); the islets are pinned to the edges of the hero like
+ * the lab's (the lab's vw calcs, here in container units and the picture's own left edge). No JavaScript animation: only CSS transforms.
+ */
+.myth-cast { position: absolute; inset: 0; display: none; pointer-events: none; opacity: var(--myth, 0); }
+.hero[data-fx~='myth'] .myth-cast { display: block; }
+.myth-cast span { position: absolute; aspect-ratio: 216 / 240; background: center / contain no-repeat; filter: brightness(.76) saturate(.76) drop-shadow(0 1px 2px #07142699); }
+.myth-cast .myth-brujo { width: 3.65%; left: 53%; top: 24%; animation: crossing 38s linear -14s infinite; }
+.myth-cast .myth-voladora { width: 4.15%; left: 61%; top: 12%; animation: crossing 31s linear -18s infinite; }
+@keyframes crossing { 0% { transform: translate(-320%, 34%); opacity: 0; } 14%, 84% { opacity: 1; } 50% { transform: translate(0, -9%); } 100% { transform: translate(320%, 12%); opacity: 0; } }
+@keyframes crossing-narrow { 0% { transform: translate(-310%, 25%); opacity: 0; } 15%, 80% { opacity: 1; } 50% { transform: translate(0, -5%); } 100% { transform: translate(310%, 5%); opacity: 0; } }
+.myth-cast .myth-pincoya { width: 4.2%; bottom: 16%; left: 66%; animation: tide 4.8s ease-in-out infinite alternate; }
+@keyframes tide { to { transform: translateY(-3%); } }
+/* Each character and its shoreline share one fixed anchor: the islet is the unit (islotes.webp holds both, 100% x 200%, 3:1 box). */
+.myth-cast .islet { position: absolute; bottom: 2%; width: min(11.8%, 23cqw); aspect-ratio: 3; background: center top / 100% 200% no-repeat; }
+.myth-cast .islet-trauco { left: calc(.5cqw - var(--left) + 6px); }
+.myth-cast .islet-invunche { right: calc(var(--left) + var(--w) + 6px - 99.5cqw); background-position: center bottom; }
+.myth-cast .islet span { width: 46%; left: 27%; bottom: 20%; filter: brightness(.68) saturate(.76) drop-shadow(0 2px 2px #06121e); mask-image: linear-gradient(#000 83%, transparent 95%); -webkit-mask-image: linear-gradient(#000 83%, transparent 95%); }
+.myth-cast .islet-invunche span { bottom: 24%; }
+.myth-cast .islet::before { content: ''; position: absolute; inset: 46% 24% 26%; background: radial-gradient(ellipse, #020a13d9, transparent 70%); }
+@container (max-aspect-ratio: 13/10) {
+  .myth-cast .myth-brujo { left: 56%; top: 26%; animation-name: crossing-narrow; }
+  .myth-cast .myth-voladora { top: 16%; animation-name: crossing-narrow; }
+}
+@container (max-width: 700px) and (orientation: portrait) {
+  .myth-cast .islet { bottom: 4%; }
+  .myth-cast .myth-pincoya { left: 62%; bottom: 10%; }
+}
+/* WebP first as the fallback, AVIF through image-set() where the browser reads it (an unknown declaration is dropped and the WebP stays). */
+.myth-cast .myth-brujo { background-image: url(/hero/marea/brujo.webp); background-image: image-set(url(/hero/marea/brujo.avif) type('image/avif'), url(/hero/marea/brujo.webp) type('image/webp')); }
+.myth-cast .myth-voladora { background-image: url(/hero/marea/voladora.webp); background-image: image-set(url(/hero/marea/voladora.avif) type('image/avif'), url(/hero/marea/voladora.webp) type('image/webp')); }
+.myth-cast .myth-pincoya { background-image: url(/hero/marea/pincoya.webp); background-image: image-set(url(/hero/marea/pincoya.avif) type('image/avif'), url(/hero/marea/pincoya.webp) type('image/webp')); }
+.myth-cast .myth-trauco { background-image: url(/hero/marea/trauco.webp); background-image: image-set(url(/hero/marea/trauco.avif) type('image/avif'), url(/hero/marea/trauco.webp) type('image/webp')); }
+.myth-cast .myth-invunche { background-image: url(/hero/marea/invunche.webp); background-image: image-set(url(/hero/marea/invunche.avif) type('image/avif'), url(/hero/marea/invunche.webp) type('image/webp')); }
+.myth-cast .islet { background-image: url(/hero/marea/islotes.webp); background-image: image-set(url(/hero/marea/islotes.avif) type('image/avif'), url(/hero/marea/islotes.webp) type('image/webp')); }
 .hero-scrim { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(90deg, color-mix(in srgb, var(--bg) 82%, transparent) 0%, color-mix(in srgb, var(--bg) 50%, transparent) 36%, transparent 56%); mask-image: linear-gradient(to bottom, black 0%, black 50%, transparent 62%); -webkit-mask-image: linear-gradient(to bottom, black 0%, black 50%, transparent 62%); }
 .hero-fade { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .hero-copy { position: absolute; left: 40px; top: 96px; width: min(720px, 52vw); pointer-events: auto; }
@@ -430,7 +472,7 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   /* A still picture: no falling rain or racing wind frozen in mid-air. */
-  .fx-rain, .fx-wind, .shooting-star { display: none; }
+  .fx-rain, .fx-wind { display: none; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 

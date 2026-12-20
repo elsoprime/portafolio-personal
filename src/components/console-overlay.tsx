@@ -33,7 +33,7 @@ function readLiveState(): LiveState {
       live: hud?.dataset.liveWeather ?? null,
       manual: hud?.dataset.weatherMode === 'manual' && shown ? WEATHER_LABELS[shown] : null,
     },
-    night: hero?.dataset.fx?.split(' ').includes('night') ?? false,
+    night: hero?.dataset.fx?.split(' ').includes('myth') ?? false,
     ancudClock: hud?.querySelector('.hud-clock')?.textContent?.trim() ?? '--:--',
     visitorTime: visitor && !visitor.includes('--:--') ? visitor : null,
   };

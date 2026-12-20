@@ -28,10 +28,11 @@ describe('artLayout', () => {
     expect(art.y).toBeLessThan(0);
   });
 
-  it('fits the four houses on a phone: picture smaller than cover, above the HUD, centred', () => {
+  it('fits the four houses on a phone: picture smaller than cover (about 208 % of the width, the lab frame is 212 %), above the HUD, at the lab anchor', () => {
     const hero = { width: 390, height: 760 };
     const art = artLayout(hero, HERO_ASSETS);
     expect(art.width).toBeLessThan(hero.height * (HERO_ASSETS.width / HERO_ASSETS.height));
+    expect(art.width / hero.width).toBeCloseTo(2.08, 1);
     expect(art.y + art.height).toBeCloseTo(hero.height - HERO_FRAMING.insetNarrow, 6);
     for (let i = 0; i < 4; i++) {
       const rect = hotspotRect(hero, HERO_ASSETS, i);
@@ -40,7 +41,7 @@ describe('artLayout', () => {
     }
     const first = hotspotRect(hero, HERO_ASSETS, 0);
     const last = hotspotRect(hero, HERO_ASSETS, 3);
-    expect((first.x + last.x + last.width) / 2).toBeCloseTo(hero.width / 2, 0);
+    expect((first.x + last.x + last.width) / 2 / hero.width).toBeCloseTo(HERO_FRAMING.focusXNarrow, 2);
   });
 
   it.each(VIEWPORTS)('never leaves a gap at the sides, only the intended one at the bottom ($name) and keeps every house in frame', ({ width, height }) => {

@@ -1,33 +1,51 @@
-import { COAST, COAST_NARROW, type CoastName } from '@/lib/hero-coast';
 import { CoastImage } from '@/components/hero-coast-image';
 import { COAST_BOATS } from '@/lib/hero-image';
 import { HERO_ASSETS } from '@/lib/hero-assets';
-import type { CSSProperties } from 'react';
-import { cssVars } from '@/lib/css-vars';
 
-/** Phone placement of a painting, as variables the stylesheet applies under the narrow breakpoint (`.coast .place`); it scales about the painting's top left corner. */
-const narrow = (name: CoastName): CSSProperties => ({
-  ...cssVars({
-    '--dx': `${COAST_NARROW[name].dx}px`,
-    '--dy': `${COAST_NARROW[name].dy}px`,
-    '--ds': COAST_NARROW[name].scale,
-  }),
-  transformOrigin: `${COAST[name].left}px ${COAST[name].top}px`,
-});
+/** What a cabin shows at night: the lamp halo, the lit windows and the reflection of the light on the water (hero-lab/assets/coast.svg). Each launch has its own windows. */
+const CABINS = {
+  orange: {
+    halo: 111,
+    windows: 'M91 38l4 -.3v8h-4ZM96 37.5l4 -.4v8h-4ZM110 35l4 -.4v11h-4ZM115 34.5l4 -.4 -1 11h-3ZM124 34l6 -.5 -2 11h-6Z',
+    reflection: 'translate(111 85)',
+  },
+  green: {
+    halo: 117,
+    windows: 'M101 33l7 -.5v12l-7 .4ZM109 32.5l3 -.3v12h-3ZM119 31l6 -.5 -2 12h-5ZM128 30l6 -.5 -3 12h-5Z',
+    reflection: 'translate(117 81)',
+  },
+} as const;
+
+function CabinLight({ name }: { name: keyof typeof CABINS }) {
+  const cabin = CABINS[name];
+  return (
+    <g className='cabin-light'>
+      <ellipse cx={cabin.halo} cy='39' rx='34' ry='21' fill='url(#marea-lamp-halo)' />
+      <path fill='url(#marea-lamplight)' d={cabin.windows} />
+      <g transform={cabin.reflection} stroke='#ffc275' strokeLinecap='round' fill='none'>
+        <path opacity='.78' d='M-10 1h8m2 0h11M-8 3h13M-4 5h12' />
+        <path opacity='.4' d='M-14 7h10m3 0h7M-6 10h9M-2 13h11M-8 16h7M1 20h4' />
+      </g>
+    </g>
+  );
+}
+
+/** Anchorage of the lab (S17): the orange launch at 1.42x and the green one, mirrored, at 1.28x. At a narrow aspect globals.css moves them (the lab's `max-aspect-ratio: 13/10` transforms). */
+const ORANGE = 'translate(542 541) scale(1.42)';
+const GREEN = 'translate(1688 554) scale(-1.28 1.28)';
 
 /**
- * The life on the water, inline SVG in background pixels (it scales with the picture), adapted from the owner's lab
- * (hero-lab/assets/coast.svg): two launches moored to the pier that rock in place (they do not sail), black-necked swans,
- * gulls and a flock by day, and in the last quarter of the cycle (night) the Caleuche at the back of the channel and the two brujos
- * (the lab's broom figures, D14) crossing the sky. Ids are prefixed `marea-` (no clashes) and the animations live in globals.css
- * under `.coast` and `.coast-legend`.
+ * The life on the water, inline SVG in background pixels (it scales with the picture), taken from the owner's lab
+ * (hero-lab/assets/coast.svg, S17): two launches moored to the pier that rock in place (they do not sail) with a lamp in each cabin at night,
+ * black-necked swans, gulls and a flock by day, and in the last quarter of the cycle (night) the Caleuche at the back of the channel.
+ * (The lab's old broom brujos are gone: the figures of the night are the `HeroMyth` cast.) Ids are prefixed `marea-` (no clashes) and the
+ * animations live in globals.css under `.coast` and `.coast-legend`.
  * Brightness and visibility follow the light of the moment through `--sunlight`, `--life` and `--myth` on `.hero`.
  * Two SVGs on purpose: the dimming is a CSS filter, which is cheap on an SVG root (the compositor applies it) and very expensive on a
  * group inside an animated SVG (the main thread re-filters it every frame: 250 ms/s measured). The launches and the day life go in the
- * filtered one; the Caleuche and the brujos, which must not dim at night, in the other.
+ * filtered one; what must not dim at night (the Caleuche and the cabin lamps, which rock in step with their launch) goes in the other.
  */
 export function HeroCoast() {
-  const { orange, green, caleuche } = COAST;
   const viewBox = `0 0 ${HERO_ASSETS.width} ${HERO_ASSETS.height}`;
   return (
     <>
@@ -53,22 +71,18 @@ export function HeroCoast() {
         </defs>
 
         <g className='anchorage'>
-          <path className='mooring' d='M774 586Q793 596 808 546' />
-          <path className='mooring' d='M1492 610Q1476 601 1466 549' />
-          <g className='place' style={narrow('orange')}>
-            <g transform={`translate(${orange.left} ${orange.top})`}>
-              <g className='boat'>
-                <use href='#marea-orange' />
-                <use href='#marea-orange' transform='translate(0 121) scale(1 -.43)' opacity='.28' mask='url(#marea-breaks)' />
-              </g>
+          <path className='mooring mooring-orange' d='M778 599Q803 607 808 546' />
+          <path className='mooring mooring-green' d='M1475 605Q1454 593 1466 549' />
+          <g className='berth berth-orange' transform={ORANGE}>
+            <g className='boat'>
+              <use href='#marea-orange' />
+              <use href='#marea-orange' transform='translate(0 120) scale(1 -.43)' opacity='.32' mask='url(#marea-breaks)' />
             </g>
           </g>
-          <g className='place' style={narrow('green')}>
-            <g transform={`translate(${green.left + green.width} ${green.top}) scale(-.84 .84)`}>
-              <g className='boat second'>
-                <use href='#marea-green' />
-                <use href='#marea-green' transform='translate(0 116) scale(1 -.43)' opacity='.27' mask='url(#marea-breaks)' />
-              </g>
+          <g className='berth berth-green' transform={GREEN}>
+            <g className='boat second'>
+              <use href='#marea-green' />
+              <use href='#marea-green' transform='translate(0 114) scale(1 -.43)' opacity='.32' mask='url(#marea-breaks)' />
             </g>
           </g>
         </g>
@@ -106,36 +120,37 @@ export function HeroCoast() {
       </svg>
       <svg className='coast-legend' viewBox={viewBox} preserveAspectRatio='none' aria-hidden='true' focusable='false'>
         <defs>
+          <linearGradient id='marea-lamplight' x2='.3' y2='1'>
+            <stop stopColor='#d68642' />
+            <stop offset='.72' stopColor='#ffe4a2' />
+            <stop offset='1' stopColor='#ffa756' />
+          </linearGradient>
+          <radialGradient id='marea-lamp-halo'>
+            <stop stopColor='#ffab48' stopOpacity='.5' />
+            <stop offset='1' stopColor='#ffae55' stopOpacity='0' />
+          </radialGradient>
           <radialGradient id='marea-ghost'>
             <stop stopColor='#9af7ea' stopOpacity='.52' />
             <stop offset='1' stopColor='#a6deff' stopOpacity='0' />
           </radialGradient>
-          <g id='marea-brujo' fill='#061322'>
-            <path d='M-22 10L28 -2M5 -8L-2 3L9 7L6 15' stroke='#061322' strokeWidth='3' fill='none' />
-            <path d='M-15 5L-33 7L-27 10L-34 16L-15 12ZM7 -10Q-3 -13 -9 -7L-24 -3L-14 -1L-27 4L0 3ZM1 -14L10 -26L12 -16L19 -13Z' />
-            <circle cx='8' cy='-11' r='4.6' />
-            <path d='M2 -9L15 -1L18 -3' stroke='#061322' strokeWidth='3' />
-          </g>
         </defs>
+        <g className='berth berth-orange' transform={ORANGE}>
+          <g className='boat'>
+            <CabinLight name='orange' />
+          </g>
+        </g>
+        <g className='berth berth-green' transform={GREEN}>
+          <g className='boat second'>
+            <CabinLight name='green' />
+          </g>
+        </g>
         <g className='legend'>
-          <g className='place' style={narrow('caleuche')}>
-            <g transform={`translate(${caleuche.left} ${caleuche.top}) scale(.88)`}>
-              <g className='marea-caleuche'>
-                <ellipse cx='74' cy='64' rx='119' ry='48' fill='url(#marea-ghost)' opacity='.46' />
-                <CoastImage src={COAST_BOATS.caleuche} width={148} height={99} />
-                <ellipse cx='74' cy='91' rx='104' ry='11' fill='url(#marea-ghost)' opacity='.75' />
-                <path d='M15 96h84M26 99h42M33 102h18' stroke='#8edae0' opacity='.36' />
-              </g>
-            </g>
-          </g>
-          <g transform='translate(1120 164)'>
-            <g className='brujo'>
-              <use href='#marea-brujo' />
-            </g>
-          </g>
-          <g transform='translate(1030 211) scale(.7)'>
-            <g className='brujo late'>
-              <use href='#marea-brujo' />
+          <g transform='translate(659 450) scale(.88)'>
+            <g className='marea-caleuche'>
+              <ellipse cx='74' cy='64' rx='119' ry='48' fill='url(#marea-ghost)' opacity='.46' />
+              <CoastImage src={COAST_BOATS.caleuche} width={148} height={99} />
+              <ellipse cx='74' cy='91' rx='104' ry='11' fill='url(#marea-ghost)' opacity='.75' />
+              <path d='M15 96h84M26 99h42M33 102h18' stroke='#8edae0' opacity='.36' />
             </g>
           </g>
         </g>
