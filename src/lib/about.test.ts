@@ -65,3 +65,14 @@ describe('aboutCards', () => {
     expect(aboutCards(['a', 'b', 'c', 'd'])).toHaveLength(3);
   });
 });
+
+describe('the scene is an AI illustration edited by the owner (D13), not a Blender render', () => {
+  it('says so in the About card and the Stack tile', async () => {
+    const { STACK_GROUPS } = await import('./stack-data');
+    const card = ABOUT_CARDS.find((c) => c.file === 'interfaces.md');
+    expect(card).toMatchObject({ tag: 'Ilustración IA', text: 'Una ilustración generada con IA y editada por mí, con hora y clima reales de Ancud.' });
+    const tile = STACK_GROUPS.flatMap((g) => g.tiles).find((t) => t.name === 'Ilustración IA');
+    expect(tile && 'glyph' in tile).toBe(true);
+    expect(JSON.stringify([ABOUT_CARDS, STACK_GROUPS])).not.toMatch(/Blender/);
+  });
+});

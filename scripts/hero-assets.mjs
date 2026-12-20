@@ -112,7 +112,7 @@ function copyLuma(image) {
 
 /**
  * The row where the sea starts: the biggest jump of the row-average brightness in the middle band of the picture (hills
- * and shore above, water below). The night figures that stand on the water must stay under it.
+ * and shore above, water below). The CSS water shimmer starts here (--hz).
  */
 function horizonRow(image) {
   const luminance = (y) => {

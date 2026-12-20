@@ -40,12 +40,12 @@ describe('coast on a desktop', () => {
   it.each([
     { name: 'desktop 1440x900', width: 1440, height: 900 },
     { name: 'laptop 1280x720', width: 1280, height: 720 },
-  ])('keeps the paintings where the owner drew them, at least 80 % of each one in view ($name)', ({ width, height }) => {
+  ])('keeps the paintings where the owner drew them, every one completely in view ($name)', ({ width, height }) => {
     const window = visibleWindow({ width, height });
     for (const name of NAMES) {
       const box = COAST[name];
-      const visible = Math.min(box.left + box.width, window.left + window.width) - Math.max(box.left, window.left);
-      expect(visible / box.width, name).toBeGreaterThanOrEqual(0.8);
+      expect(box.left, `${name} left`).toBeGreaterThanOrEqual(window.left);
+      expect(box.left + box.width, `${name} right`).toBeLessThanOrEqual(window.left + window.width);
     }
   });
 });

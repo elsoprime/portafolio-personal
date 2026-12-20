@@ -13,8 +13,8 @@ import type { HeroAssets, HeroBox } from '@/types/hero';
 export const HERO_FRAMING = {
   /** Share of the hero width the four houses fill at most (a phone shows about half of the picture: the launches and the Caleuche are placed for it, see hero-coast.ts). */
   houseFit: 0.76,
-  /** Where the middle of the houses sits, as a share of the hero width: right of the copy on wide screens, with the last house still inside at 1440 px. */
-  focusX: 0.67,
+  /** Where the middle of the houses sits, as a share of the hero width: right of the copy on wide screens, far enough left that the green launch (right edge at x 1625) is not clipped at 1440 px. */
+  focusX: 0.64,
   /** The same on narrow screens, where the houses are centred. */
   focusXNarrow: 0.5,
   /** Up to this viewport width the narrow focus is used (the stylesheet's mobile breakpoint). */

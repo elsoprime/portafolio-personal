@@ -122,7 +122,6 @@ test.describe('reduced motion', () => {
     await openHero(page, '?hora=noche&clima=lluvia');
     await heroImagesLoaded(page);
     await expect(layer(page, 'rain')).toBeHidden();
-    await expect(page.locator('#escena .myth')).toBeHidden();
     await expect(layer(page, 'overcast')).toBeVisible();
     expect(await runningInScene(page)).toBe(0);
   });

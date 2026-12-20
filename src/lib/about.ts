@@ -64,9 +64,9 @@ export const ABOUT_CARDS: AboutCard[] = [
   {
     file: 'interfaces.md',
     command: 'cat interfaces.md',
-    tag: 'Blender',
+    tag: 'Ilustración IA',
     title: 'Interfaces con carácter',
-    text: 'Una escena renderizada en Blender, temas y movimiento, siempre con alternativa accesible.',
+    text: 'Una ilustración generada con IA y editada por mí, con hora y clima reales de Ancud.',
   },
 ];
 

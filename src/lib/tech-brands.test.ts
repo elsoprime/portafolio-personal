@@ -14,7 +14,6 @@ describe('getTechBrand', () => {
     expect(getTechBrand('WordPress')?.color).toBe('#21759B');
     expect(getTechBrand('Java')?.color).toBe('#E76F00');
     expect(getTechBrand('WebGL')?.title).toBe('WebGL');
-    expect(getTechBrand('Blender')?.title).toBe('Blender');
   });
 
   it('returns null for an unknown technology', () => {

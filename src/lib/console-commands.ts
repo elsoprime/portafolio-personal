@@ -16,7 +16,7 @@ export type ConsoleContext = {
     /** What the scene shows when the visitor chose the weather by hand in the HUD ("Lluvia"), else null. */
     manual: string | null;
   };
-  /** True while the scene is showing its night (the figures are out). */
+  /** True while the scene is showing its last quarter of the cycle, when the Caleuche and the brujos are out. */
   night: boolean;
   ancudClock: string;
   /** "Tu hora (Santiago): 12:01 · misma hora que Ancud", or null before it is known. */
@@ -66,11 +66,8 @@ export function findProjects(argument: string, projects: readonly ConsoleProject
 }
 
 const MYTHS: readonly string[] = [
-  '• Brujo chilote   · vuela sobre el canal con su poncho al viento',
-  '• Voladora        · ave marina mensajera de los brujos, cruza frente a la luna',
-  '• Caleuche        · barco fantasma que navega entre las brumas, con luces cálidas',
-  '• Pincoya         · doncella del mar, sentada en una roca; dibuja ondas en el agua',
-  '• Trauco          · duende del bosque con sombrero cónico; se asoma y se esconde',
+  '• Caleuche        · barco fantasma al fondo del canal; aparece entre las brumas al final de la noche',
+  '• Brujos          · cruzan el cielo en escoba durante el último cuarto de la noche',
 ];
 
 function help(context: ConsoleContext): ConsoleResult {
@@ -134,8 +131,8 @@ function ubicacion(context: ConsoleContext): ConsoleResult {
 }
 
 function mitos(context: ConsoleContext): ConsoleResult {
-  const lines = [line('Figuras de la noche chilota:', 'ok'), ...MYTHS.map((text) => line(text))];
-  if (!context.night) lines.push(line('Ahora es de día: solo aparecen de noche. Mueve la hora de la escena hacia la noche para verlas.', 'dim'));
+  const lines = [line('Leyendas de la noche chilota:', 'ok'), ...MYTHS.map((text) => line(text))];
+  if (!context.night) lines.push(line('Ahora no es de noche: solo aparecen al final de la noche. Mueve la hora de la escena hacia la noche para verlos.', 'dim'));
   return done(lines);
 }
 

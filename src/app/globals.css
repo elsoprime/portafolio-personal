@@ -154,34 +154,20 @@ img { max-width: 100%; }
 .fx-wind i:nth-child(3) { top: 61%; animation-delay: -1.8s; width: 36%; }
 @keyframes windStreak { from { translate: -40% 0; } to { translate: 360% 0; } }
 
-/* Night: stars twinkle, a shooting star now and then, the mythology of Chiloé on its schedules (the windows are lit in the night background itself). */
+/* Night: stars twinkle and a shooting star crosses now and then (the windows are lit in the night background itself; the Caleuche and the brujos are in the coast layer). */
 .night-sky { inset: 0; width: 100%; height: 100%; opacity: var(--night, 0); }
 .star { fill: #fff; }
 /* The stars twinkle in three groups (three animations instead of one per star: each animated SVG node costs a main-thread repaint). */
 .star-group { animation: twinkle var(--dur, 4s) ease-in-out var(--delay, 0s) infinite alternate; }
 @keyframes twinkle { from { opacity: .1; } to { opacity: 1; } }
 .shooting-star { opacity: 0; animation: shoot 29s linear 6s infinite; }
-/* The figures of the night sky animate `transform`, never the `translate`/`scale` properties: on SVG elements those run on the main thread and cost ~250 ms/s for three figures (measured). */
+/* SVG elements animate `transform`, never the `translate`/`scale` properties: on SVG those run on the main thread and cost ~250 ms/s for three figures (measured). */
 @keyframes shoot { 0% { opacity: 0; transform: translate(0, 0); } 1% { opacity: 1; } 4% { opacity: 0; transform: translate(360px, 152px); } 100% { opacity: 0; transform: translate(360px, 152px); } }
-.flyer, .pincoya, .trauco { animation-duration: var(--period); animation-delay: calc(var(--offset) * -1); animation-iteration-count: infinite; animation-timing-function: linear; opacity: 0; }
-.fly-right { animation-name: flyRight; }
-.fly-left { animation-name: flyLeft; }
-@keyframes flyRight { 0% { opacity: 1; transform: translateX(-170px); } 50% { opacity: 1; transform: translateX(2090px); } 50.1%, 100% { opacity: 0; transform: translateX(2090px); } }
-@keyframes flyLeft { 0% { opacity: 1; transform: translateX(2090px); } 50% { opacity: 1; transform: translateX(-170px); } 50.1%, 100% { opacity: 0; transform: translateX(-170px); } }
-.bob { animation: bob 3.2s ease-in-out infinite alternate; }
-@keyframes bob { from { transform: translateY(-5px); } to { transform: translateY(5px); } }
-.pincoya { animation-name: pincoyaVisit; }
-@keyframes pincoyaVisit { 0% { opacity: 0; } 8% { opacity: .95; } 55% { opacity: .95; } 70%, 100% { opacity: 0; } }
-.reflection { fill: #4de6d9; opacity: .14; }
-.ring { fill: none; stroke: #5af0e2; stroke-width: 1.2; opacity: 0; transform-box: fill-box; transform-origin: center; animation: ripple 14s ease-out var(--delay, 0s) infinite; }
-@keyframes ripple { 0% { opacity: .8; transform: scale(.1); } 32% { opacity: 0; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
-.trauco { animation-name: traucoPeek; }
-@keyframes traucoPeek { 0% { opacity: 0; transform: translateY(8px); } 6% { opacity: .95; transform: translateY(0); } 16% { opacity: .95; transform: translateY(0); } 22%, 100% { opacity: 0; transform: translateY(8px); } }
 
 /*
- * Coast layer (hero-coast.tsx): the owner's launches (rocking at their moorings, never sailing), swans, gulls and the Caleuche,
+ * Coast layer (hero-coast.tsx): the owner's launches (rocking at their moorings, never sailing), swans, gulls, the Caleuche and the brujos,
  * adapted from hero-lab/assets/coast.css. --sunlight, --life and --myth come from the hero (coastVars in hero-fx.ts): the boats dim
- * in the golden hour and at night, the day life fades out, the Caleuche appears in the last part of the night.
+ * in the golden hour and at night, the day life fades out, the Caleuche and the brujos appear in the last quarter of the cycle (night).
  */
 .coast, .coast-legend { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
 /* The dimming is a filter on the SVG root (compositor): on a group inside the animated SVG it cost 250 ms/s of main thread. The Caleuche is in its own SVG, undimmed. */
@@ -201,7 +187,11 @@ img { max-width: 100%; }
 @keyframes beat { 0%, 60%, 100% { transform: scaleY(1); } 76% { transform: scaleY(-.56); } }
 .coast-legend .legend { opacity: var(--myth, 0); }
 .coast-legend .marea-caleuche { animation: apparition 34s ease-in-out infinite; opacity: .84; }
-.hero:not([data-fx~='night']) .coast-legend .marea-caleuche { animation-play-state: paused; }
+.coast-legend .brujo { animation: passage 22s linear -7s infinite; }
+.coast-legend .brujo.late { animation-duration: 27s; animation-delay: -9s; }
+@keyframes passage { 0% { transform: translate(-460px, 47px); opacity: 0; } 18%, 77% { opacity: .92; } 50% { transform: translate(40px, -28px); } 100% { transform: translate(560px, 17px); opacity: 0; } }
+/* More specific than the animation shorthands above, so the paused state wins. */
+.hero:not([data-fx~='night']) .coast-legend .marea-caleuche, .hero:not([data-fx~='night']) .coast-legend .brujo { animation-play-state: paused; }
 @keyframes apparition { 0%, 100% { transform: translate(-3px, 0); opacity: .86; } 34% { transform: translate(4px, 1px); opacity: .96; } 66% { transform: translate(7px, 0); opacity: .17; } 77% { opacity: .08; } }
 /* Narrow screens show less than half of the picture: the launches and the Caleuche move (hero-coast.ts COAST_NARROW) to stay in it. */
 @media (max-width: 900px) {
@@ -441,8 +431,8 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  /* A still picture: no falling rain or racing wind frozen in mid-air, no figures parked at their start. */
-  .fx-rain, .fx-wind, .myth, .shooting-star { display: none; }
+  /* A still picture: no falling rain or racing wind frozen in mid-air. */
+  .fx-rain, .fx-wind, .shooting-star { display: none; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 

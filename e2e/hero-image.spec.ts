@@ -70,20 +70,6 @@ test.describe('hero picture', () => {
     }
   });
 
-  test('at night the Pincoya and the Trauco stand below the horizon of the render, on land, never in the sky', async ({ page }) => {
-    await openHero(page, '?hora=noche&clima=despejado');
-    const hero = await page.locator('#hero').boundingBox();
-    expect(hero).not.toBeNull();
-    if (!hero) return;
-    const art = artLayout({ width: hero.width, height: hero.height }, HERO_ASSETS);
-    const horizon = hero.y + art.y + HERO_ASSETS.horizon * art.scale;
-    for (const figure of ['pincoya', 'trauco', 'rock']) {
-      const box = await page.locator(`#escena .night-sky path[data-figure="${figure}"]`).boundingBox();
-      expect(box, figure).not.toBeNull();
-      expect(box?.y, `${figure} top vs horizon`).toBeGreaterThanOrEqual(horizon - 1);
-    }
-  });
-
   test('the slider crossfades the renders: day, then tarde, then night are the visible one', async ({ page }) => {
     await openHero(page);
     await heroImagesLoaded(page);
@@ -158,16 +144,27 @@ test.describe('hero picture', () => {
     expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(5);
   });
 
-  test('has no broom witch anywhere in the DOM (D5): only the brujo chilote and the Voladora cross the night sky', async ({ page }) => {
-    await openHero(page, '?hora=noche&clima=despejado');
-    const witches = await page.evaluate(() => ({
-      named: document.querySelectorAll('[id*="brujo" i], [class*="brujo" i], [id*="escoba" i], [id*="broom" i], [id*="imbunche" i]').length,
-      broomStroke: [...document.querySelectorAll('path')].filter((p) => (p.getAttribute('d') ?? '').startsWith('M-22 10L28 -2')).length,
-      flyers: document.querySelectorAll('#escena .night-sky .flyer').length,
-    }));
-    expect(witches.named).toBe(0);
-    expect(witches.broomStroke).toBe(0);
-    expect(witches.flyers).toBe(3);
+  test('the brujos of the lab (D14) cross the sky only in the last quarter of the cycle: absent by day, dusk and early night, flying at the end of the night', async ({ page }) => {
+    await openHero(page, '?hora=dia&clima=despejado');
+    await heroImagesLoaded(page);
+    const legend = page.locator('#escena .coast-legend .legend');
+    const brujos = page.locator('#escena .coast-legend .brujo');
+    const running = (): Promise<number> =>
+      page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect instanceof KeyframeEffect && a.effect.target?.closest('.coast-legend .brujo')).length);
+    await expect(brujos).toHaveCount(2);
+    await expect(legend).toHaveCSS('opacity', '0');
+    await expect.poll(running).toBe(0);
+    const slider = hud(page).getByRole('slider', { name: 'Hora de la escena' });
+    for (const hour of ['50', '70']) {
+      await slider.fill(hour);
+      await expect(legend, `hora ${hour}`).toHaveCSS('opacity', '0');
+    }
+    await slider.fill('90');
+    await expect(legend).toHaveCSS('opacity', '1');
+    await expect.poll(running).toBe(2);
+    // The brujos are the lab's broom figures, drawn in the page: none of the silhouettes of our own remains (D11).
+    const own = await page.evaluate(() => document.querySelectorAll('#escena .night-sky .flyer, #escena [data-figure], #escena [class~="pincoya"], #escena [class~="trauco"]').length);
+    expect(own).toBe(0);
   });
 
   test('with reduced motion nothing in the page is animating', async ({ page }) => {

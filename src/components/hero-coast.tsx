@@ -17,12 +17,13 @@ const narrow = (name: CoastName): CSSProperties => ({
 /**
  * The life on the water, inline SVG in background pixels (it scales with the picture), adapted from the owner's lab
  * (hero-lab/assets/coast.svg): two launches moored to the pier that rock in place (they do not sail), black-necked swans,
- * gulls and a flock by day, and the Caleuche at the back of the channel in the last part of the night. Ids are prefixed
- * `marea-` (no clashes) and the animations live in globals.css under `.coast`; the broom witch of the lab is not here (D5).
+ * gulls and a flock by day, and in the last quarter of the cycle (night) the Caleuche at the back of the channel and the two brujos
+ * (the lab's broom figures, D14) crossing the sky. Ids are prefixed `marea-` (no clashes) and the animations live in globals.css
+ * under `.coast` and `.coast-legend`.
  * Brightness and visibility follow the light of the moment through `--sunlight`, `--life` and `--myth` on `.hero`.
  * Two SVGs on purpose: the dimming is a CSS filter, which is cheap on an SVG root (the compositor applies it) and very expensive on a
  * group inside an animated SVG (the main thread re-filters it every frame: 250 ms/s measured). The launches and the day life go in the
- * filtered one; the Caleuche, which must not dim at night, in the other.
+ * filtered one; the Caleuche and the brujos, which must not dim at night, in the other.
  */
 export function HeroCoast() {
   const { orange, green, caleuche } = COAST;
@@ -108,6 +109,12 @@ export function HeroCoast() {
             <stop stopColor='#9af7ea' stopOpacity='.52' />
             <stop offset='1' stopColor='#a6deff' stopOpacity='0' />
           </radialGradient>
+          <g id='marea-brujo' fill='#061322'>
+            <path d='M-22 10L28 -2M5 -8L-2 3L9 7L6 15' stroke='#061322' strokeWidth='3' fill='none' />
+            <path d='M-15 5L-33 7L-27 10L-34 16L-15 12ZM7 -10Q-3 -13 -9 -7L-24 -3L-14 -1L-27 4L0 3ZM1 -14L10 -26L12 -16L19 -13Z' />
+            <circle cx='8' cy='-11' r='4.6' />
+            <path d='M2 -9L15 -1L18 -3' stroke='#061322' strokeWidth='3' />
+          </g>
         </defs>
         <g className='legend'>
           <g className='place' style={narrow('caleuche')}>
@@ -118,6 +125,16 @@ export function HeroCoast() {
                 <ellipse cx='74' cy='91' rx='104' ry='11' fill='url(#marea-ghost)' opacity='.75' />
                 <path d='M15 96h84M26 99h42M33 102h18' stroke='#8edae0' opacity='.36' />
               </g>
+            </g>
+          </g>
+          <g transform='translate(1120 164)'>
+            <g className='brujo'>
+              <use href='#marea-brujo' />
+            </g>
+          </g>
+          <g transform='translate(1030 211) scale(.7)'>
+            <g className='brujo late'>
+              <use href='#marea-brujo' />
             </g>
           </g>
         </g>
