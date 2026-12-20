@@ -5,11 +5,23 @@ import type { HouseIndex } from '@/types/hero';
 export const HOUSE_IDS = ['proyectos', 'sobre-mi', 'galeria', 'contacto'] as const;
 export type HouseId = (typeof HOUSE_IDS)[number];
 
-export type PanelProject = {
+/** Which illustrated object holds a project: the Strapi `artifact`, or a neutral one. */
+export type ObjectKind = 'libro' | 'diario' | 'botella' | 'neutral';
+
+export type ProjectObject = {
   slug: string;
   title: string;
+  /** Badge: "Prototipo", "En construcción" or the category. */
   status: string;
   excerpt: string;
+  description: string | undefined;
+  tech: string[];
+  github: string | undefined;
+  live: string | undefined;
+  /** Real screenshot (D2); without it the detail shows the illustrative layout, labelled. */
+  previewUrl: string | undefined;
+  kind: ObjectKind;
+  objectName: string;
 };
 
 export type PanelPhoto = { id: number; title: string; place?: string; alt: string; imageUrl: string };
@@ -30,7 +42,7 @@ type PanelBase = {
 };
 
 export type HousePanel =
-  | (PanelBase & { kind: 'projects'; projects: PanelProject[]; empty: string })
+  | (PanelBase & { kind: 'projects'; projects: ProjectObject[]; empty: string })
   | (PanelBase & { kind: 'about'; about: string | undefined; trajectory: TrajectoryItem[]; hobbies: string[] })
   | (PanelBase & { kind: 'gallery'; photos: PanelPhoto[]; empty: string })
   | (PanelBase & { kind: 'contact'; github: { label: string; href: string } | undefined });

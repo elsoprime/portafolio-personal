@@ -1,8 +1,8 @@
 import { chronological, formatPeriod } from '@/lib/experience-view';
 import { HOUSE_TAGS, resolveTarget } from '@/lib/house-tags';
-import { projectBadge } from '@/lib/projects-view';
+import { projectObjects } from '@/lib/project-objects';
 import type { Experience, Photo, Profile, Project } from '@/types/content';
-import type { HousePanel, PanelPhoto, PanelProject, TrajectoryItem } from '@/types/house';
+import type { HousePanel, PanelPhoto, TrajectoryItem } from '@/types/house';
 
 /**
  * What each house shows, from the same server data as the page sections (S5, S11): only what Strapi has published, nothing
@@ -30,9 +30,6 @@ const NO_PHOTOS = 'Aún no hay fotos publicadas.';
 const NO_MORE_ABOUT = 'Aún no hay más información publicada.';
 const NO_LINKS = 'Aún no hay enlaces publicados.';
 
-const projectsOf = (projects: readonly Project[]): PanelProject[] =>
-  projects.map((project) => ({ slug: project.slug, title: project.title, status: projectBadge(project.tags, project.category), excerpt: project.excerpt }));
-
 const trajectoryOf = (experiences: readonly Experience[]): TrajectoryItem[] =>
   chronological(experiences).map((experience) => ({ period: formatPeriod(experience.startDate, experience.endDate), role: experience.role, company: experience.company }));
 
@@ -45,7 +42,7 @@ export function buildHousePanels({ profile, projects, photos, experiences, secti
   const anchorOf = (index: 0 | 1 | 2 | 3): string | null => resolveTarget(HOUSE_TAGS[index].targets, (id) => available.has(id));
   const [proyectos, sobreMi, galeria, contacto] = HOUSE_TAGS;
 
-  const panelProjects = projectsOf(projects);
+  const panelProjects = projectObjects(projects);
   const trajectory = trajectoryOf(experiences);
   const panelPhotos = photosOf(photos);
   const github = profile.githubUrl ? { label: profile.githubUrl.replace(/^https?:\/\//, ''), href: profile.githubUrl } : undefined;
@@ -59,7 +56,7 @@ export function buildHousePanels({ profile, projects, photos, experiences, secti
   return [
     {
       kind: 'projects',
-      ...base(proyectos, INTROS.projects, anchorOf(0), panelProjects.length > 0 ? panelProjects.map((project) => `• ${project.title} [${project.status}]`) : [NO_PROJECTS]),
+      ...base(proyectos, INTROS.projects, anchorOf(0), panelProjects.length > 0 ? panelProjects.map((project) => `• ${project.title} [${project.status}] · ${project.objectName.toLowerCase()}`) : [NO_PROJECTS]),
       projects: panelProjects,
       empty: NO_PROJECTS,
     },

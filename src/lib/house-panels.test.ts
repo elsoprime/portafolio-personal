@@ -31,14 +31,14 @@ describe('buildHousePanels', () => {
     ]);
   });
 
-  it('Proyectos lists every project with its status badge and excerpt, nothing else', () => {
+  it('Proyectos lists every project as an object, with its status badge and excerpt', () => {
     const [panel] = full();
     expect(panel?.kind).toBe('projects');
     if (panel?.kind !== 'projects') return;
     expect(panel.projects).toHaveLength(projects.length);
     const first = panel.projects[0];
-    expect(first).toEqual({ slug: projects[0]?.slug, title: projects[0]?.title, status: 'Prototipo', excerpt: projects[0]?.excerpt });
-    expect(panel.summary).toContain(`• ${projects[0]?.title} [Prototipo]`);
+    expect(first).toMatchObject({ slug: projects[0]?.slug, title: projects[0]?.title, status: 'Prototipo', excerpt: projects[0]?.excerpt, kind: 'libro', objectName: 'Libro de registros' });
+    expect(panel.summary).toContain(`• ${projects[0]?.title} [Prototipo] · libro de registros`);
     expect(panel.anchor).toBe('proyectos');
   });
 
