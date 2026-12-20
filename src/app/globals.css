@@ -92,6 +92,8 @@ img { max-width: 100%; }
 /* day is the opaque bottom; tarde and night fade in over it (see phaseOpacities). */
 .phase[data-phase='tarde'] { z-index: 1; opacity: var(--o-tarde, 0); transition: opacity .8s var(--ease); }
 .phase[data-phase='night'] { z-index: 2; opacity: var(--o-night, 0); transition: opacity .8s var(--ease); }
+/* Phones only (see the narrow block): softens the render's own hard horizon and the smeared mountain foot above it. */
+.horizon-haze { display: none; }
 .windows { position: absolute; inset: 0; z-index: 3; }
 .windows .phase { opacity: var(--night, 0); }
 /* ---------- Scene life and weather (CSS only; --fx-* and --night are set by the server and the HUD) ---------- */
@@ -166,6 +168,7 @@ img { max-width: 100%; }
 @keyframes flicker { from { opacity: .55; } to { opacity: 1; } }
 .pincoya { animation-name: pincoyaVisit; }
 @keyframes pincoyaVisit { 0% { opacity: 0; } 8% { opacity: .95; } 55% { opacity: .95; } 70%, 100% { opacity: 0; } }
+.reflection { fill: #4de6d9; opacity: .14; }
 .ring { fill: none; stroke: #5af0e2; stroke-width: 1.2; opacity: 0; transform-box: fill-box; transform-origin: center; animation: ripple 14s ease-out var(--delay, 0s) infinite; }
 @keyframes ripple { 0% { opacity: .8; scale: .1; } 32% { opacity: 0; scale: 1; } 100% { opacity: 0; scale: 1; } }
 .trauco { animation-name: traucoPeek; }
@@ -381,7 +384,9 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .art-box { --focus: var(--fx-narrow); --inset: var(--inset-narrow); }
   /* The picture does not reach the top and bottom here: its edges melt into the sky-fill. */
   .layers { mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 90%, transparent 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 90%, transparent 100%); }
-  .hero-scrim { mask-image: linear-gradient(to bottom, black 0%, black 52%, transparent 60%); -webkit-mask-image: linear-gradient(to bottom, black 0%, black 52%, transparent 60%); }
+  /* The scrim ends above the horizon (about 56% of the hero here), so it does not add a band of its own to it. */
+  .hero-scrim { mask-image: linear-gradient(to bottom, black 0%, black 42%, transparent 52%); -webkit-mask-image: linear-gradient(to bottom, black 0%, black 42%, transparent 52%); }
+  .horizon-haze { display: block; position: absolute; left: 0; right: 0; z-index: 3; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); mask-image: linear-gradient(to bottom, transparent, #000 40%, #000 60%, transparent); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%, #000 60%, transparent); pointer-events: none; }
   .house-tag { font-size: 10px; padding: 5px 7px; }
   .house-tag .n { display: none; }
   .hud { left: 10px; right: 10px; bottom: 10px; flex-wrap: wrap; gap: 10px; }

@@ -38,6 +38,7 @@ export const HERO_ASSETS = {
       "height": 165
     }
   ],
+  "horizon": 334,
   "skyTop": {
     "day": "#aabfd8",
     "tarde": "#f9ecde",

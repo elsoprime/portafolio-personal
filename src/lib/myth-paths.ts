@@ -24,3 +24,6 @@ export const SILHOUETTES = {
   trauco:
     'M14 0 L20 14 L24 16 L6 16 L10 14 Z M10 17 L20 17 L21 21 L9 21 Z M9 21 L21 21 L24 38 L22 50 L17 50 L15 41 L13 50 L8 50 L6 38 Z M25 12 L27 12 L27 50 L25 50 Z M22 11 L30 9 L30 15 L25 16 Z',
 } as const satisfies Record<SilhouetteName, string>;
+
+/** Low rock skerry, viewbox 60 x 20 (bottom centre on the water): the Trauco peeks over it. */
+export const ROCK = 'M0 20 L3 14 C8 8 16 6 24 7 C30 2 40 3 44 8 C50 9 56 13 60 20 Z';

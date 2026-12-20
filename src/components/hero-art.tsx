@@ -17,6 +17,9 @@ function preloadLcp(phase: HeroPhase): void {
   }
 }
 
+/** Half the height (source px) of the soft band over the horizon on phones. */
+const HAZE = 22;
+
 const others = (phase: HeroPhase): HeroPhase[] => HERO_PHASES.filter((p) => p !== phase);
 
 /**
@@ -43,6 +46,7 @@ export function HeroArt({ phase }: { phase: HeroPhase }) {
               <HeroPicture layer='plate' phase={phase} eager />
             </div>
             <HeroDeferredPhases layer='plate' phases={others(phase)} />
+            <i className='horizon-haze' style={{ top: `${((HERO_ASSETS.horizon - HAZE) / HERO_ASSETS.height) * 100}%`, height: `${((2 * HAZE) / HERO_ASSETS.height) * 100}%` }} />
             <HeroNightSky />
             <div className='fx fx-clouds'>
               <i />

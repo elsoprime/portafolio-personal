@@ -73,25 +73,44 @@ function dilate(mask, width, height, radius) {
   return pass(pass(mask, true), false);
 }
 
-/** Paints every masked pixel with the colour of its nearest (4-connected) unmasked pixel. */
-function fillNearest(image, mask) {
+/**
+ * Paints each masked run of a row with a straight blend between the colours just left and right of it (the average of a few
+ * unmasked pixels), or with the one colour it has when the run touches the image edge. Water is streaked horizontally, so
+ * this continues it the way it already runs; filling from the nearest pixel (any direction) left vertical stripes and a
+ * lighter strip beside the boat where the plate shows through the front.
+ */
+function fillRows(image, mask, sample = 6) {
   const { width, height, data } = image;
-  const done = Uint8Array.from(mask, (m) => (m ? 0 : 1));
-  const queue = [];
-  for (let i = 0; i < mask.length; i++) if (done[i]) queue.push(i);
-  for (let head = 0; head < queue.length; head++) {
-    const i = queue[head];
-    const x = i % width;
-    const y = (i - x) / width;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-      const j = ny * width + nx;
-      if (done[j]) continue;
-      done[j] = 1;
-      data.copyWithin(j * 4, i * 4, i * 4 + 4);
-      queue.push(j);
+  const edgeColor = (row, from, step) => {
+    const sum = [0, 0, 0];
+    let n = 0;
+    for (let x = from; x >= 0 && x < width && n < sample; x += step) {
+      const i = row * width + x;
+      if (mask[i]) break;
+      for (let c = 0; c < 3; c++) sum[c] += data[i * 4 + c];
+      n++;
+    }
+    return n ? sum.map((v) => v / n) : null;
+  };
+  for (let y = 0; y < height; y++) {
+    let x = 0;
+    while (x < width) {
+      if (!mask[y * width + x]) {
+        x++;
+        continue;
+      }
+      const start = x;
+      while (x < width && mask[y * width + x]) x++;
+      const end = x - 1;
+      const left = start > 0 ? edgeColor(y, start - 1, -1) : null;
+      const right = end < width - 1 ? edgeColor(y, end + 1, 1) : null;
+      const from = left ?? right;
+      const to = right ?? left;
+      if (!from || !to) continue;
+      for (let k = start; k <= end; k++) {
+        const t = (k - start + 1) / (end - start + 2);
+        for (let c = 0; c < 3; c++) data[(y * width + k) * 4 + c] = Math.round(from[c] + (to[c] - from[c]) * t);
+      }
     }
   }
 }
@@ -136,7 +155,7 @@ function splitScene(scene, frontAlpha) {
   const { width, height } = scene;
   const mask = dilate(frontAlpha.map((a) => (a > 0 ? 1 : 0)), width, height, FILL_MARGIN);
   const plate = cloneImage(scene);
-  fillNearest(plate, mask);
+  fillRows(plate, mask);
   const front = cloneImage(scene);
   for (let i = 0; i < frontAlpha.length; i++) {
     const a = frontAlpha[i] / 255;
@@ -295,6 +314,31 @@ function edgeColor(image, fromTop) {
   return hex(...sums.map((sum) => Math.round(sum / n)));
 }
 
+/**
+ * The row where the sea starts: the biggest jump of the row-average brightness in the middle band of the plate
+ * (mountain base above, water below). It is the horizon the hero's night figures must stay under.
+ */
+function horizonRow(image) {
+  const luminance = (y) => {
+    let sum = 0;
+    for (let x = 0; x < image.width; x++) {
+      const i = (y * image.width + x) * 4;
+      sum += 0.2126 * image.data[i] + 0.7152 * image.data[i + 1] + 0.0722 * image.data[i + 2];
+    }
+    return sum / image.width;
+  };
+  let best = 0;
+  let row = 0;
+  for (let y = Math.round(image.height * 0.3); y < Math.round(image.height * 0.7); y++) {
+    const jump = Math.abs(luminance(y + 1) - luminance(y - 1));
+    if (jump > best) {
+      best = jump;
+      row = y;
+    }
+  }
+  return row;
+}
+
 export async function buildHeroAssets(sourceDir, { outDir = OUT_DIR, manifestFile = MANIFEST } = {}) {
   const layered = existsSync(path.join(sourceDir, 'plate_day.png'));
   const load = layered ? loadLayers : loadPreviews;
@@ -304,6 +348,7 @@ export async function buildHeroAssets(sourceDir, { outDir = OUT_DIR, manifestFil
   const bytes = {};
   const skyTop = {};
   const seaBottom = {};
+  const horizons = [];
   let houses;
   let size;
   for (const phase of PHASES) {
@@ -311,6 +356,7 @@ export async function buildHeroAssets(sourceDir, { outDir = OUT_DIR, manifestFil
     size ??= { width: stack.plate.width, height: stack.plate.height };
     if (stack.plate.width !== size.width || stack.plate.height !== size.height) throw new Error(`${phase}: size differs from the other times of day`);
     houses ??= houseBoxes(stack.houses, size.width, size.height);
+    horizons.push(horizonRow(stack.plate));
     skyTop[phase] = edgeColor(stack.plate, true);
     seaBottom[phase] = edgeColor(stack.plate, false);
     Object.assign(bytes, await writeLayer(`plate-${phase}`, stack.plate, outDir));
@@ -330,6 +376,8 @@ export async function buildHeroAssets(sourceDir, { outDir = OUT_DIR, manifestFil
     widths,
     formats: ['avif', 'webp'],
     houses,
+    // Lowest of the three times of day: the sea has started at or above this row in all of them.
+    horizon: Math.max(...horizons),
     skyTop,
     seaBottom,
   };

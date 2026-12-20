@@ -1,20 +1,20 @@
 import { cssVars } from '@/lib/css-vars';
-import { CALEUCHE_LIGHTS, FLYERS, MYTH_PLACES, SHAPE_BOX, nightStars } from '@/lib/hero-night';
-import { SILHOUETTES } from '@/lib/myth-paths';
+import { CALEUCHE_LIGHTS, FLYERS, MYTH_PLACES, ROCK_BOX, SHAPE_BOX, mythBox, nightStars, type Box } from '@/lib/hero-night';
+import { ROCK, SILHOUETTES } from '@/lib/myth-paths';
 
 const STARS = nightStars();
 const SILHOUETTE = '#05060b';
+/** A touch lighter than the figures, so the Trauco reads against the rock it hides behind. */
+const ROCK_FILL = '#10141f';
 
 /** A silhouette placed by its bottom centre `(x, y)` in render pixels, drawn `scale` times its viewbox. */
-const place = (shape: keyof typeof SHAPE_BOX, x: number, y: number, scale: number): string => {
-  const { width, height } = SHAPE_BOX[shape];
-  return `translate(${(x - (width * scale) / 2).toFixed(1)} ${(y - height * scale).toFixed(1)}) scale(${scale})`;
-};
+const place = (shape: keyof typeof SHAPE_BOX, x: number, y: number, scale: number): string => transform(mythBox(SHAPE_BOX[shape], x, y, scale), scale);
+const transform = (box: Box, scale: number): string => `translate(${box.x.toFixed(1)} ${box.y.toFixed(1)}) scale(${scale})`;
 
 /**
  * The night over the render, as inline SVG in render pixels (it scales with the picture): twinkling stars, a rare shooting
  * star and the mythology of Chiloé (D5): brujo chilote and Voladora crossing the sky, the Caleuche with its lights on the bay,
- * the Pincoya on the rock and the Trauco at the ridge. Everything is CSS-animated on its schedule, visible only at night
+ * the Pincoya on her rock and the Trauco peeking over another, both on skerries in the bay in front of the horizon. Everything is CSS-animated on its schedule, visible only at night
  * (`--night`, `[data-fx~=night]`) and hidden with reduced motion. No Imbunche, no broom witches.
  */
 export function HeroNightSky() {
@@ -72,17 +72,19 @@ export function HeroNightSky() {
         </g>
 
         <g className='pincoya' style={cssVars({ '--period': `${pincoya.period}s`, '--offset': `${pincoya.offset}s` })}>
-          <ellipse cx={pincoya.x} cy={pincoya.y - 12} rx='22' ry='20' fill='url(#myth-teal)' />
-          <path d={SILHOUETTES.pincoya} fill={SILHOUETTE} transform={place('pincoya', pincoya.x, pincoya.y, pincoya.scale)} />
+          <ellipse cx={pincoya.x} cy={pincoya.y - 14} rx='22' ry='20' fill='url(#myth-teal)' />
+          <path data-figure='pincoya' d={SILHOUETTES.pincoya} fill={SILHOUETTE} transform={place('pincoya', pincoya.x, pincoya.y, pincoya.scale)} />
+          <path className='reflection' d={SILHOUETTES.pincoya} transform={`translate(0 ${pincoya.y * 2}) scale(1 -1) ${place('pincoya', pincoya.x, pincoya.y, pincoya.scale)}`} />
           {[0, 1, 2].map((ring) => (
-            <ellipse className='ring' key={ring} cx={pincoya.x + 14} cy={pincoya.y + 16} rx='46' ry='7' style={cssVars({ '--delay': `${ring * 1.6}s` })} />
+            <ellipse className='ring' key={ring} cx={pincoya.x} cy={pincoya.y + 3} rx='34' ry='4.5' style={cssVars({ '--delay': `${ring * 1.6}s` })} />
           ))}
         </g>
 
         <g className='trauco' style={cssVars({ '--period': `${trauco.period}s`, '--offset': `${trauco.offset}s` })}>
-          <ellipse cx={trauco.x} cy={trauco.y - 11} rx='14' ry='14' fill='url(#myth-teal)' />
-          <path d={SILHOUETTES.trauco} fill={SILHOUETTE} transform={place('trauco', trauco.x, trauco.y, trauco.scale)} />
+          <ellipse cx={trauco.x} cy={trauco.y - 10} rx='14' ry='14' fill='url(#myth-teal)' />
+          <path data-figure='trauco' d={SILHOUETTES.trauco} fill={SILHOUETTE} transform={place('trauco', trauco.x, trauco.y, trauco.scale)} />
         </g>
+        <path data-figure='rock' d={ROCK} fill={ROCK_FILL} transform={transform(mythBox(ROCK_BOX, trauco.x, trauco.rock.y, trauco.rock.scale), trauco.rock.scale)} />
       </g>
     </svg>
   );

@@ -69,6 +69,20 @@ test.describe('hero picture', () => {
     }
   });
 
+  test('at night the Pincoya and the Trauco stand below the horizon of the render, on land, never in the sky', async ({ page }) => {
+    await openHero(page, '?hora=noche&clima=despejado');
+    const hero = await page.locator('#hero').boundingBox();
+    expect(hero).not.toBeNull();
+    if (!hero) return;
+    const art = artLayout({ width: hero.width, height: hero.height }, HERO_ASSETS);
+    const horizon = hero.y + art.y + HERO_ASSETS.horizon * art.scale;
+    for (const figure of ['pincoya', 'trauco', 'rock']) {
+      const box = await page.locator(`#escena .night-sky path[data-figure="${figure}"]`).boundingBox();
+      expect(box, figure).not.toBeNull();
+      expect(box?.y, `${figure} top vs horizon`).toBeGreaterThanOrEqual(horizon - 1);
+    }
+  });
+
   test('the slider crossfades the renders: day, then tarde, then night are the visible one', async ({ page }) => {
     await openHero(page);
     await heroImagesLoaded(page);
