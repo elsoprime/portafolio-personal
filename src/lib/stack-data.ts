@@ -68,7 +68,7 @@ export const STACK_GROUPS = [
     tiles: [
       { name: 'Next.js', note: 'Páginas e ISR' },
       { name: 'Strapi', note: 'Contenido editable' },
-      { name: 'WebGL', note: 'Muelle hecho a mano' },
+      { name: 'Blender', note: 'Escena del muelle' },
     ],
   },
 ] satisfies readonly StackGroup[];

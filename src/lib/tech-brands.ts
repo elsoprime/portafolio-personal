@@ -1,5 +1,6 @@
 import {
   siAstro,
+  siBlender,
   siCplusplus,
   siCss,
   siDocker,
@@ -67,6 +68,7 @@ const techBrandMap: Record<string, SimpleIcon> = {
   wordpress: siWordpress,
   java: siOpenjdk,
   webgl: siWebgl,
+  blender: siBlender,
 };
 
 // Brand colors the artboard overrides (simple-icons ships OpenJDK in black).

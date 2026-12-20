@@ -64,9 +64,9 @@ export const ABOUT_CARDS: AboutCard[] = [
   {
     file: 'interfaces.md',
     command: 'cat interfaces.md',
-    tag: '3D',
+    tag: 'Blender',
     title: 'Interfaces con carácter',
-    text: 'Escena 3D, temas y movimiento, siempre con alternativa accesible.',
+    text: 'Una escena renderizada en Blender, temas y movimiento, siempre con alternativa accesible.',
   },
 ];
 

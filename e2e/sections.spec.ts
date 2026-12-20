@@ -22,6 +22,15 @@ test.describe('home', () => {
     await expect(credit).toHaveCount(weatherShown ? 1 : 0);
   });
 
+  test('the footer credits the boats (Poly by Google, CC-BY 3.0) and says the scene is a Blender render, not WebGL', async ({ page }) => {
+    await page.goto('/');
+    const footer = page.locator('footer');
+    await expect(footer).toContainText('Botes: Poly by Google (CC-BY 3.0)');
+    await expect(footer.getByRole('link', { name: 'Poly by Google' })).toHaveAttribute('href', 'https://poly.pizza');
+    await expect(footer).toContainText('renderizada en Blender');
+    await expect(footer).not.toContainText(/webgl|3D/i);
+  });
+
   test('keeps the portrait out of the hero', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.hero img:not(#escena img)')).toHaveCount(0);

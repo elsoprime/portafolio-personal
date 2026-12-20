@@ -1,7 +1,7 @@
 /**
  * Pure time helpers for the "Chiloé en vivo" hero: Ancud clock, scene time of day, moon phase and
  * the visitor's time difference. Ported from the accepted artboard (06-chiloe-en-vivo.html).
- * No DOM, no three.js; everything works on `Date` and `Intl`.
+ * No DOM; everything works on `Date` and `Intl`.
  */
 
 export const ANCUD = {
