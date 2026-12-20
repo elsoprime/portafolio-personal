@@ -1,0 +1,22 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// End-to-end checks against the dev server. Uses the installed Microsoft Edge (channel "msedge"),
+// so no browser download is needed. The dev server works without Strapi (development fallback).
+const baseURL = 'http://127.0.0.1:3000';
+
+export default defineConfig({
+  testDir: 'e2e',
+  fullyParallel: true,
+  reporter: 'list',
+  use: { baseURL, channel: 'msedge' },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Edge'], viewport: { width: 1440, height: 900 } } },
+    { name: 'mobile', use: { ...devices['Desktop Edge'], viewport: { width: 390, height: 844 }, hasTouch: true } },
+  ],
+  webServer: {
+    command: 'npm run dev -- --hostname 127.0.0.1 --port 3000',
+    url: baseURL,
+    reuseExistingServer: true,
+    timeout: 120_000,
+  },
+});
