@@ -1,5 +1,6 @@
 import { AboutSection } from '@/components/about/about-section';
 import { ContactSection } from '@/components/contact-section';
+import { ConsoleHost } from '@/components/console-host';
 import { Hero } from '@/components/hero';
 import { HouseLayer } from '@/components/house-layer';
 import { SiteFrame } from '@/components/layout/site-frame';
@@ -25,6 +26,7 @@ export default async function Home() {
     <SiteFrame>
       <Hero profile={profile} weather={weather} />
       <HouseLayer panels={panels} />
+      <ConsoleHost panels={panels} />
       <div className='content' id='contenido'>
         {sections.map((section) => {
           switch (section.id) {

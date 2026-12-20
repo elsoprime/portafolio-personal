@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
+import { ConsoleButton } from '@/components/console-button';
 import { ThemeToggle } from '@/components/theme-toggle';
 import type { NavSection } from '@/lib/sections';
 
@@ -36,6 +37,7 @@ export function Navbar({ sections }: { sections: NavSection[] }) {
           </Link>
         ))}
       </nav>
+      {pathname === '/' ? <ConsoleButton className='pill nav-console' label='Consola' /> : null}
       <ThemeToggle />
     </header>
   );

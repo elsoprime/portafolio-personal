@@ -156,6 +156,8 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
       data-scene-time={time.t.toFixed(2)}
       data-scene-phase={phase}
       data-scene-weather={weatherState}
+      data-weather-mode={weatherMode.kind}
+      data-live-weather={liveWeather ? `${Math.round(liveWeather.temperature)} °C · ${WEATHER_LABELS[liveWeather.state]}` : undefined}
     >
       <div className='hud-place'>
         <span className='place-name'>

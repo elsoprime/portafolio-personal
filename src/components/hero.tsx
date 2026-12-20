@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ConsoleButton } from '@/components/console-button';
 import { HeroArt } from '@/components/hero-art';
 import { HeroHotspots } from '@/components/hero-hotspots';
 import { HeroHud } from '@/components/hero-hud';
@@ -65,6 +66,7 @@ export function Hero({ profile, weather }: { profile: Profile; weather: Weather 
             <Link className='cta-primary' href='/#proyectos'>
               Explorar proyectos →
             </Link>
+            <ConsoleButton className='pill hero-console' label='Abrir consola' />
             {profile.githubUrl ? (
               <a
                 className='pill social'
