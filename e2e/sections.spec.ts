@@ -119,14 +119,11 @@ test.describe('home', () => {
     await expect(links).toContainText('github.com/elsoprime');
   });
 
-  test('the theme toggle switches data-theme', async ({ page }) => {
+  test('there is no theme toggle: the page is dark and the hero keeps the tone of the scene (D17)', async ({ page }) => {
     await page.goto('/');
-    const html = page.locator('html');
-    // The hero HUD sets data-hero-tone once the page has hydrated: clicking before that would do nothing.
-    await expect(html).toHaveAttribute('data-hero-tone', /.+/);
-    const before = await html.getAttribute('data-theme');
-    await page.getByRole('button', { name: 'Cambiar tema' }).click();
-    await expect(html).not.toHaveAttribute('data-theme', before ?? '');
+    await expect(page.getByRole('button', { name: 'Cambiar tema' })).toHaveCount(0);
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+    await expect(page.locator('html')).toHaveAttribute('data-hero-tone', /^(dark|light)$/);
   });
 
   test('the navbar anchors scroll to their section', async ({ page }) => {
@@ -177,17 +174,14 @@ for (const path of ['/', '/proyectos']) {
       await expect(page.locator('a[href*="linkedin.com"]')).toHaveCount(0);
     });
 
-    for (const theme of ['dark', 'light']) {
-      test(`has no critical or serious accessibility violations (${theme} theme)`, async ({ page }) => {
-        await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
-        await page.emulateMedia({ reducedMotion: 'reduce' });
-        await page.goto(path);
-        const results = await new AxeBuilder({ page }).analyze();
-        const blocking = results.violations
-          .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
-          .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`);
-        expect(blocking).toEqual([]);
-      });
-    }
+    test('has no critical or serious accessibility violations', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(path);
+      const results = await new AxeBuilder({ page }).analyze();
+      const blocking = results.violations
+        .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
+        .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`);
+      expect(blocking).toEqual([]);
+    });
   });
 }

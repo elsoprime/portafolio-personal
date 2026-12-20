@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { ConsoleButton } from '@/components/console-button';
-import { ThemeToggle } from '@/components/theme-toggle';
 import type { NavSection } from '@/lib/sections';
 
 /** Section anchors always point at the home page, so they work from /proyectos too. */
@@ -38,7 +37,6 @@ export function Navbar({ sections }: { sections: NavSection[] }) {
         ))}
       </nav>
       {pathname === '/' ? <ConsoleButton className='pill nav-console' label='Consola' /> : null}
-      <ThemeToggle />
     </header>
   );
 }

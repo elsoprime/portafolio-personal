@@ -17,7 +17,6 @@ const CONTEXT: ConsoleContext = {
   night: false,
   ancudClock: '12:01',
   visitorTime: 'Tu hora (Santiago): 12:01 · misma hora que Ancud',
-  theme: 'dark',
 };
 
 const texts = (input: string, context: ConsoleContext = CONTEXT) => runCommand(input, context).lines.map((entry) => entry.text);
@@ -139,10 +138,13 @@ describe('runCommand', () => {
     expect(night.join('\n')).not.toMatch(/Pincoya|Trauco|Voladora|Imbunche/i);
   });
 
-  it('theme toggles and says which theme it goes to', () => {
-    expect(effects('theme')).toEqual([{ kind: 'toggle-theme' }]);
-    expect(texts('theme')).toEqual(['Tema cambiado a claro.']);
-    expect(texts('theme', { ...CONTEXT, theme: 'light' })).toEqual(['Tema cambiado a oscuro.']);
+  it('has no theme command: the page is dark and the hero takes the tone of the scene (D17)', () => {
+    for (const command of ['theme', 'tema']) {
+      expect(texts(command)).toEqual([`comando no encontrado: ${command}. Escribe help.`]);
+      expect(effects(command)).toEqual([]);
+    }
+    expect(COMMAND_NAMES).not.toContain('theme');
+    expect(texts('help').join('\n')).not.toMatch(/theme|tema/i);
   });
 
   it('clear asks the console to clear and prints nothing', () => {

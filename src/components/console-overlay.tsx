@@ -1,6 +1,5 @@
 'use client';
 
-import { useTheme } from 'next-themes';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { closeConsole, useConsoleOpen } from '@/components/console-store';
 import { enterHouse, exitHouse } from '@/components/house-store';
@@ -18,7 +17,7 @@ import type { HousePanel } from '@/types/house';
 type LogLine = { id: number; text: string; tone: LineTone | 'cmd' };
 
 const PROMPT = 'esteban@ancud:~$';
-const CHIPS = ['help', 'cd proyectos', 'clima', 'ubicacion', 'mitos', 'theme'] as const;
+const CHIPS = ['help', 'cd proyectos', 'clima', 'ubicacion', 'mitos'] as const;
 const MAX_LINES = 300;
 
 type LiveState = Pick<ConsoleContext, 'weather' | 'night' | 'ancudClock' | 'visitorTime'>;
@@ -43,11 +42,10 @@ function readLiveState(): LiveState {
 /**
  * The console of the pier (S2): a drop-down terminal with a labelled input, history (↑ ↓), Tab completion and clickable
  * suggestions. The parser and the text of every command are in `src/lib/console-commands.ts`; this only runs them and
- * applies their effects (enter a house, open a project, toggle the theme, clear). Loaded on first open.
+ * applies their effects (enter a house, open a project, clear). Loaded on first open.
  */
 export function ConsoleOverlay({ panels }: { panels: readonly HousePanel[] }) {
   const open = useConsoleOpen();
-  const { resolvedTheme, setTheme } = useTheme();
   const [lines, setLines] = useState<LogLine[]>(() => WELCOME.map((line, id) => ({ id, ...line })));
   const [value, setValue] = useState('');
   const nextId = useRef(WELCOME.length);
@@ -63,8 +61,7 @@ export function ConsoleOverlay({ panels }: { panels: readonly HousePanel[] }) {
     }),
     [panels],
   );
-  const theme = resolvedTheme === 'light' ? 'light' : 'dark';
-  const context = (): ConsoleContext => ({ ...base, ...readLiveState(), theme });
+  const context = (): ConsoleContext => ({ ...base, ...readLiveState() });
 
   useEffect(() => {
     if (open) inputRef.current?.focus();
@@ -94,9 +91,6 @@ export function ConsoleOverlay({ panels }: { panels: readonly HousePanel[] }) {
       }
       case 'exit-house':
         exitHouse();
-        return;
-      case 'toggle-theme':
-        setTheme(theme === 'dark' ? 'light' : 'dark');
         return;
       case 'clear':
         setLines([]);

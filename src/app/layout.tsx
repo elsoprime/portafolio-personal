@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono, Space_Grotesk } from 'next/font/google';
-import { ThemeProvider } from '@/components/providers/theme-provider';
 import './globals.css';
 
 const fontDisplay = Space_Grotesk({
@@ -38,19 +37,9 @@ export default function RootLayout({
   return (
     <html
       lang='es'
-      suppressHydrationWarning
       className={`${fontDisplay.variable} ${fontBody.variable} ${fontMono.variable}`}
     >
-      <body>
-        <ThemeProvider
-          attribute='data-theme'
-          defaultTheme='dark'
-          enableSystem
-          disableTransitionOnChange
-        >
-          {children}
-        </ThemeProvider>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

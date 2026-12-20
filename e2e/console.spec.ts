@@ -72,7 +72,8 @@ test.describe('console', () => {
     await type(page, 'help');
     const log = page.locator('.console-log');
     await expect(log).toContainText('esteban@ancud:~$ help');
-    for (const command of ['ls', 'cd <casa>', 'abrir <proyecto>', 'cat <casa>', 'clima', 'ubicacion', 'mitos', 'theme', 'clear']) await expect(log).toContainText(command);
+    for (const command of ['ls', 'cd <casa>', 'abrir <proyecto>', 'cat <casa>', 'clima', 'ubicacion', 'mitos', 'clear']) await expect(log).toContainText(command);
+    await expect(log).not.toContainText('theme');
     await expect(input(page)).toHaveValue('');
   });
 
@@ -195,13 +196,13 @@ test.describe('console', () => {
     await expect(page.locator('.console-log')).not.toContainText('Ahora no es de noche');
   });
 
-  test('theme toggles the site theme', async ({ page }) => {
+  test('there is no theme command: the page stays dark (D17)', async ({ page }) => {
     await openHero(page);
-    const before = await page.locator('html').getAttribute('data-theme');
     await openFromButton(page);
     await type(page, 'theme');
-    await expect(page.locator('html')).not.toHaveAttribute('data-theme', before ?? '');
-    await expect(page.locator('.console-log')).toContainText(/Tema cambiado a (claro|oscuro)\./);
+    await expect(page.locator('.console-log')).toContainText('comando no encontrado: theme');
+    await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
+    await expect(page.locator('body')).toHaveCSS('color-scheme', 'dark');
   });
 
   test('an unknown command is an error', async ({ page }) => {

@@ -2,22 +2,22 @@
 
 /*
  * Design system ported from the accepted artboard (06-chiloe-en-vivo).
- * Themes are switched by next-themes through the `data-theme` attribute on <html>.
+ * The page is dark (D17); only the hero and the navbar over it take the light palette, by the tone of the scene (html[data-hero-tone]).
  * Font families come from next/font in layout.tsx (--font-display, --font-body, --font-mono).
  */
 :root,
 html[data-hero-tone='dark'] .hero,
 html[data-hero-tone='dark'] .navbar:not(.solid) {
+  color-scheme: dark;
   --ease: cubic-bezier(.2, .75, .2, 1);
   --bg: #0a0a0f; --surface: #12121a; --surface-hover: #1a1a27;
   --primary: #7c3aed; --primary-light: #a78bfa; --accent: #06d6a0;
   --text: #e2e8f0; --text-strong: #f8fafc; --muted: #7f8da0; --border: #242437;
   --glass: rgba(14, 14, 22, .62); --glass-line: rgba(226, 232, 240, .12);
-  /* Text variants of the accent colors: identical in dark, darker in light so text keeps WCAG AA contrast. */
+  /* Text variants of the accent colors: identical in dark, darker in the light hero so text keeps WCAG AA contrast. */
   --accent-text: var(--accent); --primary-text: var(--primary-light);
 }
 /* The hero, and the navbar while it floats over it, take the palette of the sky of the moment (html[data-hero-tone], set by the HUD): dark text on a bright day sky, whatever the page theme. */
-[data-theme='light'],
 html[data-hero-tone='light'] .hero,
 html[data-hero-tone='light'] .navbar:not(.solid) {
   --bg: #f3f6fb; --surface: #ffffff; --surface-hover: #eef2ff;
@@ -52,8 +52,6 @@ img { max-width: 100%; }
 .pill { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text); background: var(--glass); border: 1px solid var(--glass-line); border-radius: 999px; padding: 8px 14px; backdrop-filter: blur(12px); font: 13px var(--font-mono), ui-monospace, monospace; text-decoration: none; transition: border-color .2s, color .2s; }
 .pill:hover { border-color: var(--accent-text); }
 .pill[aria-pressed="true"], .pill[aria-current="true"] { border-color: var(--accent-text); color: var(--accent-text); }
-.theme-toggle { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 50%; }
-.theme-toggle svg { width: 18px; height: 18px; }
 
 /* ---------- Hero: the MAREA backgrounds as image layers crossfaded by the scene time (D4) ---------- */
 .hero { position: relative; height: max(700px, 100vh); overflow: hidden; isolation: isolate; color: var(--text); container-type: size; }
@@ -395,7 +393,6 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .navbar { flex-wrap: wrap; padding: 12px 18px; gap: 8px 12px; }
   .nav-links { order: 3; width: 100%; margin-left: 0; gap: 18px; overflow-x: auto; white-space: nowrap; padding-bottom: 2px; }
   .nav-links a { display: inline-block; padding: 6px 0; }
-  .navbar .theme-toggle { margin-left: auto; }
   .hero { height: max(760px, 100svh); }
   .hero-copy { left: 18px; right: 18px; top: 110px; width: auto; }
   .title { font-size: 38px; }
@@ -549,6 +546,5 @@ kbd { font: .85em var(--font-mono), ui-monospace, monospace; padding: 1px 6px; b
   .console { height: 60vh; }
   .hero-console { display: none; }
   .navbar .nav-console { margin-left: auto; }
-  .navbar .nav-console + .theme-toggle { margin-left: 0; }
   .nav-console kbd { display: none; }
 }

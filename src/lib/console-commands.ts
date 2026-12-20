@@ -21,7 +21,6 @@ export type ConsoleContext = {
   ancudClock: string;
   /** "Tu hora (Santiago): 12:01 · misma hora que Ancud", or null before it is known. */
   visitorTime: string | null;
-  theme: 'dark' | 'light';
 };
 
 export type LineTone = 'plain' | 'ok' | 'dim' | 'err';
@@ -30,12 +29,11 @@ export type ConsoleEffect =
   | { kind: 'enter-house'; index: 0 | 1 | 2 | 3 }
   | { kind: 'open-project'; slug: string }
   | { kind: 'exit-house' }
-  | { kind: 'toggle-theme' }
   | { kind: 'clear' };
 export type ConsoleResult = { lines: ConsoleLine[]; effects: ConsoleEffect[] };
 
 /** Commands offered by Tab completion, in help order. */
-export const COMMAND_NAMES = ['help', 'ls', 'cd', 'abrir', 'cat', 'clima', 'ubicacion', 'mitos', 'theme', 'clear'] as const;
+export const COMMAND_NAMES = ['help', 'ls', 'cd', 'abrir', 'cat', 'clima', 'ubicacion', 'mitos', 'clear'] as const;
 
 export const WELCOME: readonly ConsoleLine[] = [
   { text: 'Bienvenido al muelle de elsoprime.', tone: 'ok' },
@@ -83,7 +81,6 @@ function help(context: ConsoleContext): ConsoleResult {
       line('  clima                 clima real de Ancud y el de la escena', 'dim'),
       line('  ubicacion             Ancud, la hora y el paisaje', 'dim'),
       line('  mitos                 las figuras de la noche chilota', 'dim'),
-      line('  theme                 cambia entre tema oscuro y claro', 'dim'),
       line('  clear                 limpia la consola', 'dim'),
     ],
   );
@@ -160,9 +157,6 @@ export function runCommand(input: string, context: ConsoleContext): ConsoleResul
       return ubicacion(context);
     case 'mitos':
       return mitos(context);
-    case 'theme':
-    case 'tema':
-      return done([line(`Tema cambiado a ${context.theme === 'dark' ? 'claro' : 'oscuro'}.`, 'ok')], [{ kind: 'toggle-theme' }]);
     case 'clear':
       return done([], [{ kind: 'clear' }]);
     default:
