@@ -21,6 +21,8 @@ const fontMono = JetBrains_Mono({
   weight: ['400', '700'],
   subsets: ['latin'],
   display: 'swap',
+  // Mono text is below the fold or in the console: its font must not compete with the LCP image on a slow connection.
+  preload: false,
 });
 
 export const metadata: Metadata = {

@@ -1,4 +1,5 @@
 import { COAST, COAST_NARROW, type CoastName } from '@/lib/hero-coast';
+import { CoastImage } from '@/components/hero-coast-image';
 import { COAST_BOATS } from '@/lib/hero-image';
 import { HERO_ASSETS } from '@/lib/hero-assets';
 import type { CSSProperties } from 'react';
@@ -38,8 +39,8 @@ export function HeroCoast() {
           <mask id='marea-breaks'>
             <rect width='180' height='100' fill='url(#marea-lines)' />
           </mask>
-          <image id='marea-orange' href={COAST_BOATS.orange} width='170' height='85' />
-          <image id='marea-green' href={COAST_BOATS.green} width='170' height='85' />
+          <CoastImage id='marea-orange' src={COAST_BOATS.orange} width={170} height={85} />
+          <CoastImage id='marea-green' src={COAST_BOATS.green} width={170} height={85} />
           <g id='marea-swan'>
             <path d='M-18 22L38 21L16 24L-8 23' fill='#d9f5ff' opacity='.8' />
             <path d='M0 12Q16 10 26 16L29 20Q8 24 4 17Z' fill='#fff7e3' />
@@ -121,7 +122,7 @@ export function HeroCoast() {
             <g transform={`translate(${caleuche.left} ${caleuche.top}) scale(.88)`}>
               <g className='marea-caleuche'>
                 <ellipse cx='74' cy='64' rx='119' ry='48' fill='url(#marea-ghost)' opacity='.46' />
-                <image href={COAST_BOATS.caleuche} width='148' height='99' />
+                <CoastImage src={COAST_BOATS.caleuche} width={148} height={99} />
                 <ellipse cx='74' cy='91' rx='104' ry='11' fill='url(#marea-ghost)' opacity='.75' />
                 <path d='M15 96h84M26 99h42M33 102h18' stroke='#8edae0' opacity='.36' />
               </g>
