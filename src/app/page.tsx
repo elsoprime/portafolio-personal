@@ -27,10 +27,9 @@ export default async function Home() {
   const groupedSkills = profile.skills.reduce<
     Record<string, typeof profile.skills>
   >((acc, skill) => {
-    if (!acc[skill.group]) {
-      acc[skill.group] = []
-    }
-    acc[skill.group].push(skill)
+    const group = acc[skill.group] ?? []
+    group.push(skill)
+    acc[skill.group] = group
     return acc
   }, {})
 

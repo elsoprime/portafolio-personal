@@ -276,7 +276,7 @@ function normalizeProfile(payload: StrapiSingleResponse<StrapiProfileRow>): Prof
  * content, and ISR keeps serving the last successfully generated page.
  * Development: the failure is logged and null is returned so the site works without Strapi.
  */
-async function fetchFromStrapi<T>(path: string): Promise<T | null> {
+async function fetchFromStrapi(path: string): Promise<unknown> {
   try {
     const response = await fetch(`${STRAPI_URL}${path}`, {
       headers: getHeaders(),
@@ -285,7 +285,9 @@ async function fetchFromStrapi<T>(path: string): Promise<T | null> {
     if (!response.ok) {
       throw new Error(`Strapi responded ${response.status} for ${path}`);
     }
-    return (await response.json()) as T;
+    // T5: replace with Zod schema
+    const payload: unknown = await response.json();
+    return payload;
   } catch (error) {
     if (process.env.NODE_ENV === 'production') {
       throw error;
@@ -295,25 +297,48 @@ async function fetchFromStrapi<T>(path: string): Promise<T | null> {
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+// T5: replace the guards below with Zod schemas
+function isListResponse<T>(value: unknown): value is StrapiListResponse<T> {
+  return isRecord(value) && Array.isArray(value.data);
+}
+
+function isSingleResponse<T>(value: unknown): value is StrapiSingleResponse<T> {
+  return isRecord(value) && 'data' in value;
+}
+
+// A payload with the wrong shape is a failure like any other: production throws (keeping the
+// last good ISR page), development falls back. `null` means the fetch already failed in development.
+function assertShape(payload: unknown, ok: boolean, path: string): void {
+  if (payload !== null && !ok && process.env.NODE_ENV === 'production') {
+    throw new Error(`Strapi returned an unexpected payload for ${path}`);
+  }
+}
+
 export async function getProjects(): Promise<Project[]> {
-  const payload = await fetchFromStrapi<StrapiListResponse<StrapiProjectRow>>(
-    '/api/projects?sort=order:asc&populate=thumbnail',
-  );
-  return payload ? normalizeProjects(payload) : [];
+  const path = '/api/projects?sort=order:asc&populate=thumbnail';
+  const payload = await fetchFromStrapi(path);
+  assertShape(payload, isListResponse<StrapiProjectRow>(payload), path);
+  return isListResponse<StrapiProjectRow>(payload) ? normalizeProjects(payload) : [];
 }
 
 export async function getPosts(): Promise<Post[]> {
-  const payload = await fetchFromStrapi<StrapiListResponse<StrapiPostRow>>(
-    '/api/posts?sort=publishedAt:desc',
-  );
-  return payload ? normalizePosts(payload) : [];
+  const path = '/api/posts?sort=publishedAt:desc';
+  const payload = await fetchFromStrapi(path);
+  assertShape(payload, isListResponse<StrapiPostRow>(payload), path);
+  return isListResponse<StrapiPostRow>(payload) ? normalizePosts(payload) : [];
 }
 
 export async function getProfile(): Promise<Profile | null> {
-  const payload = await fetchFromStrapi<StrapiSingleResponse<StrapiProfileRow>>(
-    '/api/profile?populate=portrait',
-  );
-  const profile = payload ? normalizeProfile(payload) : null;
+  const path = '/api/profile?populate=portrait';
+  const payload = await fetchFromStrapi(path);
+  assertShape(payload, isSingleResponse<StrapiProfileRow>(payload), path);
+  const profile = isSingleResponse<StrapiProfileRow>(payload)
+    ? normalizeProfile(payload)
+    : null;
   if (!profile && process.env.NODE_ENV === 'production') {
     throw new Error('The profile is not published in Strapi');
   }
