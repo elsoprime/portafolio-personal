@@ -4,6 +4,7 @@ import { HeroCoast } from '@/components/hero-coast';
 import { HeroDeferredPhases } from '@/components/hero-deferred-phases';
 import { HeroNightSky } from '@/components/hero-night-sky';
 import { HeroPicture } from '@/components/hero-picture';
+import { HeroWaterLoader } from '@/components/hero-water-loader';
 import { HERO_ASSETS } from '@/lib/hero-assets';
 import { heroImage, heroSizes } from '@/lib/hero-image';
 import { HERO_PHASES, type HeroPhase } from '@/types/hero';
@@ -19,7 +20,8 @@ const others = (phase: HeroPhase): HeroPhase[] => HERO_PHASES.filter((p) => p !=
 /**
  * The picture of the hero: the three MAREA backgrounds (day, tarde, night: the same camera, 1921 x 819) stacked and
  * crossfaded with CSS opacity (`--o-tarde`, `--o-night`, set by the server for `phase` and by the HUD later). Over them sit the
- * night sky (stars, mythology), the clouds and the water shimmer (the WebGL water takes the shimmer over when it runs), then the
+ * WebGL water (when the device and the visitor allow it: it draws the same picture with the sea moving and takes over the shimmer
+ * and the mist), the night sky (stars, mythology), the clouds and the CSS water shimmer, then the
  * coast layer (the owner's launches, swans, gulls and the Caleuche) and the mist; over everything the overcast, the rain and the
  * wind streaks. Which of them show is up to `data-fx` and the `--fx-*` variables of the hero.
  * Only `phase` (the current one, the LCP) is in the HTML; the others arrive after first paint.
@@ -41,6 +43,7 @@ export function HeroArt({ phase }: { phase: HeroPhase }) {
               <HeroPicture phase={phase} eager />
             </div>
             <HeroDeferredPhases phases={others(phase)} />
+            <HeroWaterLoader />
             <HeroNightSky />
             <div className='fx fx-clouds'>
               <i />

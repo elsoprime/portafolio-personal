@@ -9,6 +9,7 @@ import type { Weather, WeatherState } from '@/lib/weather';
 import { WEATHER_LABELS, WEATHER_STATES } from '@/lib/weather-states';
 import { loadSceneOverride } from '@/lib/load-scene-override';
 import { computeSceneInputs } from '@/lib/scene-inputs';
+import { publishHeroScene } from '@/lib/hero-scene-store';
 
 type TimeMode = { kind: 'live' } | { kind: 'manual'; t: number; morning: boolean };
 type WeatherMode = { kind: 'live' } | { kind: 'manual'; state: WeatherState };
@@ -120,6 +121,10 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
     const hero = hudRef.current?.closest<HTMLElement>('.hero');
     if (hero) hero.dataset.motion = paused ? 'paused' : 'running';
   }, [paused]);
+  // The WebGL water follows the same scene (time, weather, pause) through a one-way notice: the HUD stays the only time source.
+  useLayoutEffect(() => {
+    if (overrideLoaded && timeKnown) publishHeroScene({ t: time.t, weather: weatherState, paused });
+  }, [overrideLoaded, timeKnown, time.t, weatherState, paused]);
   const clock = now ? formatClock(getAncudClock(now)) : initialClock;
   const visitor = now ? visitorTime(now, Intl.DateTimeFormat().resolvedOptions().timeZone)?.text : undefined;
   const liveShown = weatherMode.kind === 'live' && liveWeather !== null;

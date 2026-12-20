@@ -28,3 +28,16 @@ export async function heroImagesLoaded(page: Page): Promise<void> {
     .toBe(3);
 }
 
+
+/** Makes WebGL2 unavailable, so the page keeps the static pictures and the CSS layers (the water has its own spec, hero-water.spec.ts). */
+export async function withoutWebgl2(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      configurable: true,
+      value: function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+        return type === 'webgl2' ? null : Reflect.apply(original, this, [type, ...rest]);
+      },
+    });
+  });
+}

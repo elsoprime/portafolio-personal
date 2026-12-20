@@ -1,7 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { heroImagesLoaded, hud, openHero } from './hero-helpers';
+import { heroImagesLoaded, hud, openHero, withoutWebgl2 } from './hero-helpers';
 
 test.setTimeout(120_000);
+
+// These specs check the CSS layers (clouds, mist, rain, wind, shimmer, the animations): the WebGL water, when it runs, takes some of them over.
+test.beforeEach(async ({ page }) => {
+  await withoutWebgl2(page);
+});
 
 const layer = (page: Page, name: string) => page.locator(`#escena .fx-${name}`);
 
