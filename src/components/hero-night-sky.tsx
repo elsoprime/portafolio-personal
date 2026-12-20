@@ -4,6 +4,12 @@ import { FLYERS, MYTH_PLACES, ROCK_BOX, SHAPE_BOX, mythBox, nightStars, type Box
 import { ROCK, SILHOUETTES } from '@/lib/myth-paths';
 
 const STARS = nightStars();
+/** Stars twinkle by group, each group on its own rhythm. */
+const STAR_GROUPS = [
+  { dur: '3.1s', delay: '0s' },
+  { dur: '4.7s', delay: '-1.4s' },
+  { dur: '6.2s', delay: '-3.3s' },
+] as const;
 const SILHOUETTE = '#05060b';
 /** A touch lighter than the figures, so the Trauco reads against the rock it hides behind. */
 const ROCK_FILL = '#10141f';
@@ -39,8 +45,12 @@ export function HeroNightSky() {
       </defs>
 
       <g className='stars'>
-        {STARS.map((star, i) => (
-          <circle className='star' key={i} cx={star.x} cy={star.y} r={star.r} style={cssVars({ '--delay': `${star.delay}s`, '--dur': `${star.duration}s` })} />
+        {STAR_GROUPS.map((group, g) => (
+          <g className='star-group' key={g} style={cssVars({ '--delay': group.delay, '--dur': group.dur })}>
+            {STARS.filter((_, i) => i % STAR_GROUPS.length === g).map((star, i) => (
+              <circle className='star' key={i} cx={star.x} cy={star.y} r={star.r} />
+            ))}
+          </g>
         ))}
       </g>
 

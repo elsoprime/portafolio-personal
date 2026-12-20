@@ -6,7 +6,7 @@
  */
 import { HERO_ASSETS } from '@/lib/hero-assets';
 
-export type Star = { x: number; y: number; r: number; delay: number; duration: number };
+export type Star = { x: number; y: number; r: number };
 
 /** Small deterministic generator, so the server and the client agree on the stars. */
 function lcg(seed: number): () => number {
@@ -27,8 +27,6 @@ export function nightStars(count = 56, seed = 11): Star[] {
     x: Math.round(rnd() * HERO_ASSETS.width),
     y: Math.round(10 + rnd() * (SKY_BOTTOM - 20)),
     r: Number((0.9 + rnd() * 1.4).toFixed(1)),
-    delay: Number((rnd() * 6).toFixed(1)),
-    duration: Number((2.5 + rnd() * 4).toFixed(1)),
   }));
 }
 

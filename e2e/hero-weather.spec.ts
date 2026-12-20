@@ -53,7 +53,7 @@ test.describe('weather layers', () => {
     await hud(page).getByRole('slider', { name: 'Hora de la escena' }).fill('100');
     await expect(page.locator('#escena .night-sky')).toBeVisible();
     await expect(page.locator('#escena .night-sky')).toHaveCSS('opacity', '1');
-    await expect(page.locator('#escena .coast .legend')).toHaveCSS('opacity', '1');
+    await expect(page.locator('#escena .coast-legend .legend')).toHaveCSS('opacity', '1');
   });
 });
 
@@ -68,6 +68,21 @@ test.describe('pause', () => {
     await expect.poll(() => runningInScene(page)).toBe(0);
     await pause.click();
     await expect.poll(() => runningInScene(page)).toBeGreaterThan(5);
+  });
+
+  test('what is off stays off: by day nothing of the night sky or the wind runs, and the stars twinkle in three groups at night', async ({ page }) => {
+    await openHero(page, '?hora=dia&clima=despejado');
+    await heroImagesLoaded(page);
+    const running = (selector: string): Promise<number> =>
+      page.evaluate((sel) => document.getAnimations().filter((animation) => animation instanceof CSSAnimation && animation.playState === 'running' && animation.effect instanceof KeyframeEffect && animation.effect.target?.closest(sel)).length, selector);
+    await expect.poll(() => running('#hero .coast')).toBeGreaterThan(3);
+    // The live weather may still be settling into the chosen one: what is off must be paused as soon as the layers are switched.
+    await expect.poll(() => running('#hero .night-sky')).toBe(0);
+    await expect.poll(() => running('#hero .fx-wind')).toBe(0);
+    await expect.poll(() => running('#hero .fx-rain')).toBe(0);
+    await hud(page).getByRole('slider', { name: 'Hora de la escena' }).fill('100');
+    await expect.poll(() => running('#hero .night-sky .star-group')).toBe(3);
+    await expect.poll(() => running('#hero .night-sky .star')).toBe(0);
   });
 
   test('a hidden tab pauses every animation of the hero (not only the scene) and a visible one brings them back', async ({ page }) => {

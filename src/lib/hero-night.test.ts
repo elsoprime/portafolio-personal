@@ -17,7 +17,7 @@ describe('nightStars', () => {
       expect(star.x).toBeLessThanOrEqual(HERO_ASSETS.width);
       expect(star.y).toBeGreaterThanOrEqual(10);
       expect(star.y).toBeLessThan(SKY_BOTTOM);
-      expect(star.duration).toBeGreaterThan(0);
+      expect(star.r).toBeGreaterThan(0);
     }
   });
 });

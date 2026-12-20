@@ -138,7 +138,7 @@ test.describe('hero picture', () => {
     await openHero(page, '?hora=noche&clima=despejado');
     const view = page.viewportSize();
     const phone = test.info().project.name === 'mobile';
-    for (const selector of ['#escena .coast .boat image, #escena .coast .boat use', '#escena .coast .marea-caleuche image']) {
+    for (const selector of ['#escena .coast .boat image, #escena .coast .boat use', '#escena .coast-legend .marea-caleuche image']) {
       const targets = page.locator(selector);
       expect(await targets.count(), selector).toBeGreaterThan(0);
       const box = await targets.first().boundingBox();
@@ -147,7 +147,7 @@ test.describe('hero picture', () => {
       expect(box.x, `${selector} left`).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, `${selector} right`).toBeLessThanOrEqual(view.width);
     }
-    await expect(page.locator('#escena .coast .legend')).toHaveCSS('opacity', '1');
+    await expect(page.locator('#escena .coast-legend .legend')).toHaveCSS('opacity', '1');
     // They rock at their moorings: a few px, never sail.
     const boat = page.locator('#escena .coast .boat').first();
     const xs: number[] = [];
