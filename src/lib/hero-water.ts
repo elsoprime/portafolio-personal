@@ -75,7 +75,7 @@ void main(){
 export const WATER_PHASES = ['day', 'tarde', 'night'] as const satisfies readonly HeroPhase[];
 
 /** Longest side of the canvas and the pixel ratio cap: the shimmer needs no more, and the cost follows the pixels. */
-export const WATER_LIMITS = { dprCap: 1.25, maxWidth: HERO_ASSETS.width, maxWidthNarrow: 1080, targetFrameMs: 33 } as const;
+export const WATER_LIMITS = { dprCap: 1.4, maxWidth: HERO_ASSETS.width, maxWidthNarrow: 1080, targetFrameMs: 33 } as const;
 
 /** Canvas size (device pixels) for a picture box `boxWidth` CSS px wide: never more than the cap and never a fraction of a pixel. */
 export function waterCanvasSize({ boxWidth, dpr, narrow }: { boxWidth: number; dpr: number; narrow: boolean }): { width: number; height: number } {

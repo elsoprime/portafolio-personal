@@ -92,7 +92,7 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
   const liveTime = now ? computeSceneInputs({ now, weather: liveWeather }).time : null;
   const time = timeMode.kind === 'manual' ? timeMode : (liveTime ?? RESTING_TIME);
   const phase = scenePhase(time.t, time.morning);
-  const weatherState: WeatherState = weatherMode.kind === 'manual' ? weatherMode.state : (liveWeather?.state ?? 'nublado');
+  const weatherState: WeatherState = weatherMode.kind === 'manual' ? weatherMode.state : (liveWeather?.state ?? 'despejado');
   const timeKnown = timeMode.kind === 'manual' || liveTime !== null;
 
   // The scene: opacity of the three renders and the weather layers, as variables on the hero (the CSS eases them).

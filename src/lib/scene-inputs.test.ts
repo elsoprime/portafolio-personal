@@ -24,9 +24,9 @@ describe('computeSceneInputs', () => {
     expect(inputs.time.t).toBeGreaterThan(0);
   });
 
-  it('uses the weather state of the server, and a neutral cloudy sky without it', () => {
+  it('uses the weather state of the server, and a clear sky without it (an unknown weather must not grey the picture)', () => {
     expect(computeSceneInputs({ now: at(12), weather: { state: 'lluvia', ...sun } }).weather).toBe('lluvia');
-    expect(computeSceneInputs({ now: at(12), weather: null }).weather).toBe('nublado');
+    expect(computeSceneInputs({ now: at(12), weather: null }).weather).toBe('despejado');
   });
 
   it('lets the development override force the time and the weather; production builds never parse it', () => {
@@ -35,6 +35,6 @@ describe('computeSceneInputs', () => {
     expect(forced.weather).toBe('niebla');
     const prod = computeSceneInputs({ now: at(12), weather: null, override: parseSceneOverride('?hora=noche&clima=niebla', false) });
     expect(prod.time.phase).toBe('dia');
-    expect(prod.weather).toBe('nublado');
+    expect(prod.weather).toBe('despejado');
   });
 });

@@ -83,8 +83,9 @@ img { max-width: 100%; }
 .layers { position: absolute; inset: 0; }
 /* A few px wider than the box on every side: the parallax moves the layers without showing an edge. */
 .layer { position: absolute; inset: -6px; will-change: transform; transition: transform .4s var(--ease); }
-.layer-back { transform: translate3d(calc(var(--px, 0) * -3px), calc(var(--py, 0) * -2px), 0); }
-.layer-front { transform: translate3d(calc(var(--px, 0) * 2px), calc(var(--py, 0) * 1.5px), 0); }
+/* The parallax offset is rounded to whole pixels (`round()`; older browsers keep the plain one): a fractional offset resamples the whole layer and softens the picture. */
+.layer-back { transform: translate3d(calc(var(--px, 0) * -3px), calc(var(--py, 0) * -2px), 0); transform: translate3d(round(calc(var(--px, 0) * -3px), 1px), round(calc(var(--py, 0) * -2px), 1px), 0); }
+.layer-front { transform: translate3d(calc(var(--px, 0) * 2px), calc(var(--py, 0) * 1.5px), 0); transform: translate3d(round(calc(var(--px, 0) * 2px), 1px), round(calc(var(--py, 0) * 1.5px), 1px), 0); }
 .phase { position: absolute; inset: 0; }
 .phase img { width: 100%; height: 100%; max-width: none; user-select: none; }
 /* day is the opaque bottom; tarde and night fade in over it (see phaseOpacities, which eases the blend so one picture holds for most of each half). */
@@ -112,7 +113,7 @@ img { max-width: 100%; }
 .hero[data-hidden='true'] *, .hero[data-hidden='true'] *::before, .hero[data-hidden='true'] *::after { animation-play-state: paused !important; }
 
 /* Clouds drift across the sky above the horizon; wind makes them (and the mist) faster. */
-.fx-clouds { inset: 0 0 calc(100% - var(--hz)) 0; opacity: calc(var(--fx-clouds, 0) * (1 - var(--night, 0) * .55)); overflow: hidden; }
+.fx-clouds { inset: 0 0 60% 0; opacity: calc(var(--fx-clouds, 0) * (1 - var(--night, 0) * .55)); overflow: hidden; }
 .fx-clouds i { height: 22%; border-radius: 50%; filter: blur(14px); background: radial-gradient(closest-side, rgba(255, 255, 255, .85), transparent); animation: cloudDrift calc(170s / (1 + var(--fx-wind, 0) * 3)) linear infinite alternate; }
 .fx-clouds i:nth-child(1) { left: -8%; top: 14%; width: 62%; }
 .fx-clouds i:nth-child(2) { left: 34%; top: 38%; width: 52%; height: 16%; animation-duration: calc(230s / (1 + var(--fx-wind, 0) * 3)); animation-direction: alternate-reverse; }
@@ -133,7 +134,7 @@ img { max-width: 100%; }
 @keyframes shimmer { from { translate: -1.5% 0; opacity: .5; } to { translate: 1.5% 3px; opacity: 1; } }
 
 /* Overcast: a grey cast over the render (darker, less saturated). */
-.fx-overcast { inset: 0; background: linear-gradient(to bottom, rgba(74, 84, 100, .95), rgba(58, 68, 84, .95)); opacity: calc(var(--fx-overcast, 0) * .5); }
+.fx-overcast { inset: 0; background: linear-gradient(to bottom, rgba(74, 84, 100, .95), rgba(58, 68, 84, .95)); opacity: min(.12, calc(var(--fx-overcast, 0) * .2)); }
 
 /* Rain: two tiles of streaks falling at different speeds (the drizzle is the same layers, thinner via --fx-rain). The animation is set with longhands: the `animation` shorthand
    in these more specific rules would reset the paused state of `.hero .fx *` to running. */

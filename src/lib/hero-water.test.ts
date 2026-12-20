@@ -52,8 +52,8 @@ describe('guardDecision (the low-GPU guard)', () => {
 describe('waterCanvasSize', () => {
   it('caps the pixel ratio and the width, keeps the background aspect', () => {
     expect(waterCanvasSize({ boxWidth: 2111, dpr: 2, narrow: false })).toEqual({ width: WATER_LIMITS.maxWidth, height: HERO_ASSETS.height });
-    expect(waterCanvasSize({ boxWidth: 1000, dpr: 3, narrow: false }).width).toBe(1250);
-    expect(waterCanvasSize({ boxWidth: 800, dpr: 3, narrow: true }).width).toBe(1000);
+    expect(waterCanvasSize({ boxWidth: 1000, dpr: 3, narrow: false }).width).toBe(1400);
+    expect(waterCanvasSize({ boxWidth: 700, dpr: 3, narrow: true }).width).toBe(980);
     expect(waterCanvasSize({ boxWidth: 1600, dpr: 3, narrow: true }).width).toBe(WATER_LIMITS.maxWidthNarrow);
     const { width, height } = waterCanvasSize({ boxWidth: 700, dpr: 1, narrow: false });
     expect(height).toBe(Math.round((width * HERO_ASSETS.height) / HERO_ASSETS.width));
