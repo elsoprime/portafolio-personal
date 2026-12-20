@@ -486,7 +486,11 @@ html[data-house-open] { overflow: hidden; scrollbar-gutter: stable; }
   /* A bottom sheet: the HUD (also at the bottom) would cover it, so it is hidden while a house is entered. */
   .house-panel { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; max-height: 58dvh; padding: 20px; animation-name: sheetIn; }
   @keyframes sheetIn { from { opacity: 0; transform: translateY(24px); } }
-  .house-panel h2 { font-size: 30px; }
+  .house-panel h2 { font-size: 26px; }
+  /* Previous and next share a row, "Ver sección completa" takes the next: two rows instead of three. */
+  .hp-foot { display: grid; grid-template-columns: 1fr 1fr; }
+  .hp-foot .pill { justify-content: center; white-space: normal; text-align: center; }
+  .hp-foot a.pill { grid-column: 1 / -1; }
   .object-open { grid-template-columns: 72px 1fr; }
   .object-card .hp-links { padding-left: 100px; }
   .hero[data-house] .hud { opacity: 0; visibility: hidden; }
