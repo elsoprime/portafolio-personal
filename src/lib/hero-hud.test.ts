@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heroTone, midPhaseLabel, phaseLabel, sceneTimeToSlider, sliderToSceneTime } from './hero-hud';
+import { WEATHER_REFRESH_MS, heroTone, midPhaseLabel, phaseLabel, sceneTimeToSlider, shouldRefreshWeather, sliderToSceneTime } from './hero-hud';
 
 describe('time slider', () => {
   it('maps the slider 0..100 to the scene time 0..1 and names its phase', () => {
@@ -57,5 +57,14 @@ describe('heroTone', () => {
     expect(heroTone(0.29)).toBe('light');
     expect(heroTone(0.3)).toBe('dark');
     expect(heroTone(1)).toBe('dark');
+  });
+});
+
+describe('shouldRefreshWeather', () => {
+  it('refreshes after 15 minutes, only while the page is visible', () => {
+    expect(WEATHER_REFRESH_MS).toBe(15 * 60_000);
+    expect(shouldRefreshWeather({ lastFetchedAt: 0, now: WEATHER_REFRESH_MS - 1, hidden: false })).toBe(false);
+    expect(shouldRefreshWeather({ lastFetchedAt: 0, now: WEATHER_REFRESH_MS, hidden: false })).toBe(true);
+    expect(shouldRefreshWeather({ lastFetchedAt: 0, now: WEATHER_REFRESH_MS * 3, hidden: true })).toBe(false);
   });
 });

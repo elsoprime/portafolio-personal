@@ -1,8 +1,6 @@
 import { WeatherDataSchema, type Weather } from './weather';
 
-/** Client-side refresh of the live weather from `/api/clima`; every failure keeps the last good value (the caller ignores null). */
-
-export const WEATHER_REFRESH_MS = 15 * 60_000;
+/** Client-side refresh of the live weather from `/api/clima`; every failure returns null and the caller keeps the last good value. */
 
 /** The `/api/clima` body, or null when it is not a valid weather payload. */
 export function parseLiveWeather(body: unknown): Weather | null {
@@ -21,9 +19,4 @@ export async function fetchLiveWeather(fetcher: Fetcher = fetch, signal?: AbortS
   } catch {
     return null;
   }
-}
-
-/** Refresh every 15 minutes, never while the tab is hidden. */
-export function shouldRefreshWeather({ lastFetchedAt, now, hidden }: { lastFetchedAt: number; now: number; hidden: boolean }): boolean {
-  return !hidden && now - lastFetchedAt >= WEATHER_REFRESH_MS;
 }

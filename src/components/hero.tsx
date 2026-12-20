@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { HeroHud } from '@/components/hero-hud';
 import { HeroLabels } from '@/components/hero-labels';
 import { HeroScene } from '@/components/hero-scene';
 import type { Profile } from '@/types/content';
@@ -77,6 +78,8 @@ export function Hero({ profile, weather }: { profile: Profile; weather: Weather 
           </p>
         </div>
       </div>
+
+      <HeroHud weather={weather} initialClock={initialClock} />
     </section>
   );
 }

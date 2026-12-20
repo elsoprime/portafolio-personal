@@ -36,3 +36,11 @@ export type HeroTone = 'light' | 'dark';
 export function heroTone(t: number): HeroTone {
   return t < 0.3 ? 'light' : 'dark';
 }
+
+/** The live weather is refreshed this often. */
+export const WEATHER_REFRESH_MS = 15 * 60_000;
+
+/** Refresh every 15 minutes, never while the tab is hidden. */
+export function shouldRefreshWeather({ lastFetchedAt, now, hidden }: { lastFetchedAt: number; now: number; hidden: boolean }): boolean {
+  return !hidden && now - lastFetchedAt >= WEATHER_REFRESH_MS;
+}

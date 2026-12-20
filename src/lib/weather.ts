@@ -9,19 +9,11 @@ import { ANCUD, parseLocalHour } from './ancud-time';
  * Credit: Open-Meteo (CC BY 4.0), shown in the footer.
  */
 
-export const WEATHER_STATES = ['despejado', 'nublado', 'llovizna', 'lluvia', 'niebla', 'viento'] as const;
+import { WEATHER_STATES } from './weather-states';
+
+export { WEATHER_LABELS, WEATHER_STATES } from './weather-states';
 export const WeatherStateSchema = z.enum(WEATHER_STATES);
 export type WeatherState = z.infer<typeof WeatherStateSchema>;
-
-/** Artboard labels (lower-cased in the status line). */
-export const WEATHER_LABELS = {
-  despejado: 'Despejado',
-  nublado: 'Nublado',
-  llovizna: 'Llovizna',
-  lluvia: 'Lluvia',
-  niebla: 'Niebla',
-  viento: 'Viento',
-} as const satisfies Record<WeatherState, string>;
 
 /** Wind speed (km/h, 10 m) from which clear or cloudy skies become `viento` (Beaufort 6, strong breeze). */
 export const WIND_THRESHOLD_KMH = 40;

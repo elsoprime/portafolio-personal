@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { WEATHER_REFRESH_MS, fetchLiveWeather, parseLiveWeather, shouldRefreshWeather } from './weather-live';
+import { fetchLiveWeather, parseLiveWeather } from './weather-live';
 
 const payload = { temperature: 12.8, state: 'llovizna', windSpeed: 8.8, isDay: false, sunrise: 6.25, sunset: 21.4 };
 
@@ -35,14 +35,5 @@ describe('fetchLiveWeather', () => {
     expect(await fetchLiveWeather(() => Promise.resolve(new Response('<html>', { status: 200 })))).toBeNull();
     expect(await fetchLiveWeather(() => Promise.resolve(jsonResponse({ nope: 1 })))).toBeNull();
     expect(await fetchLiveWeather(() => Promise.reject(new TypeError('offline')))).toBeNull();
-  });
-});
-
-describe('shouldRefreshWeather', () => {
-  it('refreshes after 15 minutes, only while the page is visible', () => {
-    expect(WEATHER_REFRESH_MS).toBe(15 * 60_000);
-    expect(shouldRefreshWeather({ lastFetchedAt: 0, now: WEATHER_REFRESH_MS - 1, hidden: false })).toBe(false);
-    expect(shouldRefreshWeather({ lastFetchedAt: 0, now: WEATHER_REFRESH_MS, hidden: false })).toBe(true);
-    expect(shouldRefreshWeather({ lastFetchedAt: 0, now: WEATHER_REFRESH_MS * 3, hidden: true })).toBe(false);
   });
 });
