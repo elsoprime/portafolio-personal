@@ -1,0 +1,19 @@
+/** Shape of the generated hero manifest (`src/lib/hero-assets.ts`, written by `scripts/hero-assets.mjs`). Coordinates are source pixels. */
+
+export const HERO_PHASES = ['day', 'tarde', 'night'] as const;
+export type HeroPhase = (typeof HERO_PHASES)[number];
+
+export type HeroBox = { x: number; y: number; width: number; height: number };
+
+export type HeroAssets = {
+  /** Size of the render every layer is aligned to. */
+  width: number;
+  height: number;
+  /** Widths each image is available in (`<name>-<width>.<format>` under `/hero/`). */
+  widths: readonly number[];
+  formats: readonly ['avif', 'webp'];
+  /** The four houses, left to right: Proyectos, Sobre mí, Galería, Contacto. */
+  houses: readonly [HeroBox, HeroBox, HeroBox, HeroBox];
+  /** Average colour of the top rows of each plate, to continue the sky above the picture on narrow screens. */
+  skyTop: Readonly<Record<HeroPhase, string>>;
+};
