@@ -139,6 +139,8 @@ test.describe('Corcovado', () => {
     expect(order.indexOf('day')).toBeLessThan(order.indexOf('corcovado'));
     await expect(page.locator('link[rel="preload"][href*="corcovado"], link[rel="preload"][imagesrcset*="corcovado"]')).toHaveCount(0);
     const filter = page.locator('#escena .corcovado');
+    // The dev override of the time is applied by the HUD after a dynamic import: wait for it, or it would overwrite the slider.
+    await expect(hud(page)).toHaveAttribute('data-scene-mode', 'manual');
     await expect(filter).toHaveCSS('filter', /brightness\(1\) sepia\(0\) hue-rotate\(0deg\)/);
     await hud(page).getByRole('slider', { name: 'Hora de la escena' }).fill('100');
     await expect(filter).toHaveCSS('filter', /brightness\(0\.35\) sepia\(0\.7\) hue-rotate\(160deg\)/);

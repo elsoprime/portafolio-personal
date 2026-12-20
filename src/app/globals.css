@@ -134,8 +134,8 @@ img { max-width: 100%; }
 .fx-shimmer i:nth-child(2) { background: repeating-linear-gradient(to bottom, transparent 0 14px, rgba(255, 255, 255, .08) 14px 15px, transparent 15px 31px); animation-duration: 11s; animation-direction: alternate-reverse; }
 @keyframes shimmer { from { translate: -1.5% 0; opacity: .5; } to { translate: 1.5% 3px; opacity: 1; } }
 
-/* Overcast: a grey cast over the render (darker, less saturated). */
-.fx-overcast { inset: 0; background: linear-gradient(to bottom, rgba(74, 84, 100, .95), rgba(58, 68, 84, .95)); opacity: min(.12, calc(var(--fx-overcast, 0) * .2)); }
+/* Overcast: a light grey cast over the sky of the picture only (it is in the picture box and fades out above the roofs at y 42 %): over the houses it washed out the detail. */
+.fx-overcast { inset: 0; background: linear-gradient(to bottom, rgba(74, 84, 100, .95), rgba(58, 68, 84, .95)); opacity: min(.12, calc(var(--fx-overcast, 0) * .2)); mask-image: linear-gradient(#000 28%, transparent 40%); -webkit-mask-image: linear-gradient(#000 28%, transparent 40%); }
 
 /* Rain: two tiles of streaks falling at different speeds (the drizzle is the same layers, thinner via --fx-rain). The animation is set with longhands: the `animation` shorthand
    in these more specific rules would reset the paused state of `.hero .fx *` to running. */
