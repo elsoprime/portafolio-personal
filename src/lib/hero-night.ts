@@ -31,9 +31,9 @@ export type Flyer = { id: string; shape: 'brujo' | 'voladora'; y: number; scale:
 
 /** Figures crossing the sky: each is on screen for about half of its period. */
 export const FLYERS = [
-  { id: 'brujo-1', shape: 'brujo', y: 70, scale: 0.7, period: 30, offset: 3, direction: 1 },
-  { id: 'voladora', shape: 'voladora', y: 36, scale: 0.8, period: 24, offset: 13, direction: -1 },
-  { id: 'brujo-2', shape: 'brujo', y: 150, scale: 0.5, period: 37, offset: 22, direction: -1 },
+  { id: 'brujo-1', shape: 'brujo', y: 112, scale: 0.7, period: 30, offset: 3, direction: 1 },
+  { id: 'voladora', shape: 'voladora', y: 58, scale: 0.8, period: 24, offset: 13, direction: -1 },
+  { id: 'brujo-2', shape: 'brujo', y: 28, scale: 0.5, period: 37, offset: 22, direction: -1 },
 ] as const satisfies readonly Flyer[];
 
 /** Viewbox of each silhouette, to place it by its bottom centre. */
@@ -52,7 +52,7 @@ export const CALEUCHE_LIGHTS = [
 
 /** Where the still figures stand (render pixels, bottom centre) and how big they are drawn. */
 export const MYTH_PLACES = {
-  caleuche: { y: 346, scale: 0.95, period: 110, offset: 25 },
+  caleuche: { y: 374, scale: 1.1, period: 110, offset: 25 },
   pincoya: { x: 1262, y: 312, scale: 0.42, period: 70, offset: 20 },
-  trauco: { x: 292, y: 178, scale: 0.45, period: 40, offset: 4 },
+  trauco: { x: 1200, y: 170, scale: 0.45, period: 40, offset: 4 },
 } as const;

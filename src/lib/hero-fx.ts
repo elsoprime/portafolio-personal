@@ -28,12 +28,25 @@ export const WEATHER_FX = {
   viento: { rain: 0, mist: 0, wind: 1, overcast: 0.15, clouds: 0.7 },
 } as const satisfies Record<WeatherState, WeatherFx>;
 
-export type LayerName = 'rain' | 'mist' | 'overcast' | 'clouds';
+export type LayerName = 'rain' | 'mist' | 'overcast' | 'clouds' | 'wind' | 'night';
 
-/** Layers that are on (and so animated); the others stay hidden and cost nothing. Space-separated for `[data-fx~=...]`. */
-export function activeLayers(state: WeatherState): LayerName[] {
-  const fx = WEATHER_FX[state];
-  return (['rain', 'mist', 'overcast', 'clouds'] as const).filter((name) => fx[name] > 0);
+/** Wind streaks only for a real wind (the other states drift their clouds and mist faster, but draw no streaks). */
+const WIND_STREAKS_FROM = 0.8;
+
+/**
+ * Layers that are on (and so animated); the others stay hidden and paused, and cost nothing. Space-separated in
+ * `data-fx`, for `[data-fx~=...]` selectors. 'night' covers the stars, the mythology and the window glow.
+ */
+export function activeLayers({ weather, t }: { weather: WeatherState; t: number }): LayerName[] {
+  const fx = WEATHER_FX[weather];
+  const layers: LayerName[] = [];
+  if (fx.rain > 0) layers.push('rain');
+  if (fx.mist > 0) layers.push('mist');
+  if (fx.overcast > 0) layers.push('overcast');
+  if (fx.clouds > 0) layers.push('clouds');
+  if (fx.wind >= WIND_STREAKS_FROM) layers.push('wind');
+  if (phaseWeights(t).night > 0) layers.push('night');
+  return layers;
 }
 
 const fixed = (n: number): string => n.toFixed(3).replace(/\.?0+$/, '') || '0';

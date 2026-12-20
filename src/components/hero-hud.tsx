@@ -96,7 +96,7 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
     const hero = hudRef.current?.closest<HTMLElement>('.hero');
     if (!hero || !overrideLoaded || !timeKnown) return;
     for (const [name, value] of Object.entries(heroVars({ t: time.t, weather: weatherState }))) hero.style.setProperty(name, value);
-    hero.dataset.fx = activeLayers(weatherState).join(' ');
+    hero.dataset.fx = activeLayers({ weather: weatherState, t: time.t }).join(' ');
     hero.dataset.weather = weatherState;
   }, [overrideLoaded, timeKnown, time.t, weatherState]);
 

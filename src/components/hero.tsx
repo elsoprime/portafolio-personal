@@ -30,7 +30,7 @@ export function Hero({ profile, weather }: { profile: Profile; weather: Weather 
       className='hero'
       id='hero'
       aria-labelledby='hero-name'
-      data-fx={activeLayers(inputs.weather).join(' ')}
+      data-fx={activeLayers({ weather: inputs.weather, t: SNAPPED_T[phase] }).join(' ')}
       data-weather={inputs.weather}
       data-motion='running'
       style={heroVars({ t: SNAPPED_T[phase], weather: inputs.weather })}

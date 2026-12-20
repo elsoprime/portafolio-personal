@@ -94,6 +94,83 @@ img { max-width: 100%; }
 .phase[data-phase='night'] { z-index: 2; opacity: var(--o-night, 0); transition: opacity .8s var(--ease); }
 .windows { position: absolute; inset: 0; z-index: 3; }
 .windows .phase { opacity: var(--night, 0); }
+/* ---------- Scene life and weather (CSS only; --fx-* and --night are set by the server and the HUD) ---------- */
+.fx, .night-sky { position: absolute; z-index: 4; pointer-events: none; }
+.fx i { position: absolute; display: block; }
+/* Every scene layer is hidden and paused until its weather or the night turns it on (data-fx on .hero); pause and off-screen stop them all. */
+.fx, .night-sky { visibility: hidden; opacity: 0; transition: opacity .8s var(--ease), visibility 0s linear .8s; }
+.fx *, .night-sky * { animation-play-state: paused; }
+.hero[data-fx~='clouds'] .fx-clouds, .hero[data-fx~='mist'] .fx-mist, .hero[data-fx~='overcast'] .fx-overcast, .hero[data-fx~='rain'] .fx-rain, .hero[data-fx~='wind'] .fx-wind, .hero[data-fx~='night'] .night-sky, .fx-shimmer { visibility: visible; transition-delay: 0s; }
+.hero[data-fx~='clouds'] .fx-clouds *, .hero[data-fx~='mist'] .fx-mist *, .hero[data-fx~='rain'] .fx-rain *, .hero[data-fx~='wind'] .fx-wind *, .hero[data-fx~='night'] .night-sky *, .fx-shimmer * { animation-play-state: running; }
+.hero[data-motion='paused'] .stage *, .hero[data-offscreen='true'] .stage * { animation-play-state: paused !important; }
+
+/* Clouds drift across the sky above the horizon; wind makes them (and the mist) faster. */
+.fx-clouds { inset: 0 0 52% 0; opacity: calc(var(--fx-clouds, 0) * (1 - var(--night, 0) * .55)); overflow: hidden; }
+.fx-clouds i { height: 22%; border-radius: 50%; filter: blur(14px); background: radial-gradient(closest-side, rgba(255, 255, 255, .85), transparent); animation: cloudDrift calc(170s / (1 + var(--fx-wind, 0) * 3)) linear infinite alternate; }
+.fx-clouds i:nth-child(1) { left: -8%; top: 14%; width: 62%; }
+.fx-clouds i:nth-child(2) { left: 34%; top: 38%; width: 52%; height: 16%; animation-duration: calc(230s / (1 + var(--fx-wind, 0) * 3)); animation-direction: alternate-reverse; }
+.fx-clouds i:nth-child(3) { left: 8%; top: 60%; width: 44%; height: 12%; animation-duration: calc(130s / (1 + var(--fx-wind, 0) * 3)); }
+@keyframes cloudDrift { to { translate: 14% 0; } }
+
+/* Mist banks at the horizon and over the water, in front of the houses. */
+.fx-mist { inset: 0; opacity: calc(var(--fx-mist, 0) * (1 - var(--night, 0) * .5)); overflow: hidden; }
+.fx-mist i { left: -25%; width: 150%; background: linear-gradient(to bottom, transparent, rgba(226, 233, 241, .8) 48%, transparent); filter: blur(6px); animation: mistDrift calc(60s / (1 + var(--fx-wind, 0) * 3)) ease-in-out infinite alternate; }
+.fx-mist i:nth-child(1) { top: 36%; height: 24%; }
+.fx-mist i:nth-child(2) { top: 62%; height: 30%; animation-direction: alternate-reverse; }
+@keyframes mistDrift { to { translate: 9% 0; } }
+
+/* Water shimmer: fine light lines over the sea, sliding a little. */
+.fx-shimmer { inset: 49.5% 0 0 0; overflow: hidden; opacity: calc(.55 - var(--night, 0) * .25); mask-image: linear-gradient(to bottom, transparent, #000 18%); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18%); }
+.fx-shimmer i { inset: -2% -4%; background: repeating-linear-gradient(to bottom, transparent 0 9px, rgba(255, 255, 255, .1) 9px 11px, transparent 11px 20px); animation: shimmer 7s ease-in-out infinite alternate; }
+.fx-shimmer i:nth-child(2) { background: repeating-linear-gradient(to bottom, transparent 0 14px, rgba(255, 255, 255, .08) 14px 15px, transparent 15px 31px); animation-duration: 11s; animation-direction: alternate-reverse; }
+@keyframes shimmer { from { translate: -1.5% 0; opacity: .5; } to { translate: 1.5% 3px; opacity: 1; } }
+
+/* Overcast: a grey cast over the render (darker, less saturated). */
+.fx-overcast { inset: 0; background: linear-gradient(to bottom, rgba(74, 84, 100, .95), rgba(58, 68, 84, .95)); opacity: calc(var(--fx-overcast, 0) * .5); }
+
+/* Rain: two tiles of streaks falling at different speeds (the drizzle is the same layers, thinner via --fx-rain). */
+.fx-rain { inset: 0; overflow: hidden; opacity: calc(var(--fx-rain, 0) * .9); }
+.fx-rain i { inset: -260px 0 0 0; }
+.fx-rain i:nth-child(1) { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cpath d='M234 71l-3 16M187 129l-3 18M193 181l-3 19M176 151l-4 21M66 89l-4 24M179 15l-4 23M122 217l-4 23M36 121l-4 24M177 151l-5 25M232 215l-4 22M89 200l-4 20M44 72l-3 19M79 223l-4 20M187 208l-4 22M74 136l-3 17M111 47l-4 21M20 86l-5 25M171 221l-3 19M47 97l-4 21M96 103l-3 19' stroke='white' stroke-opacity='0.55' stroke-width='1.3' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") 0 0 / 260px 260px; animation: rainFall .55s linear infinite; }
+.fx-rain i:nth-child(2) { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cpath d='M85 92l-2 10M140 69l-2 9M100 93l-2 13M81 102l-2 11M65 103l-2 14M93 53l-2 10M64 118l-2 10M22 119l-2 13M66 25l-2 8M153 34l-2 8M27 68l-2 12M26 135l-2 12M138 128l-2 13M119 41l-2 13M43 13l-1 8M97 36l-1 8M78 101l-2 12M137 36l-2 9M138 19l-2 10M6 134l-2 11M142 5l-2 12M34 140l-2 13M107 41l-2 11M37 85l-2 9M120 105l-1 8M80 7l-2 12' stroke='white' stroke-opacity='0.32' stroke-width='0.9' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") 0 0 / 160px 160px; --tile: 160px; animation: rainFall .85s linear infinite; opacity: .8; }
+.fx-rain i:nth-child(1) { --tile: 260px; }
+@keyframes rainFall { to { translate: 0 var(--tile); } }
+
+/* Wind: a few light streaks racing across. */
+.fx-wind { inset: 0; overflow: hidden; opacity: calc(var(--fx-wind, 0) * .55); }
+.fx-wind i { left: 0; width: 30%; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75), transparent); animation: windStreak 2.6s linear infinite; }
+.fx-wind i:nth-child(1) { top: 33%; }
+.fx-wind i:nth-child(2) { top: 47%; animation-delay: -.9s; animation-duration: 3.2s; width: 24%; }
+.fx-wind i:nth-child(3) { top: 61%; animation-delay: -1.8s; width: 36%; }
+@keyframes windStreak { from { translate: -40% 0; } to { translate: 360% 0; } }
+
+/* Night: stars twinkle, a shooting star now and then, windows breathe, the mythology of Chiloé on its schedules. */
+.night-sky { inset: 0; width: 100%; height: 100%; opacity: var(--night, 0); }
+.star { fill: #fff; animation: twinkle var(--dur, 4s) ease-in-out var(--delay, 0s) infinite alternate; }
+@keyframes twinkle { from { opacity: .1; } to { opacity: 1; } }
+.shooting-star { opacity: 0; animation: shoot 29s linear 6s infinite; }
+@keyframes shoot { 0% { opacity: 0; translate: 0 0; } 1% { opacity: 1; } 4% { opacity: 0; translate: 300px 126px; } 100% { opacity: 0; translate: 300px 126px; } }
+.windows { animation: windowGlow 6s ease-in-out infinite alternate; }
+.hero:not([data-fx~='night']) .windows { animation-play-state: paused; }
+@keyframes windowGlow { from { opacity: .62; } to { opacity: 1; } }
+.flyer, .caleuche, .pincoya, .trauco { animation-duration: var(--period); animation-delay: calc(var(--offset) * -1); animation-iteration-count: infinite; animation-timing-function: linear; opacity: 0; }
+.fly-right { animation-name: flyRight; }
+.fly-left { animation-name: flyLeft; }
+@keyframes flyRight { 0% { opacity: 1; translate: -140px 0; } 50% { opacity: 1; translate: 1740px 0; } 50.1%, 100% { opacity: 0; translate: 1740px 0; } }
+@keyframes flyLeft { 0% { opacity: 1; translate: 1740px 0; } 50% { opacity: 1; translate: -140px 0; } 50.1%, 100% { opacity: 0; translate: -140px 0; } }
+.bob { animation: bob 3.2s ease-in-out infinite alternate; }
+@keyframes bob { from { translate: 0 -5px; } to { translate: 0 5px; } }
+.caleuche { animation-name: caleucheSail; }
+@keyframes caleucheSail { 0% { opacity: 0; translate: 380px 0; } 16% { opacity: .92; } 45% { opacity: .92; } 65% { opacity: 0; translate: 1140px 0; } 100% { opacity: 0; translate: 1140px 0; } }
+.light { fill: #ffb860; animation: flicker 2.3s ease-in-out var(--delay, 0s) infinite alternate; }
+@keyframes flicker { from { opacity: .55; } to { opacity: 1; } }
+.pincoya { animation-name: pincoyaVisit; }
+@keyframes pincoyaVisit { 0% { opacity: 0; } 8% { opacity: .95; } 55% { opacity: .95; } 70%, 100% { opacity: 0; } }
+.ring { fill: none; stroke: #5af0e2; stroke-width: 1.2; opacity: 0; transform-box: fill-box; transform-origin: center; animation: ripple 14s ease-out var(--delay, 0s) infinite; }
+@keyframes ripple { 0% { opacity: .8; scale: .1; } 32% { opacity: 0; scale: 1; } 100% { opacity: 0; scale: 1; } }
+.trauco { animation-name: traucoPeek; }
+@keyframes traucoPeek { 0% { opacity: 0; translate: 0 8px; } 6% { opacity: .95; translate: 0 0; } 16% { opacity: .95; translate: 0 0; } 22%, 100% { opacity: 0; translate: 0 8px; } }
+
 .hero-scrim { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(90deg, color-mix(in srgb, var(--bg) 82%, transparent) 0%, color-mix(in srgb, var(--bg) 50%, transparent) 36%, transparent 56%); mask-image: linear-gradient(to bottom, black 0%, black 50%, transparent 62%); -webkit-mask-image: linear-gradient(to bottom, black 0%, black 50%, transparent 62%); }
 .hero-fade { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .hero-copy { position: absolute; left: 40px; top: 96px; width: min(720px, 52vw); pointer-events: auto; }
@@ -324,5 +401,7 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  /* A still picture: no falling rain or racing wind frozen in mid-air, no figures parked at their start. */
+  .fx-rain, .fx-wind, .myth, .shooting-star { display: none; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }

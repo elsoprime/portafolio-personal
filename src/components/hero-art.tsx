@@ -1,6 +1,7 @@
 import { preload } from 'react-dom';
 import { artBoxVars } from '@/components/art-box-vars';
 import { HeroDeferredPhases } from '@/components/hero-deferred-phases';
+import { HeroNightSky } from '@/components/hero-night-sky';
 import { HeroPicture } from '@/components/hero-picture';
 import { HERO_ASSETS } from '@/lib/hero-assets';
 import { heroImage, heroSizes, type HeroLayerName } from '@/lib/hero-image';
@@ -21,6 +22,8 @@ const others = (phase: HeroPhase): HeroPhase[] => HERO_PHASES.filter((p) => p !=
 /**
  * The picture of the hero: for each time of day a plate (sea, cordillera, sky) and a front layer (houses and boats)
  * stacked and crossfaded with CSS opacity (`--o-tarde`, `--o-night`, set by the server for `phase` and by the HUD later).
+ * Over the plate sit the night sky (stars, mythology), the clouds and the water shimmer; over the houses the mist, the window glow;
+ * over everything the overcast, the rain and the wind streaks. Which of them show is up to `data-fx` and the `--fx-*` variables of the hero.
  * Only `phase` (the current one, the LCP) is in the HTML; the others arrive after first paint.
  * The picture box is sized and placed by CSS alone, so the server-rendered page is already framed.
  */
@@ -40,12 +43,26 @@ export function HeroArt({ phase }: { phase: HeroPhase }) {
               <HeroPicture layer='plate' phase={phase} eager />
             </div>
             <HeroDeferredPhases layer='plate' phases={others(phase)} />
+            <HeroNightSky />
+            <div className='fx fx-clouds'>
+              <i />
+              <i />
+              <i />
+            </div>
+            <div className='fx fx-shimmer'>
+              <i />
+              <i />
+            </div>
           </div>
           <div className='layer layer-front'>
             <div className='phase' data-phase={phase}>
               <HeroPicture layer='front' phase={phase} eager />
             </div>
             <HeroDeferredPhases layer='front' phases={others(phase)} />
+            <div className='fx fx-mist'>
+              <i />
+              <i />
+            </div>
             <div className='windows'>
               {phase === 'night' ? (
                 <div className='phase' data-phase='night'>
@@ -57,6 +74,16 @@ export function HeroArt({ phase }: { phase: HeroPhase }) {
             </div>
           </div>
         </div>
+      </div>
+      <div className='fx fx-overcast' aria-hidden='true' />
+      <div className='fx fx-rain' aria-hidden='true'>
+        <i />
+        <i />
+      </div>
+      <div className='fx fx-wind' aria-hidden='true'>
+        <i />
+        <i />
+        <i />
       </div>
     </div>
   );

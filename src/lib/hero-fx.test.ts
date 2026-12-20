@@ -8,9 +8,9 @@ describe('weather layers', () => {
   });
 
   it('turns on rain only for llovizna and lluvia, lighter for the drizzle', () => {
-    expect(activeLayers('lluvia')).toContain('rain');
-    expect(activeLayers('llovizna')).toContain('rain');
-    for (const state of ['despejado', 'nublado', 'niebla', 'viento'] as const) expect(activeLayers(state)).not.toContain('rain');
+    expect(activeLayers({ weather: 'lluvia', t: 0 })).toContain('rain');
+    expect(activeLayers({ weather: 'llovizna', t: 0 })).toContain('rain');
+    for (const state of ['despejado', 'nublado', 'niebla', 'viento'] as const) expect(activeLayers({ weather: state, t: 0 })).not.toContain('rain');
     expect(WEATHER_FX.llovizna.rain).toBeLessThan(WEATHER_FX.lluvia.rain);
     expect(WEATHER_FX.lluvia.rain).toBe(1);
   });
@@ -20,14 +20,27 @@ describe('weather layers', () => {
     expect(states.reduce((a, b) => (WEATHER_FX[a].mist >= WEATHER_FX[b].mist ? a : b))).toBe('niebla');
     expect(states.reduce((a, b) => (WEATHER_FX[a].wind >= WEATHER_FX[b].wind ? a : b))).toBe('viento');
     expect(WEATHER_FX.nublado.overcast).toBeGreaterThan(WEATHER_FX.niebla.overcast);
-    expect(activeLayers('despejado')).not.toContain('mist');
-    expect(activeLayers('despejado')).not.toContain('overcast');
+    expect(activeLayers({ weather: 'despejado', t: 0 })).not.toContain('mist');
+    expect(activeLayers({ weather: 'despejado', t: 0 })).not.toContain('overcast');
   });
 
   it('keeps every intensity inside 0..1', () => {
     const values = Object.values(WEATHER_FX).flatMap((fx) => Object.values(fx));
     expect(Math.min(...values)).toBeGreaterThanOrEqual(0);
     expect(Math.max(...values)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('activeLayers', () => {
+  it('turns the wind streaks on for viento only', () => {
+    for (const state of WEATHER_STATES) expect(activeLayers({ weather: state, t: 0 }).includes('wind')).toBe(state === 'viento');
+  });
+
+  it('turns the night layers on from the first bit of night, not before', () => {
+    expect(activeLayers({ weather: 'despejado', t: 0 })).not.toContain('night');
+    expect(activeLayers({ weather: 'despejado', t: 0.5 })).not.toContain('night');
+    expect(activeLayers({ weather: 'despejado', t: 0.55 })).toContain('night');
+    expect(activeLayers({ weather: 'despejado', t: 1 })).toContain('night');
   });
 });
 
