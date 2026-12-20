@@ -7,17 +7,19 @@ import { StackSection } from '@/components/stack/stack-section';
 import { TimelineSection } from '@/components/trayectoria/timeline-section';
 import { getSiteContext } from '@/lib/site';
 import { getPhotos, getProjects } from '@/lib/strapi';
+import { fetchAncudWeather } from '@/lib/weather';
 
 export default async function Home() {
-  const [{ profile, experiences, sections }, photos, projects] = await Promise.all([
+  const [{ profile, experiences, sections }, photos, projects, weather] = await Promise.all([
     getSiteContext(),
     getPhotos(),
     getProjects(),
+    fetchAncudWeather(),
   ]);
 
   return (
     <SiteFrame>
-      <Hero profile={profile} />
+      <Hero profile={profile} weather={weather} />
       <div className='content' id='contenido'>
         {sections.map((section) => {
           switch (section.id) {

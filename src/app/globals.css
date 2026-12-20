@@ -204,6 +204,7 @@ img { max-width: 100%; }
 .contact-big:hover { color: var(--accent-text); }
 
 footer { max-width: 1200px; margin: 80px auto 0; padding: 26px 40px 60px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-top: 1px solid var(--border); font: 12px var(--font-mono), ui-monospace, monospace; color: var(--muted); }
+footer a { text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- Scroll-driven reveals (CSS first; scroll-effects.tsx adds .no-sda when unsupported) ---------- */
 @keyframes revealUp { from { opacity: 0; translate: 0 40px; scale: .98; } }

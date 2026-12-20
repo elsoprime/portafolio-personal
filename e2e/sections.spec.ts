@@ -11,6 +11,17 @@ test.describe('home', () => {
     await expect(page.locator('#escena[data-scene-mount]')).toHaveCount(1);
   });
 
+  test('status line shows Ancud, an HH:MM clock and, if the weather is available, its credit', async ({ page }) => {
+    await page.goto('/');
+    const status = page.locator('.hero .status');
+    await expect(status).toContainText('Status: construyendo desde Ancud, Chiloé · ');
+    await expect(status.locator('time#clock')).toHaveText(/^([01]\d|2[0-3]):[0-5]\d$/);
+    // The weather part (e.g. "· 13 °C, llovizna") is optional: the network may be offline.
+    const weatherShown = /· \d+ °C, (despejado|nublado|llovizna|lluvia|niebla|viento)/.test((await status.textContent()) ?? '');
+    const credit = page.locator('footer a[href="https://open-meteo.com/"]');
+    await expect(credit).toHaveCount(weatherShown ? 1 : 0);
+  });
+
   test('keeps the portrait out of the hero', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.hero img')).toHaveCount(0);

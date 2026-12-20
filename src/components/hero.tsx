@@ -1,12 +1,16 @@
 import Link from 'next/link';
 import type { Profile } from '@/types/content';
+import { AncudClock } from '@/components/ancud-clock';
+import { formatClock, getAncudClock } from '@/lib/ancud-time';
 import { cssVars } from '@/lib/css-vars';
+import { WEATHER_LABELS, type Weather } from '@/lib/weather';
 
 /**
  * Static hero. The 3D scene (T10) mounts into `.stage`; until then the sky gradient stays.
  * The portrait does not live here: it belongs to Sobre mí (S7).
  */
-export function Hero({ profile }: { profile: Profile }) {
+export function Hero({ profile, weather }: { profile: Profile; weather: Weather | null }) {
+  const initialClock = formatClock(getAncudClock(new Date()));
   return (
     <section className='hero' id='hero' aria-labelledby='hero-name'>
       <div className='sky' aria-hidden='true' />
@@ -33,7 +37,8 @@ export function Hero({ profile }: { profile: Profile }) {
           </p>
           <p className='status load-in' style={cssVars({ '--d': 3 })}>
             <span className='dot' aria-hidden='true' />
-            Status: construyendo desde Ancud, Chiloé
+            Status: construyendo desde Ancud, Chiloé · <AncudClock initial={initialClock} />
+            {weather ? ` · ${Math.round(weather.temperature)} °C, ${WEATHER_LABELS[weather.state].toLowerCase()}` : null}
           </p>
           <p className='desc load-in' style={cssVars({ '--d': 4 })}>
             {profile.heroDescription}
