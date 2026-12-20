@@ -11,7 +11,7 @@
  * tarde and night are not stored: they are baked here from day.webp with scripts/marea/solar.frag (a headless browser
  * runs the shader once per phase), so the pipeline reproduces them and the halo fix is part of the source.
  *
- * Outputs: <phase>-<width>.avif / .webp for day, tarde, night at 960 and 1921 px wide; every sprite as <name>.avif at its
+ * Outputs: <phase>-<width>.webp for day, tarde, night at 960 and 1921 px wide; every sprite as <name>.avif at its
  * native size (never downscaled) plus the lab's own <name>.webp copied byte for byte as the fallback (CSS image-set() and <picture>).
  * The folder is wiped first, and so are the earlier Blender layers that sat directly in public/hero/ (plate-*, front-*, windows-*).
  */
@@ -30,11 +30,12 @@ const PHASES = ['day', 'tarde', 'night'];
 /** The picture is 1921 px wide: one wider is never made (no upscaling); 960 is for phones at 1x and small screens. */
 const WIDTHS = [960, 1921];
 /**
- * Detail parity with the lab (S16, S17). Backgrounds: AVIF 4:4:4 at q90 keeps 98-99 % of the source's Laplacian variance over the
- * houses (q65 4:2:0 kept 91 %; see the T27 report) and is smaller than the lab's own WebP (day 384 KB against 413 KB).
+ * Detail parity with the lab (S16, S17). The backgrounds are painterly texture, and WebP q80 keeps it better than AVIF per byte: over the houses
+ * it keeps 99 % of the source's Laplacian variance and gradient (AVIF q65 4:2:0 kept 91 %, AVIF q90 4:4:4 98 % at twice the bytes: day 384 KB
+ * against 188 KB, and +2.2 s of mobile Slow 4G LCP). On screen at 1440 px the two are within 1 % of each other. So the backgrounds are WebP only;
+ * the small sprites below stay AVIF (+ the lab's WebP) at q90, where the bytes are negligible.
  */
-const AVIF = { quality: 90, effort: 6, chromaSubsampling: '4:4:4' };
-const WEBP = { quality: 85, effort: 6 };
+const WEBP = { quality: 80, effort: 6 };
 /** Sprites keep their native size at the same quality: a 2x crop is indistinguishable from the lab's WebP (SSIM >= 0.998). */
 const SPRITE_AVIF = { quality: 90, effort: 6, chromaSubsampling: '4:4:4' };
 const BOATS = ['lancha-0', 'lancha-1', 'caleuche'];
@@ -63,11 +64,9 @@ async function writeBackground(name, image, outDir) {
   const sizes = {};
   for (const width of WIDTHS) {
     const height = Math.round((image.height * width) / image.width);
-    for (const [format, options] of [['avif', AVIF], ['webp', WEBP]]) {
-      const file = `${name}-${width}.${format}`;
-      await sharp(rgbaBuffer(image), rawInput(image)).resize(width, height).removeAlpha()[format](options).toFile(path.join(outDir, file));
-      sizes[file] = (await stat(path.join(outDir, file))).size;
-    }
+    const file = `${name}-${width}.webp`;
+    await sharp(rgbaBuffer(image), rawInput(image)).resize(width, height).removeAlpha().webp(WEBP).toFile(path.join(outDir, file));
+    sizes[file] = (await stat(path.join(outDir, file))).size;
   }
   return sizes;
 }
@@ -170,7 +169,7 @@ export async function buildHeroAssets({ outDir = OUT_DIR, manifestFile = MANIFES
     width: day.width,
     height: day.height,
     widths: WIDTHS,
-    formats: ['avif', 'webp'],
+    formats: ['webp'],
     houses: houseBoxes(),
     // Lowest of the three phases: the sea has started at or above this row in all of them.
     horizon: Math.max(...horizons),

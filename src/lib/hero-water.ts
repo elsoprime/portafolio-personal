@@ -102,7 +102,7 @@ export function waterTextureWidth(currentSrc: string | undefined, narrow: boolea
   return heroSrcParts(currentSrc)?.width ?? (narrow ? Math.min(...HERO_ASSETS.widths) : Math.max(...HERO_ASSETS.widths));
 }
 
-export const waterTextureUrl = (phase: HeroPhase, width: number): string => `/hero/marea/${phase}-${width}.avif`;
+export const waterTextureUrl = (phase: HeroPhase, width: number): string => `/hero/marea/${phase}-${width}.webp`;
 
 /**
  * The low-GPU guard. The first frames after the water starts are drawn at full speed and the time between them is measured

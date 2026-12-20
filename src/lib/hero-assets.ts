@@ -9,7 +9,6 @@ export const HERO_ASSETS = {
     1921
   ],
   "formats": [
-    "avif",
     "webp"
   ],
   "houses": [

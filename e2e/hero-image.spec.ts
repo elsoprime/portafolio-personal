@@ -21,11 +21,11 @@ test.describe('hero picture without JavaScript', () => {
     await expect(page.locator('#escena .coast .boat')).toHaveCount(2);
   });
 
-  test('the LCP images are preloaded with high priority, as AVIF with the responsive srcset', async ({ page }) => {
+  test('the LCP image is preloaded with high priority, with the responsive srcset', async ({ page }) => {
     await page.goto('/');
-    const preload = page.locator('link[rel="preload"][as="image"][type="image/avif"]');
+    const preload = page.locator('link[rel="preload"][as="image"]');
     await expect(preload.first()).toHaveAttribute('fetchpriority', 'high');
-    await expect(preload.first()).toHaveAttribute('imagesrcset', /\/hero\/marea\/(day|tarde|night)-960\.avif 960w, \/hero\/marea\/(day|tarde|night)-1921\.avif 1921w/);
+    await expect(preload.first()).toHaveAttribute('imagesrcset', /\/hero\/marea\/(day|tarde|night)-960\.webp 960w, \/hero\/marea\/(day|tarde|night)-1921\.webp 1921w/);
     await expect(preload.first()).toHaveAttribute('imagesizes', /vw/);
   });
 });

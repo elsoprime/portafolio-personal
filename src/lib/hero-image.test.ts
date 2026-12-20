@@ -3,9 +3,8 @@ import { HERO_ASSETS } from '@/lib/hero-assets';
 import { heroImage, heroSizes } from '@/lib/hero-image';
 
 describe('heroImage', () => {
-  it('lists every width in AVIF and WebP and falls back to the largest WebP', () => {
+  it('lists every width in WebP and uses the largest as the src', () => {
     const image = heroImage('day');
-    expect(image.avif).toBe('/hero/marea/day-960.avif 960w, /hero/marea/day-1921.avif 1921w');
     expect(image.webp).toBe('/hero/marea/day-960.webp 960w, /hero/marea/day-1921.webp 1921w');
     expect(image.src).toBe('/hero/marea/day-1921.webp');
     expect(image).toMatchObject({ width: HERO_ASSETS.width, height: HERO_ASSETS.height });
@@ -13,7 +12,7 @@ describe('heroImage', () => {
 
   it('names the backgrounds by time of day', () => {
     expect(heroImage('tarde').src).toBe('/hero/marea/tarde-1921.webp');
-    expect(heroImage('night').avif).toContain('/hero/marea/night-960.avif 960w');
+    expect(heroImage('night').webp).toContain('/hero/marea/night-960.webp 960w');
   });
 });
 

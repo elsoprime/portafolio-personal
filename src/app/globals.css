@@ -80,7 +80,7 @@ img { max-width: 100%; }
   left: var(--left);
   top: max(calc(100cqh - var(--h) - var(--inset)), calc(min(0px, 100cqh - var(--h)) * var(--crop)));
 }
-.layers, .layer, .phase, .phase picture, .phase img { display: block; }
+.layers, .layer, .phase, .phase img { display: block; }
 .layers { position: absolute; inset: 0; }
 /* A few px wider than the box on every side: the parallax moves the layers without showing an edge. */
 .layer { position: absolute; inset: -6px; will-change: transform; transition: transform .4s var(--ease); }

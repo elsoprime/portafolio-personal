@@ -17,13 +17,13 @@ export function heroSizes(): string {
 
 const fileName = (phase: HeroPhase, width: number, format: string): string => `/hero/marea/${phase}-${width}.${format}`;
 
-export type HeroImage = { avif: string; webp: string; src: string; width: number; height: number };
+export type HeroImage = { webp: string; src: string; width: number; height: number };
 
-/** `srcset` strings (AVIF, WebP) of a background, plus the largest WebP as the `<img>` fallback. */
+/** `srcset` string of a background (WebP: it keeps the painted texture at half the bytes of an AVIF of the same detail), plus the largest as the `<img>` `src`. */
 export function heroImage(phase: HeroPhase): HeroImage {
   const srcSet = (format: string): string => HERO_ASSETS.widths.map((width) => `${fileName(phase, width, format)} ${width}w`).join(', ');
   const largest = Math.max(...HERO_ASSETS.widths);
-  return { avif: srcSet('avif'), webp: srcSet('webp'), src: fileName(phase, largest, 'webp'), width: HERO_ASSETS.width, height: HERO_ASSETS.height };
+  return { webp: srcSet('webp'), src: fileName(phase, largest, 'webp'), width: HERO_ASSETS.width, height: HERO_ASSETS.height };
 }
 
 /** The owner's boats and the Caleuche (D8), AVIF with alpha, drawn inside the coast SVG. */

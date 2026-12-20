@@ -67,15 +67,15 @@ describe('waterCanvasSize', () => {
 
 describe('textures', () => {
   it('reuses the width the <img> picked and only otherwise falls back to small on phones, full elsewhere', () => {
-    expect(waterTextureWidth('http://x/hero/marea/day-1921.avif', true)).toBe(1921);
+    expect(waterTextureWidth('http://x/hero/marea/day-1921.webp', true)).toBe(1921);
     expect(waterTextureWidth('http://x/hero/marea/night-960.webp', false)).toBe(960);
     expect(waterTextureWidth('', true)).toBe(960);
     expect(waterTextureWidth(undefined, false)).toBe(1921);
-    expect(waterTextureWidth('http://x/hero/marea/day-5000.avif', false)).toBe(1921);
-    expect(heroSrcParts('http://x/hero/marea/tarde-960.avif?v=1')).toEqual({ phase: 'tarde', width: 960 });
+    expect(waterTextureWidth('http://x/hero/marea/day-5000.webp', false)).toBe(1921);
+    expect(heroSrcParts('http://x/hero/marea/tarde-960.webp?v=1')).toEqual({ phase: 'tarde', width: 960 });
     expect(heroSrcParts('http://x/other.png')).toBeNull();
     expect([...WATER_PHASES]).toEqual([...HERO_PHASES]);
-    expect(waterTextureUrl('tarde', 960)).toBe('/hero/marea/tarde-960.avif');
+    expect(waterTextureUrl('tarde', 960)).toBe('/hero/marea/tarde-960.webp');
   });
 });
 

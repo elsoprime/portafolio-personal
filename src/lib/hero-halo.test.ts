@@ -50,7 +50,7 @@ describe('published tarde and night backgrounds', () => {
   const CLEAN = { medianOverControl: 2, signed: 3 };
 
   for (const phase of ['tarde', 'night']) {
-    for (const format of ['webp', 'avif']) {
+    for (const format of ['webp']) {
       it(`${phase}-1921.${format} has no lighter box around the houses: its steps on the old rectangle's edges are those of the day picture`, async () => {
         const day = await readFrame(path.join(root, 'scripts', 'marea', 'source', 'day.webp'));
         const control = edgeSteps(day, day);

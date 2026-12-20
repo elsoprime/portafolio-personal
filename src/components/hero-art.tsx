@@ -10,10 +10,10 @@ import { HERO_ASSETS } from '@/lib/hero-assets';
 import { heroImage, heroSizes } from '@/lib/hero-image';
 import { HERO_PHASES, type HeroPhase } from '@/types/hero';
 
-/** Asks for the LCP image before the `<img>` is parsed. AVIF only: a browser without it ignores the hint and the `<picture>` falls back to WebP. */
+/** Asks for the LCP image before the `<img>` is parsed. */
 function preloadLcp(phase: HeroPhase): void {
   const image = heroImage(phase);
-  preload(image.src, { as: 'image', imageSrcSet: image.avif, imageSizes: heroSizes(), type: 'image/avif', fetchPriority: 'high' });
+  preload(image.src, { as: 'image', imageSrcSet: image.webp, imageSizes: heroSizes(), fetchPriority: 'high' });
 }
 
 const others = (phase: HeroPhase): HeroPhase[] => HERO_PHASES.filter((p) => p !== phase);

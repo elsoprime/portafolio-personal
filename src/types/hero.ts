@@ -13,7 +13,7 @@ export type HeroAssets = {
   height: number;
   /** Widths each background is available in (`<phase>-<width>.<format>` under `/hero/marea/`). */
   widths: readonly number[];
-  formats: readonly ['avif', 'webp'];
+  formats: readonly ['webp'];
   /** The four houses, left to right: Proyectos, Sobre mí, Galería, Contacto. */
   houses: readonly [HeroBox, HeroBox, HeroBox, HeroBox];
   /** Source-pixel row where the sea starts (the horizon): the lowest of the three backgrounds' measured edge. */
