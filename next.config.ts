@@ -18,6 +18,7 @@ function strapiImagePattern(): RemotePattern[] {
 
 const nextConfig: NextConfig = {
   images: {
+    formats: ['image/avif', 'image/webp'],
     dangerouslyAllowLocalIP: process.env.NODE_ENV === "development",
     remotePatterns: [
       { protocol: "http", hostname: "localhost", port: "1337" },
