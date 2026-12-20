@@ -70,7 +70,6 @@ export type Look = {
   rainColor: Rgb;
   rainAlpha: number;
   mist: number;
-  canopy: Rgb;
 };
 
 function skyStops({ t, morning, rainMix }: LookInput): { sky: Stops; night: number } {
@@ -113,7 +112,6 @@ export function computeLook(input: LookInput): Look {
     rainColor: lerpRgb([0.82, 0.86, 0.94], [0.6, 0.66, 0.8], night),
     rainAlpha: 0.32,
     mist: tri(t, 0.35, m ? 0.75 : 0.55, 0.5) + r * 0.3 + w.mist * 1.2,
-    canopy: lerpRgb(triRgb(t, [0.17, 0.31, 0.21], m ? [0.2, 0.2, 0.2] : [0.14, 0.21, 0.16], [0.03, 0.05, 0.08]), sky[2], 0.2),
   };
 }
 
