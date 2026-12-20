@@ -65,6 +65,10 @@ img { max-width: 100%; }
 .scene-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; }
 .hero .sky { transition: opacity .8s var(--ease); }
 html[data-scene='ready'] .hero .sky { opacity: 0; }
+.scene-host[tabindex] .scene-canvas canvas { cursor: grab; }
+.scene-host[tabindex] .scene-canvas canvas:active { cursor: grabbing; }
+.scene-host[data-hover] .scene-canvas canvas { cursor: pointer; }
+.scene-host:focus-visible { outline-offset: -6px; }
 
 /* Poster: CSS sky tinted by HeroScene for the real Ancud time (variables on .hero); also the no-WebGL look. */
 .stars { position: absolute; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%; opacity: var(--night, 0); }
@@ -236,6 +240,15 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
 @keyframes revealType { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 @keyframes parallax { from { translate: 0 -6%; } to { translate: 0 6%; } }
 @keyframes progress { to { scale: 1 1; } }
+/* ---------- House labels (positioned every frame by HeroLabels) ---------- */
+.labels { position: absolute; inset: 0; z-index: 6; pointer-events: none; visibility: hidden; }
+html[data-scene='ready'] .labels { visibility: visible; }
+.house-tag { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; border: 0; border-radius: 999px; padding: 7px 12px; white-space: nowrap; font: 600 12px var(--font-mono), ui-monospace, monospace; color: #0a0a0f; background: #f8fafc; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); transition: background .2s; animation: popIn .5s var(--ease) calc(1.7s + var(--d, 0) * .12s) backwards; }
+@keyframes popIn { from { opacity: 0; scale: .5; } }
+.house-tag::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: var(--stem, 12px); background: rgba(248, 250, 252, .75); }
+.house-tag .n { opacity: .6; }
+.house-tag:hover, .house-tag:focus-visible { background: #06d6a0; }
+
 @keyframes heroOut { to { opacity: 0; translate: 0 -70px; } }
 @supports (animation-timeline: view()) {
   .reveal { animation: revealUp linear both; animation-timeline: view(); animation-range: entry 5% cover 28%; }
@@ -266,6 +279,8 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .about-portrait { position: static; order: -1; justify-self: center; max-width: 300px; }
   .whoami dl { grid-template-columns: 1fr; }
   .hero-scrim { mask-image: linear-gradient(to bottom, black 0%, black 52%, transparent 60%); -webkit-mask-image: linear-gradient(to bottom, black 0%, black 52%, transparent 60%); }
+  .house-tag { font-size: 10px; padding: 5px 7px; }
+  .house-tag .n { display: none; }
   .content { padding: 0 18px; }
   .about-grid, .project-grid, .timeline { grid-template-columns: 1fr; }
   .gallery { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; padding-bottom: 6px; }

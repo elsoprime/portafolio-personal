@@ -2,8 +2,11 @@
 
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { setSceneController } from '@/components/scene-controller';
+import { setSceneController, useSceneController } from '@/components/scene-controller';
+import { useReducedMotion } from '@/components/use-reduced-motion';
+import { useStageControls } from '@/components/use-stage-controls';
 import { cssVars } from '@/lib/css-vars';
+import { loadSceneOverride } from '@/scene/load-override';
 import { seededRandom } from '@/scene/noise';
 import { WEATHER, computePosterVars } from '@/scene/look';
 import { autoQuality } from '@/scene/quality';
@@ -43,12 +46,13 @@ const deviceMemory = (): number | undefined => {
   return typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : undefined;
 };
 
-/** Development only: `?hora` and `?clima` force the scene (Zod lives in a module that production builds never import). */
+/** Development only: `?hora` and `?clima` force the scene (see `loadSceneOverride`). */
 async function loadInputs(weather: SceneWeather | null): Promise<SceneInputs> {
-  const override =
-    process.env.NODE_ENV === 'development' ? (await import('@/scene/dev-params')).parseSceneOverride(window.location.search, true) : undefined;
-  return computeSceneInputs({ now: new Date(), weather, override });
+  return computeSceneInputs({ now: new Date(), weather, override: await loadSceneOverride(window.location.search) });
 }
+
+const STAGE_LABEL =
+  'Escena 3D inspirada en Chiloé: palafitos de Castro, mar interior y cordillera. Arrastra o usa las flechas para mirar; cada casa lleva a su sección.';
 
 /** Static star field of the poster (CSS box-shadows; viewport units so it needs no measuring). */
 function starShadows(): string {
@@ -70,6 +74,8 @@ function starShadows(): string {
  */
 export function HeroScene({ weather }: { weather: SceneWeather | null }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const sceneController = useSceneController();
+  const reducedMotion = useReducedMotion();
   const inputsRef = useRef<Promise<SceneInputs> | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
 
@@ -118,6 +124,8 @@ export function HeroScene({ weather }: { weather: SceneWeather | null }) {
     };
   }, [weather]);
 
+  useStageControls(hostRef, sceneController, reducedMotion);
+
   const onReady = useCallback((controller: SceneController) => {
     setSceneController(controller);
     setPhase((p) => (p.kind === 'loading' ? { kind: 'ready', options: p.options } : p));
@@ -137,8 +145,16 @@ export function HeroScene({ weather }: { weather: SceneWeather | null }) {
     };
   }, [phase.kind]);
 
+  // The stage is a labelled, focusable group once the scene is live: arrow keys look around (not with reduced motion).
+  const interactive = phase.kind === 'ready';
   return (
-    <div className='scene-host' ref={hostRef}>
+    <div
+      className='scene-host'
+      ref={hostRef}
+      role={interactive ? 'group' : undefined}
+      aria-label={interactive ? STAGE_LABEL : undefined}
+      tabIndex={interactive && !reducedMotion ? 0 : undefined}
+    >
       {phase.kind === 'loading' || phase.kind === 'ready' ? <HeroSceneCanvas options={phase.options} onReady={onReady} onFailure={onFailure} /> : null}
       {phase.kind === 'fallback' ? (
         <div className='fallback' aria-hidden='true'>

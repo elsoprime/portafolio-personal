@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { HeroLabels } from '@/components/hero-labels';
 import { HeroScene } from '@/components/hero-scene';
 import type { Profile } from '@/types/content';
 import { AncudClock } from '@/components/ancud-clock';
@@ -33,6 +34,8 @@ export function Hero({ profile, weather }: { profile: Profile; weather: Weather 
       </div>
 
       <div className='hero-scrim' aria-hidden='true' />
+
+      <HeroLabels />
 
       <div className='hero-fade'>
         <div className='hero-copy'>
