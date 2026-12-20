@@ -82,6 +82,17 @@ export function weatherState(code: number, windKmh: number): WeatherState {
   return base;
 }
 
+/** Domain weather of Ancud: also the body of `/api/clima`, which the browser parses with this schema. */
+export const WeatherDataSchema = z.object({
+  temperature: z.number(),
+  state: WeatherStateSchema,
+  windSpeed: z.number(),
+  isDay: z.boolean(),
+  sunrise: z.number(),
+  sunset: z.number(),
+});
+export type Weather = z.infer<typeof WeatherDataSchema>;
+
 /** Open-Meteo forecast response -> domain weather (sunrise and sunset as decimal local hours in Ancud). */
 export const WeatherSchema = z
   .object({
@@ -110,10 +121,8 @@ export const WeatherSchema = z
       isDay: raw.current.is_day === 1,
       sunrise,
       sunset,
-    };
+    } satisfies Weather;
   });
-
-export type Weather = z.output<typeof WeatherSchema>;
 
 const params = new URLSearchParams({
   latitude: String(ANCUD.latitude),

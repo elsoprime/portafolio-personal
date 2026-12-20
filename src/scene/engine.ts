@@ -4,6 +4,7 @@ import {
   PCFShadowMap,
   PerspectiveCamera,
   PMREMGenerator,
+  Raycaster,
   SRGBColorSpace,
   Vector2,
   Vector3,
@@ -16,11 +17,13 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { moonPhase, type SceneTime } from '@/lib/ancud-time';
 import type { WeatherState } from '@/lib/weather';
-import { cameraEye, overviewCamera, type CameraRig } from './camera';
+import { cameraEye, clampNudge, nudgedOverview, overviewCamera, type CameraRig, type Nudge } from './camera';
 import type { SceneController } from './controller';
 import { FOV_DEG } from './constants';
 import { collectDisposables } from './dispose';
+import { labelAnchor } from './labels';
 import { computeLook, WEATHER } from './look';
+import { hitSection } from './palafitos';
 import type { SceneQuality } from './quality';
 import { clampFrame, createSceneState, settle, stepState } from './state';
 import { makeTextures } from './textures';
@@ -79,6 +82,11 @@ export function createEngine(canvas: HTMLCanvasElement, opts: EngineOptions): Sc
   let lastEnv = -1e9;
   let width = 1;
   let height = 1;
+  const raycaster = new Raycaster();
+  const ndc = new Vector2();
+  const anchor = new Vector3();
+  const frameListeners = new Set<() => void>();
+  let nudge: Nudge = { theta: 0, phi: 0 };
   let cam: MutableRig = copyRig(overviewCamera(1.6));
   let goal: MutableRig = copyRig(cam);
   let time = 0;
@@ -92,7 +100,7 @@ export function createEngine(canvas: HTMLCanvasElement, opts: EngineOptions): Sc
   let disposed = false;
 
   const setGoal = (snap: boolean): void => {
-    goal = copyRig(overviewCamera(width / height));
+    goal = copyRig(nudgedOverview(width / height, nudge));
     if (snap) cam = copyRig(goal);
   };
 
@@ -136,6 +144,7 @@ export function createEngine(canvas: HTMLCanvasElement, opts: EngineOptions): Sc
     world.setRain(state.rainMix);
     if (envDirty && performance.now() - lastEnv > 280) regenEnv();
     composer.render();
+    for (const listener of frameListeners) listener();
   };
 
   const easeCamera = (k: number): boolean => {
@@ -229,6 +238,7 @@ export function createEngine(canvas: HTMLCanvasElement, opts: EngineOptions): Sc
     if (disposed) return;
     disposed = true;
     running = false;
+    frameListeners.clear();
     if (frameId) cancelAnimationFrame(frameId);
     observer.disconnect();
     document.removeEventListener('visibilitychange', onVisibility);
@@ -290,6 +300,37 @@ export function createEngine(canvas: HTMLCanvasElement, opts: EngineOptions): Sc
       resize();
       kick();
       redraw();
+    },
+    project(index) {
+      const [x, y, z] = labelAnchor(index);
+      anchor.set(x, y, z).project(camera);
+      if (anchor.z > 1 || anchor.z < -1) return null;
+      return { x: (anchor.x * 0.5 + 0.5) * width, y: (1 - (anchor.y * 0.5 + 0.5)) * height };
+    },
+    pick(x, y) {
+      ndc.set((x / width) * 2 - 1, -(y / height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      const hit = raycaster.intersectObjects(
+        world.palafitos.houses.map((house) => house.hit),
+        false,
+      )[0];
+      return hit ? hitSection(hit.object) : null;
+    },
+    setHover(index) {
+      world.setHighlight(-1, index ?? -10);
+      redraw();
+    },
+    look(next) {
+      if (opts.reducedMotion) return;
+      nudge = clampNudge(next);
+      setGoal(false);
+      kick();
+    },
+    onFrame(listener) {
+      frameListeners.add(listener);
+      return () => {
+        frameListeners.delete(listener);
+      };
     },
     pause() {
       state.paused = true;
