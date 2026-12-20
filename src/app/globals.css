@@ -106,6 +106,8 @@ img { max-width: 100%; }
 .hero[data-fx~='clouds'] .fx-clouds, .hero[data-fx~='mist'] .fx-mist, .hero[data-fx~='overcast'] .fx-overcast, .hero[data-fx~='rain'] .fx-rain, .hero[data-fx~='wind'] .fx-wind, .hero[data-fx~='night'] .night-sky, .fx-shimmer { visibility: visible; transition-delay: 0s; }
 .hero[data-fx~='clouds'] .fx-clouds *, .hero[data-fx~='mist'] .fx-mist *, .hero[data-fx~='rain'] .fx-rain *, .hero[data-fx~='wind'] .fx-wind *, .hero[data-fx~='night'] .night-sky *, .fx-shimmer * { animation-play-state: running; }
 .hero[data-motion='paused'] .stage *, .hero[data-offscreen='true'] .stage * { animation-play-state: paused !important; }
+/* A hidden tab pauses every animation of the hero, not only the scene (the copy, the labels, the scroll-linked fade too). */
+.hero[data-hidden='true'] *, .hero[data-hidden='true'] *::before, .hero[data-hidden='true'] *::after { animation-play-state: paused !important; }
 
 /* Clouds drift across the sky above the horizon; wind makes them (and the mist) faster. */
 .fx-clouds { inset: 0 0 calc(100% - var(--hz)) 0; opacity: calc(var(--fx-clouds, 0) * (1 - var(--night, 0) * .55)); overflow: hidden; }

@@ -70,6 +70,25 @@ test.describe('pause', () => {
     await expect.poll(() => runningInScene(page)).toBeGreaterThan(5);
   });
 
+  test('a hidden tab pauses every animation of the hero (not only the scene) and a visible one brings them back', async ({ page }) => {
+    await openHero(page, '?hora=noche&clima=lluvia');
+    await heroImagesLoaded(page);
+    const running = (): Promise<number> =>
+      page.evaluate(() => document.getAnimations().filter((animation) => animation.playState === 'running' && animation.effect instanceof KeyframeEffect && animation.effect.target?.closest('#hero')).length);
+    await expect.poll(running).toBeGreaterThan(5);
+    const setHidden = (hidden: boolean) =>
+      page.evaluate((value) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => value });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, hidden);
+    await setHidden(true);
+    await expect(page.locator('#hero')).toHaveAttribute('data-hidden', 'true');
+    await expect.poll(running).toBe(0);
+    await setHidden(false);
+    await expect(page.locator('#hero')).toHaveAttribute('data-hidden', 'false');
+    await expect.poll(running).toBeGreaterThan(5);
+  });
+
   test('the scene stops while the hero is off-screen', async ({ page }) => {
     await openHero(page, '?hora=noche&clima=lluvia');
     await expect.poll(() => runningInScene(page)).toBeGreaterThan(5);
