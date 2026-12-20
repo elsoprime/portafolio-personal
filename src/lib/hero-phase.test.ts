@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dominantPhase, phaseOpacities, phaseWeights } from '@/lib/hero-phase';
+import { blendDip, dominantPhase, phaseOpacities, phaseWeights } from '@/lib/hero-phase';
 import type { HeroPhase } from '@/types/hero';
 
 describe('phaseWeights', () => {
@@ -60,6 +60,22 @@ describe('phaseOpacities', () => {
       expect(blended.tarde).toBeCloseTo(weights.tarde, 10);
       expect(blended.night).toBeCloseTo(weights.night, 10);
     }
+  });
+});
+
+describe('blendDip', () => {
+  it('is zero wherever one picture holds (the ends, the middle of the day, the night) and darkest in the middle of each crossfade', () => {
+    for (const t of [0, 0.1, 0.2, 0.3, 0.5, 0.7, 0.8, 1]) expect(blendDip(t), `t=${t}`).toBeCloseTo(0, 9);
+    expect(blendDip(0.25)).toBeCloseTo(0.3, 9);
+    expect(blendDip(0.75)).toBeCloseTo(0.3, 9);
+  });
+
+  it('never goes above the maximum or below zero, and survives invalid times', () => {
+    for (let t = 0; t <= 1; t += 0.01) {
+      expect(blendDip(t)).toBeGreaterThanOrEqual(0);
+      expect(blendDip(t)).toBeLessThanOrEqual(0.3 + 1e-9);
+    }
+    expect(blendDip(Number.NaN)).toBe(0);
   });
 });
 

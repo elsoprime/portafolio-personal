@@ -47,7 +47,8 @@ describe('activeLayers', () => {
 
 describe('heroVars', () => {
   it('writes the stacked opacities, the night level and the weather intensities', () => {
-    expect(heroVars({ t: 0, weather: 'despejado' })).toMatchObject({ '--o-tarde': '0', '--o-night': '0', '--night': '0', '--fx-rain': '0' });
+    expect(heroVars({ t: 0, weather: 'despejado' })).toMatchObject({ '--o-tarde': '0', '--o-night': '0', '--night': '0', '--dip': '0', '--fx-rain': '0' });
+    expect(heroVars({ t: 0.25, weather: 'despejado' })).toMatchObject({ '--dip': '0.3' });
     expect(heroVars({ t: 0.75, weather: 'lluvia' })).toMatchObject({ '--o-tarde': '1', '--o-night': '0.5', '--night': '0.5', '--fx-rain': '1', '--fx-overcast': '0.8' });
     expect(heroVars({ t: 1, weather: 'niebla' })).toMatchObject({ '--o-night': '1', '--night': '1', '--fx-mist': '1' });
   });

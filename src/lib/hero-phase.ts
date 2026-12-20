@@ -43,6 +43,20 @@ export function phaseOpacities(t: number): Record<Exclude<HeroPhase, 'day'>, num
   return { tarde: x <= 0.5 ? easeBlend(2 * x) : 1, night: x <= 0.5 ? 0 : easeBlend(2 * x - 1) };
 }
 
+/** How dark the middle of a crossfade gets at most (0..1 of black-blue over the picture). */
+const DIP_MAX = 0.3;
+
+/**
+ * A veil over the picture that is darkest at the exact middle of each crossfade and gone wherever one picture holds. Two different skies
+ * mixed half and half show a ghost of both suns and a muddy (greenish at dusk) glow; dipping the brightness through the middle hides
+ * most of it, like the sky passing through twilight, and costs nothing at rest.
+ */
+export function blendDip(t: number): number {
+  const x = clamp01(t);
+  const blend = x <= 0.5 ? easeBlend(2 * x) : easeBlend(2 * x - 1);
+  return DIP_MAX * 4 * blend * (1 - blend);
+}
+
 /** The picture that weighs most: the one to load first (ties go to the earlier one of day, tarde, night). */
 export function dominantPhase(t: number): HeroPhase {
   const { day, tarde, night } = phaseWeights(t);

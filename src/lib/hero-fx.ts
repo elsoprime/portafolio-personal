@@ -1,5 +1,5 @@
 import type { WeatherState } from '@/lib/weather';
-import { phaseOpacities, phaseWeights } from '@/lib/hero-phase';
+import { blendDip, phaseOpacities, phaseWeights } from '@/lib/hero-phase';
 
 /**
  * What the hero layers do for a weather state and a scene time. Pure: the HUD (and the server render) write the result
@@ -70,6 +70,7 @@ export function heroVars({ t, weather }: { t: number; weather: WeatherState }): 
     '--o-tarde': fixed(opacity.tarde),
     '--o-night': fixed(opacity.night),
     '--night': fixed(phaseWeights(t).night),
+    '--dip': fixed(blendDip(t)),
     '--life': fixed(coast.life),
     '--myth': fixed(coast.myth),
     '--sunlight': fixed(coast.sunlight),

@@ -44,6 +44,7 @@ export function HeroArt({ phase }: { phase: HeroPhase }) {
             </div>
             <HeroDeferredPhases phases={others(phase)} />
             <HeroWaterLoader />
+            <div className='blend-dip' />
             <HeroNightSky />
             <div className='fx fx-clouds'>
               <i />
