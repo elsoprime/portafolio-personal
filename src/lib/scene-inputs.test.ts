@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { approximateSunHours, getAncudClock } from '@/lib/ancud-time';
-import { parseSceneOverride } from './dev-params';
-import { computeSceneInputs } from './inputs';
+import { parseSceneOverride } from '@/lib/scene-override';
+import { computeSceneInputs } from '@/lib/scene-inputs';
 
 // 2024-01-15 is UTC-3 in Ancud: 15:00 UTC = 12:00 local.
 const at = (hourLocal: number): Date => new Date(Date.UTC(2024, 0, 15, 3, 0) + hourLocal * 3_600_000);

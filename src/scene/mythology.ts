@@ -15,7 +15,8 @@ import {
   type Texture,
 } from 'three';
 import { srgb } from './colors';
-import { ISLANDS, SILHOUETTES, type SilhouetteName } from './constants';
+import { ISLANDS } from './constants';
+import { SILHOUETTES, type SilhouetteName } from '@/lib/myth-paths';
 import { islandHeight } from './islands';
 import type { Look } from './look';
 import { clamp01 } from './math';

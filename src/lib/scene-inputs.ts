@@ -1,6 +1,6 @@
 import { approximateSunHours, getAncudClock, sceneTime, type SceneTime } from '@/lib/ancud-time';
 import type { Weather, WeatherState } from '@/lib/weather';
-import type { SceneOverride } from './dev-params';
+import type { SceneOverride } from '@/lib/scene-override';
 
 /** The weather the hero scene needs from the server (a plain, serialisable slice of `Weather`). */
 export type SceneWeather = Pick<Weather, 'state' | 'sunrise' | 'sunset'>;
@@ -11,7 +11,7 @@ export type SceneInputs = { time: SceneTime; weather: WeatherState };
  * Initial time of day and weather of the scene: the real Ancud time with the server's sunrise and
  * sunset (the seasonal approximation without them), and the server weather state (a neutral cloudy
  * sky without it, never shown as real weather). `override` is the development-only `?hora`/`?clima`
- * (see `dev-params.ts`). This module stays free of Zod so it can sit in the page's initial JavaScript.
+ * (see `scene-override.ts`). This module stays free of Zod so it can sit in the page's initial JavaScript.
  */
 export function computeSceneInputs(args: { now: Date; weather: SceneWeather | null; override?: SceneOverride }): SceneInputs {
   const clock = getAncudClock(args.now);

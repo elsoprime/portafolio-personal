@@ -1,5 +1,5 @@
 import { HOUSE_TAGS, resolveTarget } from '@/lib/house-tags';
-import type { HouseIndex } from '@/scene/constants';
+import type { HouseIndex } from '@/types/hero';
 
 /**
  * What choosing a house does (a label, or a click on the house in the scene). Until the houses can be

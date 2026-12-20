@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BASE_Y, HOUSES, HOUSE_NAMES, ISLANDS, SILHOUETTES, STOREY, VILLAGE, houseHeight, roofHeight } from './constants';
+import { SILHOUETTES } from '@/lib/myth-paths';
+import { BASE_Y, HOUSES, HOUSE_NAMES, ISLANDS, STOREY, VILLAGE, houseHeight, roofHeight } from './constants';
 
 describe('scene constants', () => {
   it('has the four houses in section order with the node names of the Blender brief (§3.1)', () => {

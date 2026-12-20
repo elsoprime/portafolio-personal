@@ -6,11 +6,11 @@ import { setSceneController, useSceneController } from '@/components/scene-contr
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { useStageControls } from '@/components/use-stage-controls';
 import { cssVars } from '@/lib/css-vars';
-import { loadSceneOverride } from '@/scene/load-override';
+import { loadSceneOverride } from '@/lib/load-scene-override';
 import { seededRandom } from '@/scene/noise';
 import { WEATHER, computePosterVars } from '@/scene/look';
 import { autoQuality } from '@/scene/quality';
-import { computeSceneInputs, type SceneInputs, type SceneWeather } from '@/scene/inputs';
+import { computeSceneInputs, type SceneInputs, type SceneWeather } from '@/lib/scene-inputs';
 import type { SceneController } from '@/scene/controller';
 import type { EngineOptions } from '@/scene/engine';
 

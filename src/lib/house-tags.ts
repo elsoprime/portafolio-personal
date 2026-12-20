@@ -1,4 +1,4 @@
-import type { HouseIndex } from '@/scene/constants';
+import type { HouseIndex } from '@/types/hero';
 
 /**
  * The four house labels of the hero, in house order. `targets` are the page section ids the label

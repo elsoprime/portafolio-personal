@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseSceneOverride } from './dev-params';
+import { parseSceneOverride } from '@/lib/scene-override';
 import { autoQuality } from './quality';
 import { clampFrame, createSceneState, settle, stepState } from './state';
 

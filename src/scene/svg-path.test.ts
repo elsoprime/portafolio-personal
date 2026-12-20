@@ -1,6 +1,6 @@
 import { ShapeGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { SILHOUETTES } from './constants';
+import { SILHOUETTES } from '@/lib/myth-paths';
 import { pathToShapes } from './svg-path';
 
 describe('pathToShapes', () => {

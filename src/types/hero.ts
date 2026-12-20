@@ -3,6 +3,8 @@
 export const HERO_PHASES = ['day', 'tarde', 'night'] as const;
 export type HeroPhase = (typeof HERO_PHASES)[number];
 
+export type HouseIndex = 0 | 1 | 2 | 3;
+
 export type HeroBox = { x: number; y: number; width: number; height: number };
 
 export type HeroAssets = {

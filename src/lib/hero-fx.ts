@@ -1,0 +1,55 @@
+import type { WeatherState } from '@/lib/weather';
+import { phaseOpacities, phaseWeights } from '@/lib/hero-phase';
+
+/**
+ * What the hero layers do for a weather state and a scene time. Pure: the HUD (and the server render) write the result
+ * as CSS custom properties on `.hero`; the stylesheet turns them into opacity, speed and filters.
+ */
+
+export type WeatherFx = {
+  /** Rain streaks (1 = downpour). */
+  rain: number;
+  /** Mist banks over the sea and the cordillera. */
+  mist: number;
+  /** Drift speed of clouds and mist (0..1; 1 is about three times as fast as calm). */
+  wind: number;
+  /** Grey cast over the render: darker and less saturated. */
+  overcast: number;
+  /** Soft cloud banks drifting across the sky. */
+  clouds: number;
+};
+
+export const WEATHER_FX = {
+  despejado: { rain: 0, mist: 0, wind: 0.15, overcast: 0, clouds: 0.25 },
+  nublado: { rain: 0, mist: 0.15, wind: 0.3, overcast: 0.6, clouds: 0.9 },
+  llovizna: { rain: 0.35, mist: 0.3, wind: 0.45, overcast: 0.5, clouds: 0.8 },
+  lluvia: { rain: 1, mist: 0.35, wind: 0.6, overcast: 0.8, clouds: 1 },
+  niebla: { rain: 0, mist: 1, wind: 0.05, overcast: 0.35, clouds: 0.5 },
+  viento: { rain: 0, mist: 0, wind: 1, overcast: 0.15, clouds: 0.7 },
+} as const satisfies Record<WeatherState, WeatherFx>;
+
+export type LayerName = 'rain' | 'mist' | 'overcast' | 'clouds';
+
+/** Layers that are on (and so animated); the others stay hidden and cost nothing. Space-separated for `[data-fx~=...]`. */
+export function activeLayers(state: WeatherState): LayerName[] {
+  const fx = WEATHER_FX[state];
+  return (['rain', 'mist', 'overcast', 'clouds'] as const).filter((name) => fx[name] > 0);
+}
+
+const fixed = (n: number): string => n.toFixed(3).replace(/\.?0+$/, '') || '0';
+
+/** CSS custom properties for the hero: the stacked renders' opacity, the night level and the weather layers. */
+export function heroVars({ t, weather }: { t: number; weather: WeatherState }): Record<string, string> {
+  const opacity = phaseOpacities(t);
+  const fx = WEATHER_FX[weather];
+  return {
+    '--o-tarde': fixed(opacity.tarde),
+    '--o-night': fixed(opacity.night),
+    '--night': fixed(phaseWeights(t).night),
+    '--fx-rain': fixed(fx.rain),
+    '--fx-mist': fixed(fx.mist),
+    '--fx-wind': fixed(fx.wind),
+    '--fx-overcast': fixed(fx.overcast),
+    '--fx-clouds': fixed(fx.clouds),
+  };
+}

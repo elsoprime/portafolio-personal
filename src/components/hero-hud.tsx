@@ -7,8 +7,8 @@ import { formatClock, getAncudClock, scenePhase, visitorTime } from '@/lib/ancud
 import { heroTone, midPhaseLabel, phaseLabel, sceneTimeToSlider, shouldRefreshWeather, sliderToSceneTime } from '@/lib/hero-hud';
 import type { Weather, WeatherState } from '@/lib/weather';
 import { WEATHER_LABELS, WEATHER_STATES } from '@/lib/weather-states';
-import { computeSceneInputs } from '@/scene/inputs';
-import { loadSceneOverride } from '@/scene/load-override';
+import { computeSceneInputs } from '@/lib/scene-inputs';
+import { loadSceneOverride } from '@/lib/load-scene-override';
 import type { SceneQuality } from '@/scene/quality';
 
 type TimeMode = { kind: 'live' } | { kind: 'manual'; t: number; morning: boolean };
