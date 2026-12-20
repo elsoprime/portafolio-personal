@@ -27,7 +27,7 @@ const MANIFEST = path.join(ROOT, 'src', 'lib', 'hero-assets.ts');
 const PHASES = ['day', 'tarde', 'night'];
 /** The picture is 1921 px wide: one wider is never made (no upscaling); 960 is for phones at 1x and small screens. */
 const WIDTHS = [960, 1921];
-const AVIF = { quality: 50, effort: 6, chromaSubsampling: '4:2:0' };
+const AVIF = { quality: 65, effort: 6, chromaSubsampling: '4:2:0' };
 const WEBP = { quality: 80, effort: 6 };
 const BOAT_AVIF = { quality: 55, effort: 6 };
 /** Boats are drawn at half their file size on the picture (coast.svg: 170 x 85, 148 x 99): the AVIF keeps 2x for sharp edges. */
