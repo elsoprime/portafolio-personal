@@ -417,15 +417,20 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
 .hud-time input { width: 100%; accent-color: var(--accent); }
 .ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
 .hud-actions { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
-/* D19: on desktop the HUD is a compact panel centred at the bottom (as in the lab), so the Trauco and Invunche islets in the corners stay clear.
-   Two rows: place + actions, then the scene slider with its notes. Same content as the phone bar. */
+/* D19: on desktop the HUD is a compact panel (about the lab's: under 100px) centred at the bottom, so the islets, the Pincoya and both launches stay in view.
+   Row 1: one status line (place, time, weather) + the actions. Row 2: the scene slider. The coordinates, the visitor time and the two notes stay on
+   phones; on desktop the credits and the Open-Meteo attribution are in the site footer. */
 @media (min-width: 901px) {
-  .hud { left: 0; right: 0; margin-inline: auto; width: min(660px, max(440px, 100% - 520px)); display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 8px 14px; }
-  .hud-place { min-width: 0; font-size: 11px; }
-  .hud-time { grid-row: 2; grid-column: 1 / -1; flex: none; max-width: none; gap: 2px; }
-  .hud-actions { grid-row: 1; grid-column: 2; margin-left: 0; justify-content: flex-end; }
-  .hud .pill { padding: 6px 12px; font-size: 12px; }
-  .hud-time .weather-note { font-size: 10.5px; line-height: 1.35; }
+  .hud { left: 0; right: 0; margin-inline: auto; width: min(700px, max(440px, 100% - 520px)); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; padding: 8px 14px; }
+  .hud-place { display: flex; gap: 6px; min-width: 0; font-size: 11px; white-space: nowrap; }
+  .hud-place .dim { overflow: hidden; text-overflow: ellipsis; }
+  .hud-coords, .hud-visitor, .hud-time .weather-note { display: none; }
+  .hud-weather::before { content: '· '; }
+  .hud-time { grid-row: 2; grid-column: 1 / -1; flex: none; max-width: none; grid-template-columns: auto 1fr; align-items: center; gap: 0 12px; }
+  .hud-time input { grid-column: 2; }
+  .hud-time .ticks { grid-column: 2; }
+  .hud-actions { grid-row: 1; grid-column: 2; margin-left: 0; flex-wrap: nowrap; }
+  .hud .pill { padding: 5px 12px; font-size: 12px; }
 }
 .pill:disabled { cursor: default; opacity: .8; }
 @keyframes heroOut { to { opacity: 0; translate: 0 -70px; } }
@@ -495,7 +500,7 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
 /* The page behind an open panel stays put (the gutter is kept so the picture does not shift). */
 html[data-house-open] { overflow: hidden; scrollbar-gutter: stable; }
 
-.house-panel { position: fixed; z-index: 50; left: 40px; top: 96px; bottom: 222px; width: min(470px, 40vw); display: flex; flex-direction: column; overflow: hidden; padding: 26px; border-radius: 22px; color: var(--text); background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid var(--glass-line); backdrop-filter: blur(16px) saturate(1.2); box-shadow: 0 30px 80px rgba(0, 0, 0, .35); animation: panelIn .5s var(--ease) both; }
+.house-panel { position: fixed; z-index: 50; left: 40px; top: 96px; bottom: 170px; width: min(470px, 40vw); display: flex; flex-direction: column; overflow: hidden; padding: 26px; border-radius: 22px; color: var(--text); background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid var(--glass-line); backdrop-filter: blur(16px) saturate(1.2); box-shadow: 0 30px 80px rgba(0, 0, 0, .35); animation: panelIn .5s var(--ease) both; }
 @keyframes panelIn { from { opacity: 0; transform: translateX(-24px); } }
 .hp-head { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
 .hp-head .pill, .hp-foot .pill { white-space: nowrap; flex: none; }

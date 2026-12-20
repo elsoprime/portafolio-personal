@@ -173,7 +173,8 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
           Ancud, Chiloé · <time className='hud-clock'>{clock}</time>
         </span>
         <span className='dim'>
-          41°52′S 73°49′W · <span className='hud-weather'>{weatherText}</span>
+          <span className='hud-coords'>41°52′S 73°49′W · </span>
+          <span className='hud-weather'>{weatherText}</span>
         </span>
         <span className='dim hud-visitor'>{visitor ?? 'Tu hora: --:--'}</span>
       </div>
