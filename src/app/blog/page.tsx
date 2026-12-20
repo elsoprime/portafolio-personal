@@ -1,4 +1,4 @@
-﻿import { Reveal } from '@/components/motion/reveal';
+import { Reveal } from '@/components/motion/reveal';
 import { SiteFrame } from '@/components/site-frame';
 import { getPosts } from '@/lib/strapi';
 
