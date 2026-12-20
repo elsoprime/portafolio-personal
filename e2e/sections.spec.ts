@@ -61,6 +61,53 @@ test.describe('home', () => {
     }
   });
 
+  test('Stack shows the five bento groups with icons', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#stack .bento-card')).toHaveCount(5);
+    await expect(page.locator('#stack .tile').first()).toContainText('Next.js');
+    await expect(page.locator('#stack .tile svg.ti')).not.toHaveCount(0);
+  });
+
+  test('Proyectos lists the Strapi projects, each with a preview or the illustrative label', async ({ page }) => {
+    await page.goto('/');
+    const cards = page.locator('#proyectos .project-card');
+    await expect(cards).toHaveCount(3);
+    await expect(cards.getByRole('heading', { level: 3 })).toHaveText([
+      'Prototipo SaaS multi-tenant',
+      'Selgesur, sitio web empresarial',
+      'Este portafolio',
+    ]);
+    for (let index = 0; index < 3; index += 1) {
+      const card = cards.nth(index);
+      const hasPreview = (await card.locator('.project-media img').count()) > 0;
+      if (!hasPreview) await expect(card.locator('.project-media')).toContainText('Vista ilustrativa');
+      await expect(card.locator('.tech').first()).toBeVisible();
+    }
+    await expect(page.locator('#proyectos a[href="/proyectos"]')).toHaveText('Ver todos los proyectos →');
+  });
+
+  test('Trayectoria and its nav link exist together, only when there are experiences', async ({ page }) => {
+    await page.goto('/');
+    const section = await page.locator('#trayectoria').count();
+    await expect(page.locator('nav[aria-label="Principal"] a[href="/#trayectoria"]')).toHaveCount(section);
+  });
+
+  test('Contacto is GitHub only', async ({ page }) => {
+    await page.goto('/');
+    const links = page.locator('#contacto a');
+    await expect(links).toHaveCount(1);
+    await expect(links).toHaveAttribute('href', 'https://github.com/elsoprime');
+    await expect(links).toContainText('github.com/elsoprime');
+  });
+
+  test('the theme toggle switches data-theme', async ({ page }) => {
+    await page.goto('/');
+    const html = page.locator('html');
+    const before = await html.getAttribute('data-theme');
+    await page.getByRole('button', { name: 'Cambiar tema' }).click();
+    await expect(html).not.toHaveAttribute('data-theme', before ?? '');
+  });
+
   test('the navbar anchors scroll to their section', async ({ page }) => {
     await page.goto('/');
     await page.locator('nav[aria-label="Principal"] a', { hasText: 'Stack' }).click();
@@ -74,6 +121,33 @@ test('/blog no longer exists', async ({ page }) => {
   expect(response?.status()).toBe(404);
 });
 
+test.describe('/proyectos', () => {
+  test('lists every project and filters by ?category=', async ({ page }) => {
+    await page.goto('/proyectos');
+    const cards = page.locator('.project-card');
+    const total = await cards.count();
+    expect(total).toBeGreaterThanOrEqual(3);
+
+    await page.goto('/proyectos?category=website');
+    const filtered = await cards.count();
+    expect(filtered).toBeGreaterThan(0);
+    expect(filtered).toBeLessThan(total);
+    await expect(page.getByRole('link', { name: 'Website' })).toHaveAttribute('aria-current', 'true');
+  });
+
+  test('a malformed ?category= falls back to every project', async ({ page }) => {
+    await page.goto('/proyectos');
+    const total = await page.locator('.project-card').count();
+    await page.goto('/proyectos?category=%3Cscript%3E');
+    await expect(page.locator('.project-card')).toHaveCount(total);
+  });
+
+  test('shows the repository links of the projects', async ({ page }) => {
+    await page.goto('/proyectos');
+    await expect(page.locator('.project-card a[href^="https://github.com/"]').first()).toBeVisible();
+  });
+});
+
 for (const path of ['/', '/proyectos']) {
   test.describe(path, () => {
     test('has no mailto or LinkedIn links', async ({ page }) => {
@@ -82,14 +156,17 @@ for (const path of ['/', '/proyectos']) {
       await expect(page.locator('a[href*="linkedin.com"]')).toHaveCount(0);
     });
 
-    test('has no critical or serious accessibility violations', async ({ page }) => {
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.goto(path);
-      const results = await new AxeBuilder({ page }).analyze();
-      const blocking = results.violations
-        .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
-        .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`);
-      expect(blocking).toEqual([]);
-    });
+    for (const theme of ['dark', 'light']) {
+      test(`has no critical or serious accessibility violations (${theme} theme)`, async ({ page }) => {
+        await page.addInitScript((value) => localStorage.setItem('theme', value), theme);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.goto(path);
+        const results = await new AxeBuilder({ page }).analyze();
+        const blocking = results.violations
+          .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
+          .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`);
+        expect(blocking).toEqual([]);
+      });
+    }
   });
 }

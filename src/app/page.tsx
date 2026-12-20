@@ -1,34 +1,38 @@
 import { AboutSection } from '@/components/about/about-section';
+import { ContactSection } from '@/components/contact-section';
 import { Hero } from '@/components/hero';
-import { Section } from '@/components/section';
 import { SiteFrame } from '@/components/layout/site-frame';
-import type { SectionId } from '@/lib/sections';
+import { ProjectsSection } from '@/components/projects/projects-section';
+import { StackSection } from '@/components/stack/stack-section';
+import { TimelineSection } from '@/components/trayectoria/timeline-section';
 import { getSiteContext } from '@/lib/site';
-import { getPhotos } from '@/lib/strapi';
-
-// Heading of each section, as in the artboard.
-const SECTION_HEADINGS = {
-  'sobre-mi': { kicker: 'cat sobre-mi.md', title: 'Sobre mí' },
-  stack: { kicker: 'cat package.json', title: 'Stack en uso' },
-  proyectos: { kicker: 'ls proyectos/', title: 'Proyectos' },
-  trayectoria: { kicker: 'git log --reverse', title: 'Trayectoria' },
-  contacto: { kicker: 'open github', title: 'Contacto' },
-} as const satisfies Record<SectionId, { kicker: string; title: string }>;
+import { getPhotos, getProjects } from '@/lib/strapi';
 
 export default async function Home() {
-  const [{ profile, sections }, photos] = await Promise.all([getSiteContext(), getPhotos()]);
+  const [{ profile, experiences, sections }, photos, projects] = await Promise.all([
+    getSiteContext(),
+    getPhotos(),
+    getProjects(),
+  ]);
 
   return (
     <SiteFrame>
       <Hero profile={profile} />
       <div className='content' id='contenido'>
-        {sections.map((section) =>
-          section.id === 'sobre-mi' ? (
-            <AboutSection key={section.id} profile={profile} photos={photos} />
-          ) : (
-            <Section key={section.id} id={section.id} {...SECTION_HEADINGS[section.id]} />
-          ),
-        )}
+        {sections.map((section) => {
+          switch (section.id) {
+            case 'sobre-mi':
+              return <AboutSection key={section.id} profile={profile} photos={photos} />;
+            case 'stack':
+              return <StackSection key={section.id} />;
+            case 'proyectos':
+              return <ProjectsSection key={section.id} projects={projects} />;
+            case 'trayectoria':
+              return <TimelineSection key={section.id} experiences={experiences} />;
+            case 'contacto':
+              return profile.githubUrl ? <ContactSection key={section.id} githubUrl={profile.githubUrl} /> : null;
+          }
+        })}
       </div>
     </SiteFrame>
   );

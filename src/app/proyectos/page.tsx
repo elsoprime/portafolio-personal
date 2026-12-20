@@ -1,68 +1,57 @@
 import Link from 'next/link';
-import { Section } from '@/components/section';
 import { SiteFrame } from '@/components/layout/site-frame';
-import { TechLogo } from '@/components/tech-logo';
+import { ProjectCard } from '@/components/projects/project-card';
+import { Section } from '@/components/section';
+import { categoryLabel, parseCategory } from '@/lib/projects-view';
 import { getProjects } from '@/lib/strapi';
-
-const categoryLabels: Record<string, string> = {
-  automation: 'Automatizacion',
-  dashboard: 'Dashboard y Analitica',
-  website: 'Website',
-  ecommerce: 'E-commerce',
-  internal_system: 'Sistema Interno',
-  mobile: 'Movil',
-};
 
 export default async function ProyectosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const params = await searchParams;
-  const selectedCategory = params.category?.toLowerCase() ?? 'all';
+  const selected = parseCategory((await searchParams).category);
   const projects = await getProjects();
   const categories = Array.from(new Set(projects.map((project) => project.category)));
-  const filtered =
-    selectedCategory === 'all' ? projects : projects.filter((project) => project.category === selectedCategory);
+  const visible = selected ? projects.filter((project) => project.category === selected) : projects;
 
   return (
     <SiteFrame>
       <div className='content' id='contenido'>
         <Section id='proyectos' kicker='ls /proyectos' title='Proyectos'>
-          <nav className='project-filters' aria-label='Filtrar por categoría'>
-            <Link className='pill' href='/proyectos' aria-current={selectedCategory === 'all' ? 'true' : undefined}>
-              Todos
-            </Link>
-            {categories.map((category) => (
-              <Link
-                className='pill'
-                key={category}
-                href={`/proyectos?category=${encodeURIComponent(category)}`}
-                aria-current={selectedCategory === category ? 'true' : undefined}
-              >
-                {categoryLabels[category] ?? category}
+          <p className='lead' style={{ marginBottom: 22 }}>
+            Implementaciones reales enfocadas en rendimiento, UX y arquitectura mantenible.
+          </p>
+          {categories.length > 1 ? (
+            <nav className='project-filters' aria-label='Filtrar por categoría'>
+              <Link className='pill' href='/proyectos' aria-current={selected === null ? 'true' : undefined}>
+                Todos
               </Link>
-            ))}
-          </nav>
-          <div className='project-grid'>
-            {filtered.map((project) => (
-              <article className='project-card' key={project.id}>
-                <div className='project-body'>
-                  <span className='project-badge'>{categoryLabels[project.category] ?? project.category}</span>
-                  <h3 className='project-title'>{project.title}</h3>
-                  <p className='project-excerpt'>{project.excerpt}</p>
-                  <ul className='tech-list'>
-                    {project.tech.map((item) => (
-                      <li className='tech' key={item}>
-                        <TechLogo name={item} />
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </article>
-            ))}
-          </div>
+              {categories.map((category) => (
+                <Link
+                  className='pill'
+                  key={category}
+                  href={`/proyectos?category=${encodeURIComponent(category)}`}
+                  aria-current={selected === category ? 'true' : undefined}
+                >
+                  {categoryLabel(category)}
+                </Link>
+              ))}
+            </nav>
+          ) : null}
+          {visible.length > 0 ? (
+            <div className='project-grid stagger'>
+              {visible.map((project, index) => (
+                <ProjectCard key={project.id} project={project} index={index} />
+              ))}
+            </div>
+          ) : (
+            <p className='lead'>
+              {projects.length > 0
+                ? 'No hay proyectos en esta categoría.'
+                : 'Pronto vas a encontrar mis proyectos en esta sección.'}
+            </p>
+          )}
         </Section>
       </div>
     </SiteFrame>
