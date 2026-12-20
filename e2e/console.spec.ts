@@ -177,22 +177,21 @@ test.describe('console', () => {
     await expect(log).toContainText('La escena muestra: niebla');
   });
 
-  test('mitos: the Caleuche and the brujos at night; by day it says they only appear at the end of the night', async ({ page }) => {
+  test('mitos: the six figures of the night cast; by day it says they only appear at the end of the night', async ({ page }) => {
     await openHero(page, '?hora=dia');
     await openFromButton(page);
     await type(page, 'mitos');
     const log = page.locator('.console-log');
     await expect(log).toContainText('• Caleuche');
-    await expect(log).toContainText('• Brujos');
+    for (const name of ['Caleuche', 'Brujo', 'Voladora', 'Pincoya', 'Trauco', 'Invunche']) await expect(log).toContainText(`• ${name}`);
     await expect(log).toContainText('Ahora no es de noche: solo aparecen al final de la noche.');
     await page.keyboard.press('Escape');
     await page.goto('/?hora=noche');
-    await expect(page.locator('#hero')).toHaveAttribute('data-fx', /night/);
+    await expect(page.locator('#hero')).toHaveAttribute('data-fx', /myth/);
     await page.getByRole('banner').getByRole('button', { name: /Consola/ }).click();
     await expect(input(page)).toBeFocused({ timeout: 30_000 });
     await type(page, 'mitos');
-    await expect(page.locator('.console-log')).toContainText('• Brujos');
-    await expect(page.locator('.console-log')).not.toContainText('Pincoya');
+    await expect(page.locator('.console-log')).toContainText('• Invunche');
     await expect(page.locator('.console-log')).not.toContainText('Ahora no es de noche');
   });
 

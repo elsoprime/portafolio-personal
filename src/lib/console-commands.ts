@@ -63,9 +63,14 @@ export function findProjects(argument: string, projects: readonly ConsoleProject
   return projects.filter((project) => `-${project.slug}`.includes(`-${wanted}`));
 }
 
+/** The night cast of the scene (S17, hero-lab): all of it shows in the last quarter of the cycle. */
 const MYTHS: readonly string[] = [
-  '• Caleuche        · barco fantasma al fondo del canal; aparece entre las brumas al final de la noche',
-  '• Brujos          · cruzan el cielo en escoba durante el último cuarto de la noche',
+  '• Caleuche        · barco fantasma al fondo del canal; aparece entre las brumas',
+  '• Brujo           · brujo chilote que cruza el cielo con su macuñ encendido',
+  '• Voladora        · cruza el cielo frente a la luna',
+  '• Pincoya         · espíritu del mar; acompaña el oleaje junto al muelle',
+  '• Trauco          · duende del bosque; inmóvil en su islote',
+  '• Invunche        · guardián de los brujos; inmóvil en su islote',
 ];
 
 function help(context: ConsoleContext): ConsoleResult {

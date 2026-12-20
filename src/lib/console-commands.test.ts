@@ -128,14 +128,15 @@ describe('runCommand', () => {
     expect(texts('ubicacion', { ...CONTEXT, visitorTime: null })[1]).toBe('Hora en Ancud: 12:01');
   });
 
-  it('mitos lists what the night shows (the Caleuche and the brujos, D11-D14), and by day says they only appear at the end of the night', () => {
+  it('mitos lists the whole night cast of the lab (S17), and by day says they only appear at the end of the night', () => {
     const day = texts('mitos');
     expect(day[0]).toBe('Leyendas de la noche chilota:');
-    expect(day.slice(1, 3).map((text) => text.split(/\s{2,}/)[0])).toEqual(['• Caleuche', '• Brujos']);
-    expect(day[3]).toContain('Ahora no es de noche: solo aparecen al final de la noche.');
+    expect(day.slice(1, 7).map((text) => text.split(/\s{2,}/)[0])).toEqual(['• Caleuche', '• Brujo', '• Voladora', '• Pincoya', '• Trauco', '• Invunche']);
+    expect(day[7]).toContain('Ahora no es de noche: solo aparecen al final de la noche.');
     const night = texts('mitos', { ...CONTEXT, night: true });
-    expect(night).toHaveLength(3);
-    expect(night.join('\n')).not.toMatch(/Pincoya|Trauco|Voladora|Imbunche/i);
+    expect(night).toHaveLength(7);
+    expect(night.join('\n')).not.toContain('Ahora no es de noche');
+    expect(night.join('\n')).not.toMatch(/escoba/i);
   });
 
   it('has no theme command: the page is dark and the hero takes the tone of the scene (D17)', () => {
