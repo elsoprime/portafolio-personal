@@ -410,3 +410,47 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .fx-rain, .fx-wind, .myth, .shooting-star { display: none; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ---------- Entering a house (S5): the picture zooms toward it, then the panel opens as a dialog ---------- */
+/* --zx/--zy/--zs/--tx/--ty come from houseZoom() (src/lib/house-zoom.ts), set on .hero by HouseLayer; reduced motion never sets them. */
+.stage { transform-origin: var(--zx, 50%) var(--zy, 50%); transition: transform .8s var(--ease); }
+.hero[data-house] .stage { transform: translate(var(--tx, 0px), var(--ty, 0px)) scale(var(--zs, 1)); will-change: transform; }
+.labels, .hero-copy, .hero-scrim { transition: opacity .35s var(--ease), visibility 0s; }
+.hero[data-house] .labels, .hero[data-house] .hero-copy, .hero[data-house] .hero-scrim { opacity: 0; visibility: hidden; transition: opacity .35s var(--ease), visibility 0s .35s; }
+/* The page behind an open panel stays put (the gutter is kept so the picture does not shift). */
+html[data-house-open] { overflow: hidden; scrollbar-gutter: stable; }
+
+.house-panel { position: fixed; z-index: 50; left: 40px; top: 96px; bottom: 170px; width: min(470px, 40vw); display: flex; flex-direction: column; overflow: hidden; padding: 26px; border-radius: 22px; color: var(--text); background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid var(--glass-line); backdrop-filter: blur(16px) saturate(1.2); box-shadow: 0 30px 80px rgba(0, 0, 0, .35); animation: panelIn .5s var(--ease) both; }
+@keyframes panelIn { from { opacity: 0; transform: translateX(-24px); } }
+.hp-head { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
+.hp-head .pill, .hp-foot .pill { white-space: nowrap; flex: none; }
+.eyebrow { margin: 0 0 8px; font: 12px var(--font-mono), ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text); }
+.house-panel h2 { margin: 0; font: 700 40px/1 var(--font-display), ui-sans-serif, sans-serif; letter-spacing: -.03em; color: var(--text-strong); }
+.house-panel h2:focus-visible { outline-offset: 6px; }
+.hp-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 14px -8px 0 0; padding-right: 8px; }
+.hp-body p { line-height: 1.6; }
+.mini { margin-top: 12px; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--surface-hover) 70%, transparent); border: 1px solid var(--glass-line); }
+.mini h3 { margin: 4px 0; font-size: 16px; color: var(--text-strong); }
+.mini p { margin: 0; font-size: 14px; color: var(--muted); }
+.hp-list, .photo-list, .hp-trajectory { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.hp-list > .mini { margin: 0; }
+.hp-trajectory { margin-top: 6px; font-size: 14px; }
+.hp-trajectory small { display: block; color: var(--muted); font: 12px var(--font-mono), ui-monospace, monospace; }
+.photo-list li { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--text); }
+.photo-list img { width: 96px; height: 72px; flex: none; object-fit: cover; border-radius: 10px; border: 1px solid var(--glass-line); }
+.photo-list b { display: block; }
+.photo-list small { display: block; color: var(--muted); font: 12px var(--font-mono), ui-monospace, monospace; }
+.hp-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+.hp-note { font: 12px var(--font-mono), ui-monospace, monospace; color: var(--muted); }
+.hp-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--glass-line); }
+@media (max-width: 900px) {
+  /* A bottom sheet: the HUD (also at the bottom) would cover it, so it is hidden while a house is entered. */
+  .house-panel { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; max-height: 58dvh; padding: 20px; animation-name: sheetIn; }
+  @keyframes sheetIn { from { opacity: 0; transform: translateY(24px); } }
+  .house-panel h2 { font-size: 30px; }
+  .hp-foot .pill { padding: 6px 10px; font-size: 12px; }
+  .hero[data-house] .hud { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero[data-house] .stage { transform: none; }
+}

@@ -25,7 +25,7 @@ export function HeroHotspots() {
             key={tag.index}
             data-house={tag.index}
             style={{ left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%`, ...cssVars({ '--d': tag.index }) }}
-            onClick={() => activateHouse(tag.index)}
+            onClick={(event) => activateHouse(tag.index, event.currentTarget)}
           >
             <span className='house-tag'>
               <span className='n'>{tag.number}</span> {tag.title}

@@ -30,27 +30,14 @@ test.describe('house hotspots', () => {
     expect(centres).toEqual([...centres].sort((a, b) => a - b));
   });
 
-  for (const [name, hash] of [
-    ['Proyectos', '#proyectos'],
-    ['Sobre mí', '#sobre-mi'],
-    ['Contacto', '#contacto'],
-  ] as const) {
-    test(`activating ${name} scrolls to its section`, async ({ page }) => {
+  for (const name of ['Proyectos', 'Sobre mí', 'Galería', 'Contacto'] as const) {
+    test(`activating ${name} enters its house: the dialog opens with that heading`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await openHero(page);
       await page.locator('#hero .labels').getByRole('button', { name: new RegExp(name) }).click();
-      await expect(page).toHaveURL(new RegExp(`${hash}$`));
-      await expect.poll(async () => (await page.locator(hash).boundingBox())?.y ?? 9999).toBeLessThan(400);
+      await expect(page.getByRole('dialog', { name })).toBeVisible();
     });
   }
-
-  test('Galería goes to the gallery, or to Sobre mí when there are no photos', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openHero(page);
-    const hasGallery = (await page.locator('#fotos').count()) > 0;
-    await page.locator('#hero .labels').getByRole('button', { name: /Galería/ }).click();
-    await expect(page).toHaveURL(new RegExp(hasGallery ? '#fotos$' : '#sobre-mi$'));
-  });
 
   test('work from the keyboard and light their label on focus', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -60,6 +47,6 @@ test.describe('house hotspots', () => {
     await expect(spot).toBeFocused();
     await expect(spot.locator('.house-tag')).toHaveCSS('background-color', 'rgb(6, 214, 160)');
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/#proyectos$/);
+    await expect(page.getByRole('dialog', { name: 'Proyectos' })).toBeVisible();
   });
 });

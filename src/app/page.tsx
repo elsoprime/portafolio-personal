@@ -1,10 +1,12 @@
 import { AboutSection } from '@/components/about/about-section';
 import { ContactSection } from '@/components/contact-section';
 import { Hero } from '@/components/hero';
+import { HouseLayer } from '@/components/house-layer';
 import { SiteFrame } from '@/components/layout/site-frame';
 import { ProjectsSection } from '@/components/projects/projects-section';
 import { StackSection } from '@/components/stack/stack-section';
 import { TimelineSection } from '@/components/trayectoria/timeline-section';
+import { buildHousePanels } from '@/lib/house-panels';
 import { getSiteContext } from '@/lib/site';
 import { getPhotos, getProjects } from '@/lib/strapi';
 import { fetchAncudWeather } from '@/lib/weather';
@@ -17,9 +19,12 @@ export default async function Home() {
     fetchAncudWeather(),
   ]);
 
+  const panels = buildHousePanels({ profile, projects, photos, experiences, sectionIds: sections.map((section) => section.id) });
+
   return (
     <SiteFrame>
       <Hero profile={profile} weather={weather} />
+      <HouseLayer panels={panels} />
       <div className='content' id='contenido'>
         {sections.map((section) => {
           switch (section.id) {
