@@ -84,12 +84,18 @@ export function ProjectFicha({ project, carving, onClose }: { project: ProjectOb
     headingRef.current?.focus({ preventScroll: true });
   }, [project.slug]);
 
-  const onKeyDown = (event: React.KeyboardEvent): void => {
-    if (event.key === 'Escape') {
+  // Esc closes the ficha wherever the focus is, also when it has left the dialog.
+  useEffect(() => {
+    const onEscape = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('.console.open')) return;
       event.preventDefault();
       onClose();
-      return;
-    }
+    };
+    document.addEventListener('keydown', onEscape);
+    return () => document.removeEventListener('keydown', onEscape);
+  }, [onClose]);
+
+  const onKeyDown = (event: React.KeyboardEvent): void => {
     if (event.key !== 'Tab') return;
     const items = [...(rootRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
     const first = items[0];

@@ -48,6 +48,40 @@ test.describe('entering the kitchen from the red house', () => {
     await expect(page).toHaveTitle(/La cocina/);
   });
 
+  /** Holds every RSC request for /cocina (navigation and prefetch) without answering: Next does not fall back to a full page load, so only the failsafe can lift the curtain. */
+  const holdKitchen = (page: Page) => page.route(/\/cocina(\?|$)/, (route) => (route.request().headers()['rsc'] === '1' ? undefined : route.continue()));
+
+  test('the kitchen never arrives (request hangs): the curtain lifts and the pier comes back', async ({ page }) => {
+    await holdKitchen(page);
+    await openHero(page);
+    await label(page).click();
+    await expect(page.locator('html')).toHaveAttribute('data-kitchen-leaving', '');
+    await expect(page.locator('html')).not.toHaveAttribute('data-kitchen-leaving', /.*/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator('#hero')).not.toHaveAttribute('data-house', /.*/);
+    await expect(label(page)).toBeFocused();
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
+  test('backing out with Esc cancels the failsafe: a house entered afterwards stays open', async ({ page }) => {
+    await holdKitchen(page);
+    await openHero(page);
+    await label(page).click();
+    await expect(page.locator('html')).toHaveAttribute('data-kitchen-leaving', '');
+    // After the 600 ms zoom the navigation has started (and is held): backing out now abandons a trip under way.
+    await page.waitForTimeout(1_000);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#hero')).not.toHaveAttribute('data-house', /.*/);
+    await expect(page.locator('html')).not.toHaveAttribute('data-kitchen-leaving', /.*/);
+    await page.locator('#hero .labels').getByRole('button', { name: /Sobre mí/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Sobre mí' });
+    await expect(dialog).toBeVisible({ timeout: 30_000 });
+    // Past the 6 s failsafe of the abandoned kitchen trip.
+    await page.waitForTimeout(7_000);
+    await expect(dialog).toBeVisible();
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
   test('the zoom is under way before the navigation (mid-zoom)', async ({ page }) => {
     await openHero(page);
     await label(page).click();
@@ -177,6 +211,22 @@ test.describe('/cocina', () => {
       await page.keyboard.press('Tab');
       expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null)).toBe(true);
     }
+    await page.keyboard.press('Escape');
+    await expect(ficha).toHaveCount(0);
+    await expect(talla).toBeFocused();
+  });
+
+  test('ficha: Esc closes it even when the focus has left the dialog', async ({ page }) => {
+    await openKitchen(page, '?repisa=demo');
+    const talla = hotspots(page).first();
+    await expect(talla).toBeVisible({ timeout: 30_000 });
+    await talla.click();
+    const ficha = page.getByRole('dialog');
+    await expect(ficha).toBeVisible();
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
+    expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') ?? null)).toBeNull();
     await page.keyboard.press('Escape');
     await expect(ficha).toHaveCount(0);
     await expect(talla).toBeFocused();

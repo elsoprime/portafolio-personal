@@ -20,6 +20,9 @@ const ENTER_MS = 600;
 /** With the kitchen as destination, the picture fades to the scene's dark this long before the navigation (the CSS transition of `html[data-kitchen-leaving]` is a little shorter). */
 const CURTAIN_MS = 300;
 
+/** If the kitchen has not replaced the pier this long after the navigation started (offline, a failed request), the curtain lifts and the house is left. */
+const KITCHEN_FAILSAFE_MS = 6000;
+
 const ZOOM_VARS = ['--zx', '--zy', '--zs', '--tx', '--ty'] as const;
 
 /** Puts the focus back where the visitor was: the element that opened the house, or that house's label. */
@@ -47,6 +50,7 @@ export function HouseLayer({ panels }: { panels: readonly HousePanel[] }) {
   const { house, phase, project } = view;
   const toKitchen = house !== null && phase === 'entering' && opensKitchen(house, project);
   const navigated = useRef(false);
+  const failsafe = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     if (!ready) return;
@@ -68,6 +72,7 @@ export function HouseLayer({ panels }: { panels: readonly HousePanel[] }) {
   // Leaving the page for the kitchen: the store must not keep the house entered (the pier is a fresh page on the way back).
   useEffect(
     () => () => {
+      window.clearTimeout(failsafe.current);
       if (navigated.current) exitHouse();
     },
     [],
@@ -87,6 +92,11 @@ export function HouseLayer({ panels }: { panels: readonly HousePanel[] }) {
 
   const leave = useCallback(
     (restoreFocus = true) => {
+      // Backing out (Esc, Salir) abandons a kitchen trip still under way: its curtain lifts and its failsafe is cancelled,
+      // so the failsafe can never close a house entered afterwards.
+      window.clearTimeout(failsafe.current);
+      navigated.current = false;
+      delete document.documentElement.dataset.kitchenLeaving;
       const opener = exitHouse();
       if (!restoreFocus || house === null) return;
       pendingFocus.current = house;
@@ -126,6 +136,13 @@ export function HouseLayer({ panels }: { panels: readonly HousePanel[] }) {
       const go = (): void => {
         navigated.current = true;
         router.push(KITCHEN_PATH);
+        window.clearTimeout(failsafe.current);
+        // The pier unmounts when the kitchen arrives (and clears this); still here means the navigation failed.
+        failsafe.current = window.setTimeout(() => {
+          navigated.current = false;
+          delete html.dataset.kitchenLeaving;
+          leave();
+        }, KITCHEN_FAILSAFE_MS);
       };
       if (reduced) {
         go();
@@ -144,7 +161,7 @@ export function HouseLayer({ panels }: { panels: readonly HousePanel[] }) {
     }
     const timer = window.setTimeout(markOpen, reduced ? 0 : ENTER_MS);
     return () => window.clearTimeout(timer);
-  }, [house, phase, reduced, toKitchen, router]);
+  }, [house, phase, reduced, toKitchen, router, leave]);
 
   // The page behind the panel stays put while it is open.
   useLayoutEffect(() => {

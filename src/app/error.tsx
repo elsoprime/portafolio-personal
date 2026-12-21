@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect } from 'react';
+
 // Shown when content cannot be loaded (for example, when Strapi is unavailable).
 export default function ErrorPage({
   unstable_retry,
@@ -7,6 +9,11 @@ export default function ErrorPage({
   error: Error & { digest?: string };
   unstable_retry: () => void;
 }) {
+  // A failed /cocina replaces the pier mid-transition: lift the dark curtain it drew, or this page stays hidden under it.
+  useEffect(() => {
+    delete document.documentElement.dataset.kitchenLeaving;
+  }, []);
+
   return (
     <main className='content'>
       <section className='section'>
