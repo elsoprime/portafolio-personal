@@ -17,7 +17,8 @@ describe('heroImage', () => {
 });
 
 describe('heroSizes', () => {
-  it('is the picture width of artLayout: cover capped at the width that fits the houses', () => {
-    expect(heroSizes()).toMatch(/^max\(100vw, min\(max\(100vw, 234\.6vh\), 2\d\d\.\dvw\)\)$/);
+  it('is the picture width of artLayout: cover capped at the width that fits the houses, and the aspect term floored like the hero container (`.hero` is max(700px, 100vh) tall and container-type: size), so a short viewport is not offered a smaller picture than it renders', () => {
+    // On a 537x334 window (hero height floored to 700px) the box is about 1115px wide: the old sizes resolved to 783px there and the browser picked day-960.webp for it (the pixelated palafitos).
+    expect(heroSizes()).toMatch(/^max\(100vw, min\(max\(100vw, max\(1641\.9px, 234\.6vh\)\), 2\d\d\.\dvw\)\)$/);
   });
 });

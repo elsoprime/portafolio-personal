@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { WEATHER_FX } from '@/lib/hero-fx';
 import { phaseWeights } from '@/lib/hero-phase';
 import { getHeroScene, sceneInteracted, subscribeHeroScene, type HeroSceneState } from '@/lib/hero-scene-store';
-import { WATER_FRAGMENT, WATER_LIMITS, WATER_PHASES, WATER_VERTEX, guardDecision, heroSrcParts, waterCanvasSize, waterTextureUrl, waterTextureWidth, waveEnergy, type GuardDecision } from '@/lib/hero-water';
+import { WATER_FRAGMENT, WATER_LIMITS, WATER_PHASES, WATER_VERTEX, guardDecision, heroSrcParts, pointerUv, waterCanvasSize, waterTextureUrl, waterTextureWidth, waterMist, waveEnergy, type GuardDecision } from '@/lib/hero-water';
 
 /** What the host reports in `data-state` (the stylesheet shows the canvas only while it is `on`). */
 type WaterState = 'loading' | 'measuring' | 'on' | 'fallback' | 'unsupported' | 'lost';
@@ -20,6 +20,9 @@ type Pipeline = {
   time: WebGLUniformLocation | null;
   mist: WebGLUniformLocation | null;
   energy: WebGLUniformLocation | null;
+  age: WebGLUniformLocation | null;
+  hit: WebGLUniformLocation | null;
+  cursor: WebGLUniformLocation | null;
 };
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader | null {
@@ -84,10 +87,15 @@ function createPipeline(gl: WebGL2RenderingContext, images: readonly (HTMLImageE
     gl.uniform1i(gl.getUniformLocation(program, `tex${index}`), index);
   }
   const at = (name: string): WebGLUniformLocation | null => gl.getUniformLocation(program, name);
-  return { gl, program, textures, weights: at('weights'), solar: at('solar'), time: at('time'), mist: at('mist'), energy: at('energy') };
+  return { gl, program, textures, weights: at('weights'), solar: at('solar'), time: at('time'), mist: at('mist'), energy: at('energy'), age: at('age'), hit: at('hit'), cursor: at('cursor') };
 }
 
-function draw(pipeline: Pipeline, size: { width: number; height: number }, scene: HeroSceneState, elapsed: number): void {
+/** The lab's pointer state (hero-lab/engine.ts `prepare`): the press position, the age of the press in shader time, and the wake cursor. `hit` and `cursor` start off-picture, like the lab's `pointerleave` value. */
+type Ripple = { pressed: number; hit: { x: number; y: number }; cursor: { x: number; y: number } };
+
+const RIPPLE_OFF: Ripple = { pressed: -5, hit: { x: -1, y: -1 }, cursor: { x: -1, y: -1 } };
+
+function draw(pipeline: Pipeline, size: { width: number; height: number }, scene: HeroSceneState, elapsed: number, ripple: Ripple): void {
   const { gl } = pipeline;
   const weights = phaseWeights(scene.t);
   const fx = WEATHER_FX[scene.weather];
@@ -95,8 +103,11 @@ function draw(pipeline: Pipeline, size: { width: number; height: number }, scene
   gl.uniform3f(pipeline.weights, weights.day, weights.tarde, weights.night);
   gl.uniform1f(pipeline.solar, scene.t);
   gl.uniform1f(pipeline.time, elapsed);
-  gl.uniform1f(pipeline.mist, fx.mist);
+  gl.uniform1f(pipeline.mist, waterMist(fx.mist));
   gl.uniform1f(pipeline.energy, waveEnergy(fx.wind));
+  gl.uniform1f(pipeline.age, elapsed - ripple.pressed);
+  gl.uniform2f(pipeline.hit, ripple.hit.x, ripple.hit.y);
+  gl.uniform2f(pipeline.cursor, ripple.cursor.x, ripple.cursor.y);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
@@ -109,7 +120,9 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 
 /**
  * The WebGL2 water (D9): a canvas over the backgrounds that draws the same picture (the three backgrounds blended by the HUD's
- * scene time) with the sea shimmering and a mist drifting. It is optional polish and guarded: with no WebGL2, a failed shader or
+ * scene time) with the sea shimmering, a mist drifting, and the pointer leaving a wake and a ripple where it presses (the
+ * lab's ripples, read from the `.hero`'s pointer events: the listeners only read, so taps, links and controls go through).
+ * It is optional polish and guarded: with no WebGL2, a failed shader or
  * texture, a lost context it cannot restore, or a device that cannot hold ~30 fps (`guardDecision` on the first frames) the canvas
  * goes away and the static pictures and the light CSS shimmer stay. It runs only while the hero is on screen, the tab is visible
  * and the HUD is not paused; with reduced motion the loader never mounts it.
@@ -155,6 +168,8 @@ export function HeroWater() {
     const width = waterTextureWidth(heroImg?.currentSrc, narrow);
     let size = { width: 0, height: 0 };
     const samples: number[] = [];
+    // The lab's pointer state: where the water was pressed (`hit`, aged by `pressed`) and where the wake follows the pointer.
+    let ripple: Ripple = RIPPLE_OFF;
 
     /** The backgrounds that count now: those with weight in the blend, all of them after the first touch of the slider, the `<img>`'s own before the HUD reports. */
     const wanted = (): number[] => {
@@ -191,7 +206,7 @@ export function HeroWater() {
     const drawNow = (): void => {
       const scene = getHeroScene();
       // A background that weighs in the blend but is still downloading: keep the last frame (the CSS layers below carry the blend).
-      if (pipeline && scene && wanted().every((index) => images[index])) draw(pipeline, size, scene, elapsed);
+      if (pipeline && scene && wanted().every((index) => images[index])) draw(pipeline, size, scene, elapsed, ripple);
     };
 
     const resize = (): void => {
@@ -210,6 +225,7 @@ export function HeroWater() {
     const fallback = (): void => {
       finished = true;
       stopLoop();
+      offPointer();
       if (pipeline) releasePipeline(pipeline);
       pipeline = null;
       canvas.remove();
@@ -285,6 +301,29 @@ export function HeroWater() {
     canvas.addEventListener('webglcontextlost', onLost);
     canvas.addEventListener('webglcontextrestored', onRestored);
     document.addEventListener('visibilitychange', sync);
+
+    // The lab's pointer() (hero-lab/engine.ts), on the scene element: `.hero` is this page's `art` — the lab hangs its
+    // handlers there and everything (the copy, the houses, the controls) lives inside it. The coordinates map through the
+    // canvas's own rect, so the parallax layer (inset -6px, translated) and the phone framing are already accounted for.
+    // The listeners only read the events: no preventDefault, no stopPropagation, no touch-action — taps, the links, the
+    // hotspots and the HUD go through untouched.
+    const hero = host.closest<HTMLElement>('.hero');
+    const onPointer = (event: PointerEvent): void => {
+      const uv = pointerUv(event.clientX, event.clientY, canvas.getBoundingClientRect());
+      if (event.type === 'pointerdown') ripple = { ...ripple, pressed: elapsed, hit: uv };
+      ripple = { ...ripple, cursor: uv };
+    };
+    const onPointerLeave = (): void => {
+      ripple = { ...ripple, cursor: { x: -1, y: -1 } };
+    };
+    const offPointer = (): void => {
+      hero?.removeEventListener('pointerdown', onPointer);
+      hero?.removeEventListener('pointermove', onPointer);
+      hero?.removeEventListener('pointerleave', onPointerLeave);
+    };
+    hero?.addEventListener('pointerdown', onPointer);
+    hero?.addEventListener('pointermove', onPointer);
+    hero?.addEventListener('pointerleave', onPointerLeave);
     const intersection = new IntersectionObserver(([entry]) => {
       visible = entry ? entry.isIntersecting : true;
       sync();
@@ -317,6 +356,7 @@ export function HeroWater() {
     return () => {
       disposed = true;
       stopLoop();
+      offPointer();
       intersection.disconnect();
       resizing.disconnect();
       unsubscribe();

@@ -19,6 +19,9 @@ export const HERO_FRAMING = {
   focusXNarrow: 0.594,
   /** Up to this viewport width the narrow focus is used (the stylesheet's mobile breakpoint). */
   narrowMax: 900,
+  /** The `.hero` container never gets shorter than this (globals.css: height max(700px, 100vh)), so the picture's
+   * aspect-scaled `sizes` floor: below it the viewport height no longer describes what is rendered. */
+  minHeroHeight: 700,
   /** Narrow screens only: px kept free under the picture, for the HUD (about 200 px tall there): the launches moored in front of the pier must not hide behind it. */
   insetNarrow: 210,
   /** When the picture is taller than the hero, this share of the overflow is cropped from the top (the rest from the bottom). */

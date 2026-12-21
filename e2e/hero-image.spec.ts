@@ -162,3 +162,32 @@ test.describe('hero picture', () => {
     expect(running).toBe(0);
   });
 });
+
+test.describe('hero picture on a short viewport (the hero keeps its 700px floor on a 334px-tall window, so the picture box is wider than the viewport)', () => {
+  // The observed pixelation: 537 x 334 at DPR 1 renders a ~1115px picture box, while the old `sizes` resolved to 783px there and the browser picked the 960px file for it.
+  test.use({ viewport: { width: 537, height: 334 }, deviceScaleFactor: 1 });
+
+  test('serves the background at the width of the picture box: the sizes hint carries the container 700px floor, so the browser picks the 1921px file, not 960', async ({ page }) => {
+    await openHero(page);
+    const hero = await page.locator('#hero').boundingBox();
+    expect(hero).not.toBeNull();
+    if (!hero) return;
+    const art = artLayout({ width: hero.width, height: hero.height }, HERO_ASSETS);
+    expect(art.width, 'the box really is wider than the small file').toBeGreaterThan(960);
+    const picture = page.locator('#escena .layer-back .phase img').first();
+    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.currentSrc), { message: 'the picture is picked' }).toMatch(/\/hero\/marea\/\w+-\d+\.webp$/);
+    const picked = await picture.evaluate((img: HTMLImageElement) => ({ src: img.currentSrc, natural: img.naturalWidth }));
+    expect(picked.src, 'no file narrower than the box it is painted on').toMatch(/-1921\.webp$/);
+    // With `w` descriptors `naturalWidth` is density-corrected (resource / density), so it reports the box width it covers, not the file's pixels.
+    expect(picked.natural, 'the pick covers the whole box').toBeGreaterThanOrEqual(Math.round(art.width));
+    // And the picked file itself carries the full source width: nothing was encoded narrower than what the box needs.
+    const raw = await picture.evaluate(async (img: HTMLImageElement) => {
+      const blob = await (await fetch(img.currentSrc, { cache: 'no-store' })).blob();
+      const probe = new Image();
+      probe.src = URL.createObjectURL(blob);
+      await probe.decode();
+      return probe.naturalWidth;
+    });
+    expect(raw, 'the served file is the full 1921px source').toBe(HERO_ASSETS.width);
+  });
+});

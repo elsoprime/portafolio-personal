@@ -7,12 +7,16 @@ import type { HeroPhase } from '@/types/hero';
 /**
  * Rendered width of the picture for the `sizes` attribute: `artLayout`'s width, in viewport units
  * (cover: the wider of the viewport and the aspect-scaled viewport height, capped at the width that fits the houses).
+ * The aspect term carries the hero container's floor (`.hero` is max(700px, 100vh) tall): a short viewport renders
+ * the picture at the aspect of that 700px floor, so it is offered no smaller than that either — without it a
+ * 334px-tall window was offered 783px for a 1115px box and picked the 960px file (the pixelated palafitos).
  */
 export function heroSizes(): string {
   const aspectVh = (HERO_ASSETS.width / HERO_ASSETS.height) * 100;
+  const aspectFloorPx = (HERO_FRAMING.minHeroHeight * HERO_ASSETS.width) / HERO_ASSETS.height;
   const cluster = houseCluster(HERO_ASSETS);
   const fitVw = ((HERO_FRAMING.houseFit * HERO_ASSETS.width) / (cluster.right - cluster.left)) * 100;
-  return `max(100vw, min(max(100vw, ${aspectVh.toFixed(1)}vh), ${fitVw.toFixed(1)}vw))`;
+  return `max(100vw, min(max(100vw, max(${aspectFloorPx.toFixed(1)}px, ${aspectVh.toFixed(1)}vh)), ${fitVw.toFixed(1)}vw))`;
 }
 
 const fileName = (phase: HeroPhase, width: number, format: string): string => `/hero/marea/${phase}-${width}.${format}`;

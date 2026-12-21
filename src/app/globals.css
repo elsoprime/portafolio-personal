@@ -463,8 +463,8 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .whoami dl { grid-template-columns: 1fr; }
   /* The HUD is about 190px tall here: the picture sits above most of it, so the houses stay clear. */
   .art-box { --focus: var(--fx-narrow); --inset: var(--inset-narrow); }
-  /* The picture does not reach the top and bottom here: its edges melt into the sky-fill. */
-  .layers { mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 90%, transparent 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%, #000 90%, transparent 100%); }
+  /* Blend the sky into its fill, but keep the sea reflections opaque down to the water's edge. */
+  .layers { mask-image: linear-gradient(to bottom, transparent 0, #000 16%); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%); }
   /* The scrim ends above the horizon (about 56% of the hero here), so it does not add a band of its own to it. */
   .hero-scrim { mask-image: linear-gradient(to bottom, black 0%, black 42%, transparent 52%); -webkit-mask-image: linear-gradient(to bottom, black 0%, black 42%, transparent 52%); }
   .house-tag { font-size: 10px; padding: 5px 7px; }

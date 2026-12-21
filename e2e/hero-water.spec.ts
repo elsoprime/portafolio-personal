@@ -31,6 +31,57 @@ async function simulateDevice(page: Page, device: keyof typeof STEP): Promise<vo
 const draws = (page: Page): Promise<number> => page.evaluate(() => Number(Reflect.get(window, '__draws')));
 const host = (page: Page) => page.locator('#escena .water-host');
 
+/** Records the water's `hit` and `cursor` uniforms (`uniform2f`, named through the wrapped `getUniformLocation`), so a test can see where a pointer landed in the shader's uv. */
+async function spyWaterUniforms(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype as unknown as {
+      getUniformLocation: (this: WebGL2RenderingContext, program: WebGLProgram, name: string) => WebGLUniformLocation | null;
+      uniform2f: (this: WebGL2RenderingContext, location: WebGLUniformLocation, x: number, y: number) => void;
+    };
+    const getUniformLocation = proto.getUniformLocation;
+    const uniform2f = proto.uniform2f;
+    const names = new WeakMap<object, string>();
+    proto.getUniformLocation = function (program, name) {
+      const location = getUniformLocation.call(this, program, name);
+      if (location) names.set(location, name);
+      return location;
+    };
+    proto.uniform2f = function (location, x, y) {
+      const name = names.get(location);
+      if (name === 'hit' || name === 'cursor') Reflect.set(window, `__water_${name}`, { x, y });
+      uniform2f.call(this, location, x, y);
+    };
+  });
+}
+
+/** The last value the water set for the `hit` or `cursor` uniform, or null before the first pointer. */
+const waterUniform = (page: Page, name: 'hit' | 'cursor'): Promise<{ x: number; y: number } | null> =>
+  page.evaluate((uniform) => {
+    const value: unknown = Reflect.get(window, `__water_${uniform}`);
+    if (typeof value !== 'object' || value === null) return null;
+    const at = value as { x: unknown; y: unknown };
+    return { x: Number(at.x), y: Number(at.y) };
+  }, name);
+
+/** True when the recorded uniform sits within a hundredth of a uv of `expected` (Playwright's boundingBox and the page's own rect agree to sub-pixel). */
+async function expectUniformAt(page: Page, name: 'hit' | 'cursor', expected: { x: number; y: number }): Promise<void> {
+  await expect
+    .poll(async () => {
+      const value = await waterUniform(page, name);
+      return value !== null && Math.abs(value.x - expected.x) < 0.01 && Math.abs(value.y - expected.y) < 0.01;
+    })
+    .toBe(true);
+}
+
+/** A point over the canvas that the pointer can actually reach: on phones the art box is wider than the screen and hangs off the left edge, so a fraction of the box can be outside the viewport. The expected uv is derived from the same box the page maps through. */
+function reachablePoint(box: { x: number; y: number; width: number; height: number }, viewport: { width: number; height: number }): { point: { x: number; y: number }; expected: { x: number; y: number } } {
+  const point = {
+    x: Math.min(Math.max(box.x + box.width * 0.25, 4), viewport.width - 4),
+    y: Math.min(Math.max(box.y + box.height * 0.9, 4), viewport.height - 4),
+  };
+  return { point, expected: { x: (point.x - box.x) / box.width, y: (point.y - box.y) / box.height } };
+}
+
 /** True when no draw happens during `ms`. */
 async function isStill(page: Page, ms = 900): Promise<boolean> {
   const before = await draws(page);
@@ -69,6 +120,54 @@ test.describe('water on a device that can', () => {
       changed = !first.equals(await page.screenshot({ clip }));
     }
     expect(changed).toBe(true);
+  });
+
+  test('the pointer leaves a wake and a ripple where it presses: both land on the transformed canvas uv (the lab ripples)', async ({ page }) => {
+    await simulateDevice(page, 'fast');
+    await spyWaterUniforms(page);
+    await openHero(page, '?hora=dia&clima=despejado');
+    await expect(host(page)).toHaveAttribute('data-state', 'on', { timeout: 90_000 });
+    const canvas = page.locator('#escena .water-canvas');
+    const box = await canvas.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    // Open water left of the pier, under the horizon (uv.y 1 is the bottom of the picture, like the lab).
+    const { point, expected } = reachablePoint(box, page.viewportSize() ?? { width: 1440, height: 900 });
+    await page.mouse.move(point.x, point.y, { steps: 4 });
+    await expectUniformAt(page, 'cursor', expected);
+    await page.mouse.down();
+    await expectUniformAt(page, 'hit', expected);
+    await page.mouse.up();
+  });
+
+  test('the water never intercepts taps: with it running, pressing the water still leaves the house labels clickable', async ({ page }) => {
+    await simulateDevice(page, 'fast');
+    await spyWaterUniforms(page);
+    await openHero(page, '?hora=dia&clima=despejado');
+    await expect(host(page)).toHaveAttribute('data-state', 'on', { timeout: 90_000 });
+    const canvas = page.locator('#escena .water-canvas');
+    const box = await canvas.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    // Press and release on the water (the pointerdown listener must not swallow the click that follows)…
+    const { point } = reachablePoint(box, page.viewportSize() ?? { width: 1440, height: 900 });
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    // …and then a house label still opens its panel over the running water.
+    await page.locator('#hero .labels').getByRole('button', { name: 'Proyectos' }).click();
+    await expect(page.getByRole('dialog', { name: 'Proyectos' })).toBeVisible({ timeout: 30_000 });
+  });
+
+  test('the canvas never renders below the picture box it covers: the water draws the picture, so its backbuffer is at least as wide as its CSS box (the old 1080 phone cap stretched it)', async ({ page }) => {
+    // The observed case: 537 x 334 at DPR 1 puts a 1080px backbuffer under a ~1127px CSS canvas.
+    await page.setViewportSize({ width: 537, height: 334 });
+    await simulateDevice(page, 'fast');
+    await openHero(page, '?hora=dia&clima=despejado');
+    await expect(host(page)).toHaveAttribute('data-state', 'on', { timeout: 90_000 });
+    const size = await page.locator('#escena .water-canvas').evaluate((canvas: HTMLCanvasElement) => ({ css: canvas.getBoundingClientRect().width, px: canvas.width }));
+    // The canvas is whole device pixels and the CSS box can be a fraction wider (1127.203125px): one sub-pixel stretch is the unavoidable rounding.
+    expect(size.px, 'device pixels of the canvas').toBeGreaterThanOrEqual(Math.floor(size.css));
   });
 
   test('follows the HUD scene time: the draw is repainted when the slider moves while paused', async ({ page }) => {

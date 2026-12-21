@@ -6,8 +6,9 @@ import type { HeroPhase } from '@/types/hero';
  * GL context and its cleanup is `hero-water.tsx`; this module has no DOM so it can be tested in Node.
  *
  * The shader is the useful part of the owner's lab (hero-lab/engine.ts): the sea shimmers (the picture below the waterline
- * is displaced by two slow noises and catches a soft gloss) and a mist drifts over the bay. The pointer ripples and the
- * lab's navigation hooks are not ported. It draws the three backgrounds blended by the same weights as the CSS crossfade
+ * is displaced by two slow noises and catches a soft gloss), a mist drifts over the bay, and the pointer leaves a wake and
+ * drops a ripple where it presses (the lab's `hit`, `cursor` and `age` uniforms). Only the lab's navigation hooks are not
+ * ported. It draws the three backgrounds blended by the same weights as the CSS crossfade
  * (`phaseWeights`), so the picture is the same with or without it.
  */
 
@@ -23,7 +24,8 @@ export const WATER_FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D tex0, tex1, tex2;
 uniform vec3 weights;
-uniform float solar, time, mist, energy;
+uniform float solar, time, mist, energy, age;
+uniform vec2 hit, cursor;
 in vec2 uv;
 out vec4 pixel;
 float hash(vec2 p){
@@ -52,8 +54,16 @@ void main(){
   vec2 q=vec2(p.x*27.,log(1.+(p.y-.64)*5.)*78.);
   float wave=noise(q+vec2(t,-t*2.))-.5;
   float crest=noise(q*vec2(2.3,1.7)-vec2(t,t*2.6))-.5;
-  p+=d*energy*vec2(.006*wave+.003*crest,.003*wave+.0015*crest);
-  gloss=d*energy*.16*smoothstep(.47,.75,wave+crest);
+  // The lab's ripples (hero-lab/engine.ts): a ring expands from the press ('hit', aged by 'age') and a wake follows
+  // the pointer ('cursor'). The x is squeezed by the picture aspect (2.345 = 1921/819) so the rings stay round.
+  vec2 r=(p-hit)*vec2(2.345,1.);
+  float rad=length(r);
+  float ring=sin(152.*rad-27.*age)*exp(-23.*abs(rad-.18*age)-1.3*age);
+  float mouse=length((p-cursor)*vec2(2.345,1.));
+  float wake=sin(mouse*125.-time*5.)*exp(-mouse*17.);
+  p+=d*(energy*vec2(.006*wave+.003*crest,.003*wave+.0015*crest)
+      +vec2(.004,.009)*(ring+wake*.4));
+  gloss=d*(energy*.16*smoothstep(.47,.75,wave+crest)+.15*ring+.035*wake);
  }
  vec3 col=vec3(0.);
  if(weights.x>0.)col+=weights.x*texture(tex0,p).rgb;
@@ -74,13 +84,16 @@ void main(){
 /** The backgrounds in the order of the texture units `tex0..tex2`. */
 export const WATER_PHASES = ['day', 'tarde', 'night'] as const satisfies readonly HeroPhase[];
 
-/** Longest side of the canvas and the pixel ratio cap: the shimmer needs no more, and the cost follows the pixels. */
-export const WATER_LIMITS = { dprCap: 1.4, maxWidth: HERO_ASSETS.width, maxWidthNarrow: 1080, targetFrameMs: 33 } as const;
+/** Longest side of the canvas and the pixel ratio cap: the shimmer needs no more, and the cost follows the pixels. The canvas draws the
+ * same picture as the static layers, so the cap is the asset width itself at every viewport — a smaller cap (the old 1080 on phones)
+ * stretched the canvas over a wider box and blurred the palafitos. */
+export const WATER_LIMITS = { dprCap: 1.4, maxWidth: HERO_ASSETS.width, targetFrameMs: 33 } as const;
 
-/** Canvas size (device pixels) for a picture box `boxWidth` CSS px wide: never more than the cap and never a fraction of a pixel. */
-export function waterCanvasSize({ boxWidth, dpr, narrow }: { boxWidth: number; dpr: number; narrow: boolean }): { width: number; height: number } {
+/** Canvas size (device pixels) for a picture box `boxWidth` CSS px wide: never more than the caps and never a fraction of a pixel.
+ * `narrow` no longer changes the width cap (the asset width binds everywhere) and stays in the signature for the call sites. */
+export function waterCanvasSize({ boxWidth, dpr }: { boxWidth: number; dpr: number; narrow?: boolean }): { width: number; height: number } {
   const ratio = Math.min(Number.isFinite(dpr) && dpr > 0 ? dpr : 1, WATER_LIMITS.dprCap);
-  const width = Math.max(2, Math.min(narrow ? WATER_LIMITS.maxWidthNarrow : WATER_LIMITS.maxWidth, Math.round(boxWidth * ratio)));
+  const width = Math.max(2, Math.min(WATER_LIMITS.maxWidth, Math.round(boxWidth * ratio)));
   return { width, height: Math.max(2, Math.round((width * HERO_ASSETS.height) / HERO_ASSETS.width)) };
 }
 
@@ -127,5 +140,32 @@ export function guardDecision(frameTimes: readonly number[], guard: { warmup: nu
   return median(counted) <= guard.medianLimitMs ? 'run' : 'fallback';
 }
 
-/** Wave energy (calm 0.7 .. gale 1.2) from the weather's wind: the lab's swell slider, driven by the real weather. */
-export const waveEnergy = (wind: number): number => 0.7 + 0.5 * Math.min(1, Math.max(0, wind));
+/**
+ * Wave energy (the lab's swell slider, driven by the real weather). Clear weather is the lab's default controls
+ * (hero-lab/index.html: swell 65 → energy 65/65 = 1); more wind lifts the slider (a gale, wind 1, is 1.425 — inside the
+ * lab's 0..100 slider range), dead calm eases it a little below (0.925). Monotonic in the wind, so the weathers keep their order.
+ * `0.15` is the clear weather's wind (`WEATHER_FX.despejado.wind`); the tests pin the pairing.
+ */
+export const waveEnergy = (wind: number): number => {
+  const w = Math.min(1, Math.max(0, wind));
+  return 1 + 0.5 * (w - 0.15);
+};
+
+/**
+ * Mist uniform for the shader's drifting veil (the lab's fog slider, driven by the real weather). Clear weather is the lab's
+ * default controls (hero-lab/index.html: fog 48 → mist 48/100 = 0.48); wetter or foggier weathers lift it up to the lab's full
+ * fog (niebla, mist 1 → 1). Monotonic in the weather's mist, so the shader keeps the same order as the CSS mist layer of the
+ * fallback; wind keeps the clear baseline, like the CSS contract (no mist layer for `viento` either).
+ */
+export const waterMist = (mist: number): number => 0.48 + 0.52 * Math.min(1, Math.max(0, mist));
+
+/**
+ * A pointer event's client coordinates as the shader's `uv`, through the rect of the canvas itself (hero-lab/engine.ts
+ * `pointer()`). The canvas lives in the parallax layer (inset -6px, translated by the scroll parallax), so its own
+ * `getBoundingClientRect()` is the actual transformed rect the raster is stretched over: mapping through it puts the
+ * ripple where the pointer is, whatever the layout does around it. No clamping, like the lab: outside the water the
+ * `exp` falloff of the ring and the wake makes the coordinates harmless.
+ */
+export function pointerUv(clientX: number, clientY: number, rect: { left: number; top: number; width: number; height: number }): { x: number; y: number } {
+  return { x: (clientX - rect.left) / rect.width, y: (clientY - rect.top) / rect.height };
+}
