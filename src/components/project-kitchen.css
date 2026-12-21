@@ -1,0 +1,42 @@
+/* La cocina sureña (S1–S4): a reusable scene a route mounts full-size (T2b wires /cocina). The component fills its
+   container; the route decides the chrome. Same palette, fonts and pills as globals.css — not a new mockup. */
+
+.kitchen-scene { position: relative; height: 100%; width: 100%; overflow: hidden; background: #110e10; color: #ffedd3; }
+.kitchen-stage { position: relative; width: 100%; height: 100%; }
+.kitchen-plate { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; }
+
+/* Hotspots: transparent buttons over the painted carvings, the interior-lab geometry (room.css). Only the label is
+   painted. Only assigned-and-on-shelf projects get one; an empty repisa has none (S4). The wide invisible hit box
+   keeps a touch target near 44px even on a phone, where the carving itself is ~36px. */
+.kitchen-hotspot { position: absolute; top: 16%; width: 9.2%; height: 23%; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.kitchen-hotspot[data-carving='trauco'] { left: 76.9%; }
+.kitchen-hotspot[data-carving='pincoya'] { left: 87.3%; }
+.kitchen-hotspot .kitchen-label { position: absolute; top: 108%; left: 50%; translate: -50% 0; padding: 5px 13px; border-radius: 18px; white-space: nowrap; max-width: 200%; overflow: hidden; text-overflow: ellipsis; font: 14px Georgia, serif; color: var(--text-strong, #ffedd3); background: color-mix(in srgb, #150e0d 93%, transparent); border: 1px solid #ffdead55; }
+.kitchen-hotspot:hover .kitchen-label, .kitchen-hotspot:focus-visible .kitchen-label { border-color: #ffda97; }
+.kitchen-hotspot:focus-visible { outline: 3px solid #fff4ae; outline-offset: 2px; border-radius: 12px; }
+
+/* S2 — CSS relief (the 3D look of the carved talla): the sprite lifts toward the visitor with layered shadows and a
+   slight rotation of its own axis. Transform + filter only, one short transition, feedback within ~100 ms. */
+.kitchen-figure { position: absolute; inset: 0; pointer-events: none; }
+.kitchen-figure img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .45)); transition: transform .18s ease, filter .18s ease; }
+.kitchen-hotspot:hover .kitchen-figure img, .kitchen-hotspot:focus-visible .kitchen-figure img { transform: perspective(300px) rotateX(6deg) scale(1.04); filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .55)); }
+.kitchen-hotspot.is-selected .kitchen-figure img { transform: perspective(300px) rotateX(9deg) scale(1.06); filter: drop-shadow(0 12px 18px rgba(0, 0, 0, .6)); }
+
+/* Reduced motion: the state change stays (the selected carving keeps its relief pose), only the travel is removed. */
+@media (prefers-reduced-motion: reduce) {
+  .kitchen-figure img { transition: none; }
+}
+
+/* The overlay: title, honest empty state (no CMS/admin wording — what belongs here and where everything is) and the
+   always-visible catalogue link (S3). */
+.kitchen-overlay { position: absolute; inset: clamp(16px, 3vh, 36px) 3vw auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 22px; text-shadow: 0 2px 6px #140805; }
+.kitchen-overlay h1 { margin: 0; flex-basis: 100%; font: clamp(30px, 3vw, 52px) Georgia, serif; }
+.kitchen-overlay h1 small { display: block; font: 600 11px ui-monospace, monospace; letter-spacing: .16em; color: #ffdfa2; margin-bottom: 5px; }
+.kitchen-empty, .kitchen-demo-note { margin: 0; font: 600 11px ui-monospace, monospace; letter-spacing: .1em; color: #ffdfa2; }
+.kitchen-catalogue { flex: none; }
+
+@media (max-width: 600px) {
+  /* The carving labels sit under small buttons: let them wrap instead of overflowing the plate. */
+  .kitchen-hotspot .kitchen-label { white-space: normal; text-align: center; }
+  .kitchen-overlay { inset: 22px 18px auto; gap: 8px 14px; }
+}
