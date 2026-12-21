@@ -1,36 +1,93 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# portafolio-personal — "Chiloé en vivo"
 
-## Getting Started
+Personal portfolio of Esteban Leonardo. A Next.js 16 frontend with a live hero inspired by Chiloé: the scene follows the
+real time and weather of Ancud, and each palafito (stilt house) opens a section. All content comes from a Strapi 5 CMS.
 
-First, run the development server:
+| Repository | Role |
+|---|---|
+| `portafolio-personal` (this one) | Next.js frontend (App Router, React 19, Tailwind 4, Zod) |
+| `portafolio-cms` | Strapi 5 + PostgreSQL in Docker: content, uploads, environment matrix |
+| `portafolio-recursos` | Workspace root: the ODD plan, design references and asset sources |
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Requirements
+
+- Node 24. There is no `engines` field; this matches `@types/node` ^24 and the `node:24-alpine` image of the CMS.
+- Docker Desktop, to run the CMS (`portafolio-cms`).
+- Microsoft Edge: Playwright uses the installed Edge (`channel: 'msedge'` in `playwright.config.ts`), so no browser is downloaded.
+
+## Quick start
+
+1. Start the CMS first: `docker compose up -d` in `portafolio-cms` (see its README). Admin at http://localhost:1337/admin.
+2. Install and configure the frontend:
+
+   ```bash
+   npm install
+   cp .env.local.example .env.local   # Windows CMD: copy .env.local.example .env.local
+   ```
+
+   Fill in `.env.local` (see [Environment variables](#environment-variables)).
+3. Run `npm run dev` and open http://localhost:3000.
+
+`next dev` also works without Strapi: in development a failed Strapi request is logged and the page renders without that content.
+
+## Environment variables
+
+Parsed with Zod in `src/lib/env.ts`; an invalid value throws when the module loads.
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `STRAPI_URL` | No | `http://localhost:1337` | Strapi base URL. Also allows its `/uploads/**` images in `next.config.ts`. |
+| `STRAPI_TOKEN` | No | — | Read-only API token (Strapi › Settings › API Tokens). When set it must not be empty. The public routes work without it. |
+| `NEXT_PUBLIC_SITE_URL` | Only when `VERCEL_ENV=production` | `http://localhost:3000` | Public origin (`http`/`https`) for `metadataBase`, canonical URLs, Open Graph, `sitemap.xml` and `robots.txt`. |
+
+`VERCEL_ENV` is set by Vercel; a production deploy without `NEXT_PUBLIC_SITE_URL` fails on purpose. The deployed setup
+(Vercel + Railway + Neon, CMS variables and deploy order) is in `portafolio-cms/docs/env-matrix.md`.
+
+## Scripts
+
+| Script | What it does | Needs |
+|---|---|---|
+| `npm run dev` | `next dev` on http://localhost:3000 | Strapi for real content (optional) |
+| `npm run build` | Production build | Strapi running with the profile published: in production a Strapi failure fails the build |
+| `npm start` | Serves the build (`next start`) | `npm run build` first |
+| `npm run lint` | ESLint, including the type-aware `no-unsafe-*` rules | — |
+| `npm run typecheck` | `tsc --noEmit` | — |
+| `npm test` | Vitest unit tests (`src/**/*.test.ts`) | — |
+| `npm run test:e2e` | Playwright + axe, desktop 1440 px and mobile 390 px | Edge; Strapi with published content for the content tests |
+| `npm run hero:assets` | Rebuilds the hero images in `public/hero/marea/` and the manifest `src/lib/hero-assets.ts` from `scripts/marea/source/` | Edge (bakes tarde/night with WebGL2; `MAREA_BROWSER` picks another Playwright channel) |
+
+`npm run test:e2e` starts `next dev` on `http://127.0.0.1:3000`, or reuses a server already running there. If your own
+dev server runs on `localhost`, the page may not hydrate from the `127.0.0.1` origin: set `baseURL` to
+`http://localhost:3000` in `playwright.config.ts` for that run.
+
+The share image `src/app/opengraph-image.jpg` is regenerated with `node scripts/og-image.mjs`.
+
+## Project map
+
+```text
+src/
+  app/          routes: / (home), /proyectos, /cocina, /api/clima; sitemap, robots, not-found, error, share image
+  components/   hero (scene layers, HUD, water, myths), house panel, console, page sections, layout
+  lib/          Strapi client + Zod schemas, env, Ancud time and weather, hero manifest and logic, kitchen shelf
+  types/        domain types inferred from the schemas
+scripts/        hero-assets.mjs, og-image.mjs, marea/ (bake.mjs, solar.frag, source/ art)
+e2e/            Playwright specs
+docs/plan/      copy of the plan and the ODD notes
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Content notes
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Strapi responses are cached for 60 s (`revalidate: 60` in `src/lib/strapi.ts`); the Open-Meteo weather for 15 min.
+- Kitchen shelf (`/cocina`): set `carving` and `onShelf` on a project in Strapi. The shelf has two places, Trauco
+  (left) and Pincoya (right); a carving claimed twice stays with the first project. `onShelf: false` keeps the
+  assignment without showing it. Camahueto has no place until the plate is repainted: its project stays in the catalogue.
+- The hero illustration is credited in the site as generated with AI and edited by Esteban Leonardo; the weather
+  credits Open-Meteo (CC BY 4.0).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Plan and workflow
 
-## Learn More
+- The plan lives in the `portafolio-recursos` workspace (`odd/tasks/`); `docs/plan/` holds a copy.
+- One branch per stage, cut from an up-to-date `main`; the agent pushes and opens the PR, the owner reviews and merges
+  before the next stage starts.
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Coding rules for contributors and agents: [AGENTS.md](AGENTS.md).
