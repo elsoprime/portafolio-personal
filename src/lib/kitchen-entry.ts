@@ -1,12 +1,17 @@
+import type { HouseIndex } from '@/types/hero';
+
 /**
  * Entering the kitchen (L6): clicking the red house zooms toward it and then navigates to `/cocina`. The other houses
  * keep their panel; so does an explicit project (`abrir <proyecto>`), which opens that object in the Proyectos panel.
  */
 export const KITCHEN_PATH = '/cocina';
 
+/** The red house (Proyectos, the first of the pier): its interior is the kitchen route. */
+export const KITCHEN_HOUSE: HouseIndex = 0;
+
 /** True when entering this house (from the pier) takes the visitor to the kitchen route instead of opening a panel. */
 export function opensKitchen(house: number, project: string | null): boolean {
-  return house === 0 && project === null;
+  return house === KITCHEN_HOUSE && project === null;
 }
 
 const RETURN_KEY = 'marea:cocina-return';

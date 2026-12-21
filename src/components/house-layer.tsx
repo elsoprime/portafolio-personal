@@ -8,7 +8,7 @@ import { useAfterPaint } from '@/components/use-after-paint';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { HERO_ASSETS } from '@/lib/hero-assets';
 import { houseZoom } from '@/lib/house-zoom';
-import { KITCHEN_PATH, opensKitchen, takeKitchenReturn } from '@/lib/kitchen-entry';
+import { KITCHEN_HOUSE, KITCHEN_PATH, opensKitchen, takeKitchenReturn } from '@/lib/kitchen-entry';
 import type { HousePanel } from '@/types/house';
 
 /** The panel is its own chunk: it is fetched after first paint, so the first JavaScript only carries this small layer. */
@@ -17,7 +17,7 @@ const HousePanelView = dynamic(() => import('@/components/house-panel').then((mo
 /** How long the picture zooms before the panel opens (the CSS transition is a little longer, so it settles under the panel). */
 const ENTER_MS = 600;
 
-/** With the kitchen as destination, the picture fades to the scene's dark this long before the navigation (the CSS transition of `html[data-kitchen-leaving]` is a little shorter). */
+/** With the kitchen as destination, the picture fades to the scene's dark this long before the navigation (the same 300 ms as the CSS transition of `html[data-kitchen-leaving]`). */
 const CURTAIN_MS = 300;
 
 /** If the kitchen has not replaced the pier this long after the navigation started (offline, a failed request), the curtain lifts and the house is left. */
@@ -36,7 +36,7 @@ function focusOpener(opener: HTMLElement | null, house: number): void {
  *  - `data-house` and the zoom variables on `.hero` (the stylesheet zooms the picture toward the house, hides the labels and the copy);
  *  - once the zoom has run (at once with reduced motion, which does not zoom at all) the panel opens as a dialog;
  *  - the page behind does not scroll while the panel is open; Esc backs out one step; focus goes back to the opener on exit;
- *  - the red house (0) has the kitchen as its interior: after the zoom the picture fades out and the page navigates to `/cocina`
+ *  - the red house (`KITCHEN_HOUSE`) has the kitchen as its interior: after the zoom the picture fades out and the page navigates to `/cocina`
  *    (at once with reduced motion); the other houses open their panel;
  *  - `?casa=1..4` (parsed with Zod, loaded only when the URL has it) enters that house after hydration.
  */
@@ -66,7 +66,7 @@ export function HouseLayer({ panels }: { panels: readonly HousePanel[] }) {
     } catch {
       // Storage blocked: nothing to restore.
     }
-    if (marked) focusOpener(null, 0);
+    if (marked) focusOpener(null, KITCHEN_HOUSE);
   }, []);
 
   // Leaving the page for the kitchen: the store must not keep the house entered (the pier is a fresh page on the way back).

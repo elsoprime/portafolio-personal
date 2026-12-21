@@ -1,7 +1,8 @@
 /* La cocina sureña (S1–S4): the scene the /cocina route mounts full-size. Same palette, fonts and pills as globals.css.
    Geometry (interior-lab/room.css): the stage always keeps the plate's 1672/941 aspect ratio, so the hotspots (percent
    of the stage) sit over the painted carvings at any viewport. Narrow screens: the stage is as tall as the screen and
-   pans horizontally (the component scrolls it to the shelf). Aspect >= 13/10: the stage fits the width, centred. */
+   pans horizontally (the component scrolls it to the shelf). Aspect >= 13/10: the stage fits the width, centred.
+   Aspect >= 19/10: the stage width is capped at 190svh. */
 .kitchen-scene { position: relative; height: 100svh; width: 100%; overflow: hidden; background: #110e10; color: #ffedd3; animation: kitchen-in .5s ease both; }
 .kitchen-world, .kitchen-pan { position: absolute; inset: 0; }
 .kitchen-pan { overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
@@ -12,6 +13,8 @@
   .kitchen-pan { overflow: clip; }
   .kitchen-stage { width: 100%; height: auto; top: 50%; translate: 0 -50%; }
 }
+/* From 19/10 the stage stops at 190svh wide, so its height stays <= ~107svh (190 x 941/1672) and very wide screens do not
+   crop the plate top and bottom (dark bands on the sides instead). At exactly 19/10, 100vw = 190svh: no jump. */
 @media (min-aspect-ratio: 19/10) {
   .kitchen-stage { width: 190svh; }
 }
@@ -23,17 +26,14 @@
 /* Hotspots: transparent buttons over the painted carvings, the interior-lab geometry (room.css). Only the lift effect, the
    ember and «Ver» are painted. Only assigned-and-on-shelf projects get one; an empty repisa has none (S4). The wide invisible hit box
    keeps a touch target near 44px even on a phone, where the carving itself is ~36px. */
-.kitchen-hotspot { position: absolute; top: 16%; width: 9.2%; height: 23%; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
-.kitchen-hotspot[data-carving='trauco'] { left: 76.9%; }
-.kitchen-hotspot[data-carving='pincoya'] { left: 87.3%; }
+.kitchen-hotspot { --hx: 76.9; --hw: 9.2; --hy: 16; --hh: 23; position: absolute; left: calc(var(--hx) * 1%); top: calc(var(--hy) * 1%); width: calc(var(--hw) * 1%); height: calc(var(--hh) * 1%); min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.kitchen-hotspot[data-carving='pincoya'] { --hx: 87.3; }
 .kitchen-hotspot:focus-visible { outline: 3px solid #fff4ae; outline-offset: 2px; border-radius: 12px; }
 
 /* S2/S5 — the painted carving of the plate lifts toward the viewer. .kitchen-lift-art shows the same plate region as the
-   stage (same image; size and position derive from the hotspot's own box via --hx/--hw/--hy/--hh, which mirror the
-   left/width/top/height above), so its pixels coincide with the plate; a soft elliptical mask feathers the cut. Idle it
-   is invisible (identical pixels). */
-.kitchen-hotspot { --hx: 76.9; --hw: 9.2; --hy: 16; --hh: 23; perspective: 500px; }
-.kitchen-hotspot[data-carving='pincoya'] { --hx: 87.3; }
+   stage (same image; size and position derive from the same --hx/--hw/--hy/--hh that place the hotspot above), so its
+   pixels coincide with the plate; a soft elliptical mask feathers the cut. Idle it is invisible (identical pixels). */
+.kitchen-hotspot { perspective: 500px; }
 .kitchen-lift { position: absolute; inset: 0; pointer-events: none; opacity: 0; transform-origin: 50% 90%; transition: transform .32s ease, opacity .26s ease, filter .32s ease; }
 .kitchen-lift-art { position: absolute; inset: 0; background: url('/interior/cocina-1672.webp') no-repeat; background-size: calc(10000% / var(--hw)) calc(10000% / var(--hh)); background-position: calc(var(--hx) / (100 - var(--hw)) * 100%) calc(var(--hy) / (100 - var(--hh)) * 100%); -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 52%, #000 55%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 52%, #000 55%, transparent 100%); }
 .kitchen-hotspot:hover .kitchen-lift, .kitchen-hotspot:focus-visible .kitchen-lift, .kitchen-hotspot.is-selected .kitchen-lift { opacity: 1; transform: translateY(-1%) translateZ(8px) scale(1.025); filter: drop-shadow(0 0 4px rgba(255, 176, 80, .45)) drop-shadow(0 3px 5px rgba(0, 0, 0, .35)); }

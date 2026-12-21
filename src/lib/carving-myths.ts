@@ -1,5 +1,8 @@
 import type { Carving } from '@/types/content';
 
+/** The display name of each carving: the hotspot's accessible name and the ficha's eyebrow and myth heading. */
+export const CARVING_NAMES: Record<Carving, string> = { trauco: 'Trauco', pincoya: 'Pincoya', camahueto: 'Camahueto' };
+
 /**
  * S6–S7: the mythological description of each figure, shown in its ficha beside the project. One text per carving of
  * the CMS: a new carving without its text fails the typecheck. Draft texts, reviewed by the owner (L12).

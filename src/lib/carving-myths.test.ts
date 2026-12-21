@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARVING_MYTHS } from './carving-myths';
+import { CARVING_MYTHS, CARVING_NAMES } from './carving-myths';
 
 /** S7: the mythological description of each figure, shown in its ficha (S6). Verbatim texts, reviewed by the owner. */
 describe('CARVING_MYTHS', () => {
@@ -23,5 +23,12 @@ describe('CARVING_MYTHS', () => {
 
   it('covers exactly the three carvings', () => {
     expect(Object.keys(CARVING_MYTHS).sort()).toEqual(['camahueto', 'pincoya', 'trauco']);
+  });
+});
+
+/** The display name of each carving: the hotspot's accessible name and the ficha's eyebrow and myth heading. */
+describe('CARVING_NAMES', () => {
+  it('names each carving', () => {
+    expect(CARVING_NAMES).toEqual({ trauco: 'Trauco', pincoya: 'Pincoya', camahueto: 'Camahueto' });
   });
 });

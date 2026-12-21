@@ -83,7 +83,8 @@ test.describe('house panel', () => {
 
   test('?casa=3 opens Galería on load; an invalid value is ignored', async ({ page }) => {
     await page.goto('/?casa=3');
-    await expect(page.getByRole('dialog', { name: 'Galería' })).toBeVisible();
+    // Generous: in the dev server the lazy panel chunk may still be compiling the first time.
+    await expect(page.getByRole('dialog', { name: 'Galería' })).toBeVisible({ timeout: 30_000 });
     await page.goto('/?casa=9');
     await expect(page.locator('#hero .hotspot').first()).toBeVisible();
     await page.waitForTimeout(1500);

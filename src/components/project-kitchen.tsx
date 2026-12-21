@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ProjectFicha } from '@/components/project-ficha';
+import { CARVING_NAMES } from '@/lib/carving-myths';
 import { markKitchenReturn } from '@/lib/kitchen-entry';
-import type { Carving } from '@/types/content';
 import type { ProjectObject } from '@/types/house';
 import { shelfForPanel } from '@/lib/project-shelf';
 import './project-kitchen.css';
@@ -22,9 +22,6 @@ import './project-kitchen.css';
  * percent of the stage, sit over the painted carvings at any viewport. Narrow screens pan horizontally, with the shelf
  * in view by default. Decorative artwork is `aria-hidden`; every figure is named by its visually hidden text («Figura: Proyecto»).
  */
-
-/** The name of each talla, for the accessible name of its hotspot. */
-const CARVING_LABEL: Record<Carving, string> = { trauco: 'Trauco', pincoya: 'Pincoya', camahueto: 'Camahueto' };
 
 function CarvingHotspot({ project, selected, onSelect }: { project: ProjectObject; selected: boolean; onSelect: (project: ProjectObject, opener: HTMLButtonElement) => void }) {
   if (project.carving === null) return null;
@@ -45,7 +42,7 @@ function CarvingHotspot({ project, selected, onSelect }: { project: ProjectObjec
       {/* Ember at the base of the carving (pulses slowly) and the «Ver» tag; the project name is not painted on the shelf. */}
       <span className='kitchen-ember' aria-hidden='true' />
       <span className='kitchen-ver' aria-hidden='true'>Ver</span>
-      <span className='sr-only'>{`${CARVING_LABEL[project.carving]}: ${project.title}`}</span>
+      <span className='sr-only'>{`${CARVING_NAMES[project.carving]}: ${project.title}`}</span>
     </button>
   );
 }

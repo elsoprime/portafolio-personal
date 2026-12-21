@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { KITCHEN_PATH, markKitchenReturn, opensKitchen, takeKitchenReturn } from '@/lib/kitchen-entry';
+import { KITCHEN_HOUSE, KITCHEN_PATH, markKitchenReturn, opensKitchen, takeKitchenReturn } from '@/lib/kitchen-entry';
 
 describe('opensKitchen', () => {
   it('only the red house, entered without a specific project, goes to the kitchen route', () => {
     expect(KITCHEN_PATH).toBe('/cocina');
-    expect(opensKitchen(0, null)).toBe(true);
-    expect(opensKitchen(0, 'prototipo-saas-multi-tenant')).toBe(false);
+    // The red house is the first house of the pier (Proyectos).
+    expect(KITCHEN_HOUSE).toBe(0);
+    expect(opensKitchen(KITCHEN_HOUSE, null)).toBe(true);
+    expect(opensKitchen(KITCHEN_HOUSE, 'prototipo-saas-multi-tenant')).toBe(false);
     for (const index of [1, 2, 3]) expect(opensKitchen(index, null)).toBe(false);
   });
 });
