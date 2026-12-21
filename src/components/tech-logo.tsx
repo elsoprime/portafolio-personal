@@ -1,11 +1,11 @@
-import { Code2 } from 'lucide-react';
+import { CodeIcon } from '@/components/code-icon';
 import { getTechBrand } from '@/lib/tech-brands';
 
 export function TechLogo({ name }: { name: string }) {
   const brand = getTechBrand(name);
 
   if (!brand) {
-    return <Code2 className='ti' aria-hidden='true' style={{ fill: 'none' }} />;
+    return <CodeIcon />;
   }
 
   return (

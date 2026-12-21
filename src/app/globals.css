@@ -244,8 +244,10 @@ img { max-width: 100%; }
 .myth-cast .myth-invunche { background-image: url(/hero/marea/invunche.webp); background-image: image-set(url(/hero/marea/invunche.avif) type('image/avif'), url(/hero/marea/invunche.webp) type('image/webp')); }
 .myth-cast .islet { background-image: url(/hero/marea/islotes.webp); background-image: image-set(url(/hero/marea/islotes.avif) type('image/avif'), url(/hero/marea/islotes.webp) type('image/webp')); }
 .hero-scrim { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(90deg, color-mix(in srgb, var(--bg) 82%, transparent) 0%, color-mix(in srgb, var(--bg) 50%, transparent) 36%, transparent 56%); mask-image: linear-gradient(to bottom, black 0%, black 50%, transparent 62%); -webkit-mask-image: linear-gradient(to bottom, black 0%, black 50%, transparent 62%); }
-.hero-fade { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
-.hero-copy { position: absolute; left: 40px; top: 96px; width: min(720px, 52vw); pointer-events: auto; }
+/* Above the house hotspots (.labels, z-index 6) where a house box reaches the copy: only the copy's links and buttons take the pointer, the text lets it through to the house. */
+.hero-fade { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+.hero-copy { position: absolute; left: 40px; top: 96px; width: min(720px, 52vw); }
+.hero-copy :is(a, button) { pointer-events: auto; }
 .load-in { animation: fadeUp .8s var(--ease) calc(.15s + var(--d, 0) * .09s) backwards; }
 @keyframes fadeUp { from { opacity: 0; translate: 0 22px; } }
 .kicker { margin: 0 0 14px; font: 14px var(--font-mono), ui-monospace, monospace; color: var(--accent-text); }

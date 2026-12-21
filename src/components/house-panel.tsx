@@ -137,19 +137,17 @@ export function HousePanelView({ panels, panel, project, onLeave }: Props) {
     if (next) enterHouse(next.index);
   };
 
+  // Every Tab inside the panel is moved here, not by the browser: Safari/WebKit skips links on Tab by default, so it stepped
+  // past the last button out of the dialog (and never reached the GitHub link). From the heading, Tab goes to the first control.
   const trapTab = (event: React.KeyboardEvent): void => {
     if (event.key !== 'Tab') return;
-    const items = [...(rootRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (!first || !last) return;
-    if (event.shiftKey && (document.activeElement === first || document.activeElement === headingRef.current)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+    const items = [...(rootRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter((item) => item.getClientRects().length > 0);
+    if (items.length === 0) return;
+    event.preventDefault();
+    const current = items.findIndex((item) => item === document.activeElement);
+    const step = event.shiftKey ? -1 : 1;
+    const next = current === -1 ? (event.shiftKey ? items.length - 1 : 0) : (current + step + items.length) % items.length;
+    items[next]?.focus();
   };
 
   return createPortal(

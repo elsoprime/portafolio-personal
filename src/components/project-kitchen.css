@@ -18,7 +18,8 @@
 @media (min-aspect-ratio: 19/10) {
   .kitchen-stage { width: 190svh; }
 }
-@keyframes kitchen-in { from { opacity: 0; } to { opacity: 1; } }
+/* Starts at .01, not 0: Chrome does not count content painted fully transparent, and the compositor-run fade never repaints, so the page had no FCP. */
+@keyframes kitchen-in { from { opacity: .01; } to { opacity: 1; } }
 /* Soft shade under the title and over the floor, as in the lab. */
 .kitchen-world::before, .kitchen-world::after { content: ''; position: absolute; inset: 0 0 auto; height: 20%; pointer-events: none; z-index: 1; background: linear-gradient(#080811a6, transparent); }
 .kitchen-world::after { top: auto; bottom: 0; transform: rotate(180deg); height: 13%; }
