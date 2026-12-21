@@ -1,0 +1,45 @@
+/* The ficha of a talla (S1, S2): a modal over the kitchen scene. Same palette as the scene; the project content inside
+   (.object-preview, .mini, .tech…) is the house panel's own markup and styles. */
+.ficha-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: #070911c9; animation: ficha-in .25s ease both; }
+.ficha { display: flex; flex-direction: column; width: min(960px, 100%); max-height: 100%; overflow: hidden; border-radius: 18px; border: 1px solid #926038; background: radial-gradient(ellipse at 20% 30%, #433224, #191519 64%); color: #ffedd3; }
+.ficha-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 18px 22px 8px; }
+.ficha-head .eyebrow { margin: 0 0 4px; font: 600 11px ui-monospace, monospace; letter-spacing: .16em; color: #ffdfa2; text-transform: uppercase; }
+.ficha-head h2 { margin: 0; font: clamp(24px, 3vw, 36px) Georgia, serif; }
+.ficha-head h2:focus-visible { outline: 3px solid #fff4ae; outline-offset: 3px; border-radius: 6px; }
+.ficha-head .pill { white-space: nowrap; flex: none; }
+.ficha-grid { display: grid; grid-template-columns: minmax(220px, 38%) 1fr; gap: 8px 22px; min-height: 0; padding: 0 22px 22px; flex: 1; }
+.ficha-body { min-height: 0; overflow: auto; padding-right: 6px; }
+.ficha-body:focus-visible { outline: 3px solid #fff4ae; outline-offset: 2px; border-radius: 8px; }
+.ficha-body p { color: #decab5; line-height: 1.6; }
+
+/* S6–S7 — the figure side: the carving and its mythological description, set apart from the project beside it. */
+.ficha-carving { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: auto; padding-right: 18px; border-right: 1px solid #92603866; }
+.ficha-myth { padding-top: 12px; border-top: 1px solid #92603866; }
+.ficha-myth h3 { margin: 0 0 6px; font: 600 11px ui-monospace, monospace; letter-spacing: .16em; color: #ffdfa2; text-transform: uppercase; }
+.ficha-myth p { margin: 0; font: italic 15px/1.6 Georgia, serif; color: #decab5; }
+
+/* S2 — the simulated 3D relief: perspective on the stage, rotateX/rotateY on the figure (variables written by the
+   component), and a shadow layer of its own that slides differently. Transform + opacity only. */
+.ficha-stage { --rx: 0deg; --ry: 0deg; --sx: 0px; --sy: 10px; display: grid; place-items: center; perspective: 900px; min-height: 0; }
+.ficha-figure { position: relative; display: block; width: min(300px, 100%); aspect-ratio: 440 / 489; max-height: 52vh; padding: 0; border: 0; background: none; cursor: grab; transform-style: preserve-3d; transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .14s ease-out; touch-action: manipulation; }
+.ficha-figure:focus-visible { outline: 3px solid #fff4ae; outline-offset: 6px; border-radius: 14px; }
+.ficha-figure img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; user-select: none; pointer-events: none; }
+.ficha-sprite { transform: translateZ(36px); }
+.ficha-shadow { filter: brightness(0) blur(9px); opacity: .5; transform: translate3d(var(--sx), var(--sy), -8px) scale(.96); transition: transform .22s ease-out; }
+
+/* Reduced motion: the posed figure stays (the relief), nothing moves. */
+@media (prefers-reduced-motion: reduce) {
+  .ficha-figure, .ficha-shadow, .ficha-backdrop { transition: none; animation: none; }
+  .ficha-figure { cursor: default; }
+}
+@keyframes ficha-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (max-width: 700px) {
+  .ficha-backdrop { padding: 8px; }
+  .ficha-head { padding: 14px 16px 6px; }
+  .ficha-grid { grid-template-columns: 1fr; padding: 0 16px 16px; overflow: auto; }
+  .ficha-figure { width: min(150px, 100%); max-height: 24vh; }
+  .ficha-carving { overflow: visible; padding-right: 0; border-right: 0; padding-bottom: 12px; border-bottom: 1px solid #92603866; }
+  .ficha-myth p { font-size: 14px; }
+  .ficha-body { overflow: visible; }
+}

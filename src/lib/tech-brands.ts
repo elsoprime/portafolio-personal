@@ -12,6 +12,7 @@ import {
   siNestjs,
   siNextdotjs,
   siNodedotjs,
+  siOpenjdk,
   siPostgresql,
   siPython,
   siReact,
@@ -21,6 +22,8 @@ import {
   siTailwindcss,
   siTypescript,
   siVuedotjs,
+  siWebgl,
+  siWordpress,
   type SimpleIcon,
 } from 'simple-icons';
 
@@ -28,6 +31,8 @@ type TechBrand = {
   path: string;
   hex: string;
   title: string;
+  /** CSS color for the glyph: the brand hex, or the theme text color when the brand is black. */
+  color: string;
 };
 
 const techBrandMap: Record<string, SimpleIcon> = {
@@ -59,6 +64,14 @@ const techBrandMap: Record<string, SimpleIcon> = {
   python: siPython,
   cpp: siCplusplus,
   cplusplus: siCplusplus,
+  wordpress: siWordpress,
+  java: siOpenjdk,
+  webgl: siWebgl,
+};
+
+// Brand colors the artboard overrides (simple-icons ships OpenJDK in black).
+const brandColorOverrides: Record<string, string> = {
+  java: '#E76F00',
 };
 
 const techAliases: Record<string, string> = {
@@ -92,6 +105,8 @@ const techAliases: Record<string, string> = {
   cplus: 'cplusplus',
   cplusplus: 'cplusplus',
   cpp: 'cplusplus',
+  wp: 'wordpress',
+  openjdk: 'java',
 };
 
 function normalizeTechName(value: string): string {
@@ -142,5 +157,6 @@ export function getTechBrand(name: string): TechBrand | null {
     path: icon.path,
     hex: icon.hex,
     title: icon.title,
+    color: brandColorOverrides[key] ?? (icon.hex === '000000' ? 'var(--text-strong)' : `#${icon.hex}`),
   };
 }

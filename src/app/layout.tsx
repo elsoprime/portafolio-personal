@@ -1,7 +1,7 @@
-﻿import type { Metadata } from 'next';
+import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono, Space_Grotesk } from 'next/font/google';
-import { PageTransition } from '@/components/motion/page-transition';
-import { ThemeProvider } from '@/components/providers/theme-provider';
+import { env } from '@/lib/env';
+import { SITE_DESCRIPTION, SITE_NAME, SITE_ROLE } from '@/lib/site';
 import './globals.css';
 
 const fontDisplay = Space_Grotesk({
@@ -22,11 +22,21 @@ const fontMono = JetBrains_Mono({
   weight: ['400', '700'],
   subsets: ['latin'],
   display: 'swap',
+  // Mono text is below the fold or in the console: its font must not compete with the LCP image on a slow connection.
+  preload: false,
 });
 
+const DEFAULT_TITLE = `${SITE_NAME} · ${SITE_ROLE}`;
+
+// The share image is app/opengraph-image.jpg (D21); Twitter falls back to it, so there is no twitter-image file.
+// Open Graph and Twitter titles and descriptions are left out: Next fills them from each page's own title and description.
 export const metadata: Metadata = {
-  title: 'Portafolio Personal',
-  description: 'Portafolio Full-Stack con estetica terminal organico',
+  metadataBase: new URL(env.NEXT_PUBLIC_SITE_URL),
+  title: { default: DEFAULT_TITLE, template: `%s · ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  alternates: { canonical: '/' },
+  openGraph: { type: 'website', locale: 'es_CL', siteName: SITE_NAME },
+  twitter: { card: 'summary_large_image' },
 };
 
 export default function RootLayout({
@@ -37,19 +47,9 @@ export default function RootLayout({
   return (
     <html
       lang='es'
-      suppressHydrationWarning
-      className={`${fontDisplay.variable} ${fontBody.variable} ${fontMono.variable} h-full antialiased`}
+      className={`${fontDisplay.variable} ${fontBody.variable} ${fontMono.variable}`}
     >
-      <body className='min-h-full flex flex-col'>
-        <ThemeProvider
-          attribute='data-theme'
-          defaultTheme='dark'
-          enableSystem
-          disableTransitionOnChange
-        >
-          <PageTransition>{children}</PageTransition>
-        </ThemeProvider>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

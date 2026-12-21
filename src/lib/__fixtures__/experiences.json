@@ -1,0 +1,18 @@
+{
+  "data": [
+    {
+      "id": 1,
+      "documentId": "expdoc0000000000000000001",
+      "company": "Empresa Ejemplo",
+      "role": "Desarrollador Full Stack",
+      "startDate": "2024-03-01",
+      "endDate": null,
+      "description": "Trabajo de ejemplo para el fixture.",
+      "tech": ["Next.js", "Node.js"],
+      "createdAt": "2026-12-20T03:58:14.269Z",
+      "updatedAt": "2026-12-20T03:58:14.269Z",
+      "logo": null
+    }
+  ],
+  "meta": { "pagination": { "page": 1, "pageSize": 25, "pageCount": 1, "total": 1 } }
+}

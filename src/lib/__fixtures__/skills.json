@@ -1,0 +1,16 @@
+{
+  "data": [
+    {
+      "id": 1,
+      "documentId": "skilldoc000000000000000001",
+      "name": "TypeScript",
+      "icon": null,
+      "category": "frontend",
+      "level": "intermediate",
+      "order": 0,
+      "createdAt": "2026-12-20T03:58:14.269Z",
+      "updatedAt": "2026-12-20T03:58:14.269Z"
+    }
+  ],
+  "meta": { "pagination": { "page": 1, "pageSize": 25, "pageCount": 1, "total": 1 } }
+}

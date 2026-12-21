@@ -1,0 +1,103 @@
+{
+  "data": [
+    {
+      "id": 1,
+      "documentId": "za7rinluvfpo68ycttvbdbx5",
+      "title": "Prototipo SaaS multi-tenant",
+      "slug": "prototipo-saas-multi-tenant",
+      "excerpt": "Inventario, gastos, CRM y RR.HH. para varias organizaciones. Frontend y API por separado.",
+      "description": "Varias organizaciones en una misma plataforma, cada una con sus datos aislados. El frontend y la API viven en repositorios separados y comparten un contrato OpenAPI.\n\nAPI REST: https://github.com/elsoprime/API-REST-STACK-NODE",
+      "tech": [
+        "Next.js",
+        "TypeScript",
+        "Node.js",
+        "MongoDB"
+      ],
+      "category": "internal_system",
+      "tags": [
+        "saas",
+        "multi-tenant",
+        "prototipo"
+      ],
+      "github": "https://github.com/elsoprime/FRONTEND-STACK-NEXT-TAILWIND",
+      "live": null,
+      "featured": true,
+      "order": 1,
+      "artifact": "libro",
+      "objectName": "Libro de registros",
+      "createdAt": "2026-12-20T03:58:14.269Z",
+      "updatedAt": "2026-12-20T03:58:14.269Z",
+      "publishedAt": "2026-12-20T03:58:14.269Z",
+      "thumbnail": null,
+      "preview": null
+    },
+    {
+      "id": 2,
+      "documentId": "isxevxfwbnpu897pyr92ge71",
+      "title": "Selgesur, sitio web empresarial",
+      "slug": "selgesur-sitio-web-empresarial",
+      "excerpt": "Astro en la presentación, WordPress como CMS headless.",
+      "description": "Astro genera la presentación; WordPress funciona solo como fuente de contenido, así el diseño y la edición evolucionan por separado.",
+      "tech": [
+        "Astro",
+        "Tailwind CSS",
+        "WordPress"
+      ],
+      "category": "website",
+      "tags": [
+        "web",
+        "cms-headless",
+        "prototipo"
+      ],
+      "github": "https://github.com/elsoprime/Portal-Web-ASTRO---Selgesur",
+      "live": null,
+      "featured": false,
+      "order": 2,
+      "artifact": "diario",
+      "objectName": "El diario",
+      "createdAt": "2026-12-20T03:58:14.274Z",
+      "updatedAt": "2026-12-20T03:58:14.274Z",
+      "publishedAt": "2026-12-20T03:58:14.274Z",
+      "thumbnail": null,
+      "preview": null
+    },
+    {
+      "id": 3,
+      "documentId": "vta81lckrl2lfqoqlz8d7kkf",
+      "title": "Este portafolio",
+      "slug": "este-portafolio",
+      "excerpt": "Contenido desde Strapi y este muelle en WebGL.",
+      "description": "El muelle que estás recorriendo, en miniatura: escena 3D con three.js, hora real de Ancud y contenido editable desde Strapi.",
+      "tech": [
+        "Next.js",
+        "Strapi",
+        "WebGL"
+      ],
+      "category": "website",
+      "tags": [
+        "web",
+        "webgl",
+        "en-construccion"
+      ],
+      "github": null,
+      "live": null,
+      "featured": false,
+      "order": 3,
+      "artifact": "botella",
+      "objectName": "Muelle en una botella",
+      "createdAt": "2026-12-20T03:58:14.278Z",
+      "updatedAt": "2026-12-20T03:58:14.278Z",
+      "publishedAt": "2026-12-20T03:58:14.278Z",
+      "thumbnail": null,
+      "preview": null
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "page": 1,
+      "pageSize": 25,
+      "pageCount": 1,
+      "total": 3
+    }
+  }
+}

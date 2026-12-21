@@ -1,0 +1,193 @@
+#!/usr/bin/env node
+/**
+ * Hero asset pipeline (MAREA): the owner's source art -> optimized AVIF + WebP in public/hero/marea/ and the manifest
+ * src/lib/hero-assets.ts (sizes and house boxes in source-pixel space).
+ *
+ *   npm run hero:assets
+ *
+ * Inputs (committed, scripts/marea/source/): day.webp (1921 x 819 illustration, generated with AI and edited by the
+ * owner, D10), and the owner's lab sprites (D8, S17): lancha-0/1.webp and caleuche.webp (boats), corcovado.webp, islotes.webp and
+ * the five night figures brujo, voladora, pincoya, trauco and invunche (.webp, 216 x 240).
+ * tarde and night are not stored: they are baked here from day.webp with scripts/marea/solar.frag (a headless browser
+ * runs the shader once per phase), so the pipeline reproduces them and the halo fix is part of the source.
+ *
+ * Outputs: <phase>-<width>.webp for day, tarde, night at 960 and 1921 px wide; every sprite as <name>.avif at its
+ * native size (never downscaled) plus the lab's own <name>.webp copied byte for byte as the fallback (CSS image-set() and <picture>).
+ * The folder is wiped first, and so are the earlier Blender layers that sat directly in public/hero/ (plate-*, front-*, windows-*).
+ */
+import { copyFile, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+import { bakePhases, SOURCE_DIR } from './marea/bake.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const HERO_DIR = path.join(ROOT, 'public', 'hero');
+const OUT_DIR = path.join(HERO_DIR, 'marea');
+const MANIFEST = path.join(ROOT, 'src', 'lib', 'hero-assets.ts');
+
+const PHASES = ['day', 'tarde', 'night'];
+/** The picture is 1921 px wide: one wider is never made (no upscaling); 960 is for phones at 1x and small screens. */
+const WIDTHS = [960, 1921];
+/**
+ * Detail parity with the lab (S16, S17). The backgrounds are painterly texture, and WebP q80 keeps it better than AVIF per byte: over the houses
+ * it keeps 99 % of the source's Laplacian variance and gradient (AVIF q65 4:2:0 kept 91 %, AVIF q90 4:4:4 98 % at twice the bytes: day 384 KB
+ * against 188 KB, and +2.2 s of mobile Slow 4G LCP). On screen at 1440 px the two are within 1 % of each other. So the backgrounds are WebP only;
+ * the small sprites below stay AVIF (+ the lab's WebP) at q90, where the bytes are negligible.
+ */
+/** Night is dark and WebP bands its shadows at q80 (SSIM over the houses 0.957), so it takes q90 (0.979, like the AVIF q65 it replaces); day and tarde are 0.983 and 0.978 at q80. */
+const WEBP_QUALITY = { day: 80, tarde: 80, night: 90 };
+/** Sprites keep their native size at the same quality: a 2x crop is indistinguishable from the lab's WebP (SSIM >= 0.998). */
+const SPRITE_AVIF = { quality: 90, effort: 6, chromaSubsampling: '4:4:4' };
+const BOATS = ['lancha-0', 'lancha-1', 'caleuche'];
+const MYTH_SPRITES = ['corcovado', 'islotes', 'brujo', 'voladora', 'pincoya', 'trauco', 'invunche'];
+
+/**
+ * The four houses (Proyectos, Sobre mí, Galería, Contacto), left to right, in source pixels. Measured on day.webp: the
+ * owner's boxes (41.5 / 51.15 / 60.8 / 70.45 %, 9.5 % wide, y 42 %, h 33 %) start each box inside its neighbour's side
+ * annex (the red shed ends at x 999, the yellow porch roof at 1179, the green house's side shed starts at 1331), so the
+ * cuts between houses sit where the annexes end and no box covers part of the next house. Top and bottom are the owner's.
+ */
+const HOUSE_CUTS = [797, 995, 1176, 1331, 1537];
+const HOUSE_TOP = 344;
+const HOUSE_BOTTOM = 614;
+const houseBoxes = () => HOUSE_CUTS.slice(0, 4).map((x, i) => ({ x, y: HOUSE_TOP, width: (HOUSE_CUTS[i + 1] ?? x) - x, height: HOUSE_BOTTOM - HOUSE_TOP }));
+
+const rgbaBuffer = (image) => Buffer.from(image.data.buffer, image.data.byteOffset, image.data.length);
+const rawInput = (image) => ({ raw: { width: image.width, height: image.height, channels: 4 } });
+
+async function readDay() {
+  const { data, info } = await sharp(path.join(SOURCE_DIR, 'day.webp')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  return { data: new Uint8Array(data.buffer, data.byteOffset, data.length), width: info.width, height: info.height };
+}
+
+async function writeBackground(name, image, outDir) {
+  const sizes = {};
+  for (const width of WIDTHS) {
+    const height = Math.round((image.height * width) / image.width);
+    const file = `${name}-${width}.webp`;
+    await sharp(rgbaBuffer(image), rawInput(image)).resize(width, height).removeAlpha().webp({ quality: WEBP_QUALITY[name], effort: 6 }).toFile(path.join(outDir, file));
+    sizes[file] = (await stat(path.join(outDir, file))).size;
+  }
+  return sizes;
+}
+
+/** Boats and night sprites: AVIF at native size, and the lab's WebP unchanged next to it for browsers without AVIF (the boats are AVIF only, as before). */
+async function writeSprites(outDir) {
+  const sizes = {};
+  for (const name of [...BOATS, ...MYTH_SPRITES]) {
+    const file = `${name}.avif`;
+    await sharp(path.join(SOURCE_DIR, `${name}.webp`)).avif(SPRITE_AVIF).toFile(path.join(outDir, file));
+    sizes[file] = (await stat(path.join(outDir, file))).size;
+    if (MYTH_SPRITES.includes(name)) {
+      await copyFile(path.join(SOURCE_DIR, `${name}.webp`), path.join(outDir, `${name}.webp`));
+      sizes[`${name}.webp`] = (await stat(path.join(outDir, `${name}.webp`))).size;
+    }
+  }
+  return sizes;
+}
+
+const hex = (r, g, b) => `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+
+/** Average colour of 4 rows at the top (or bottom) edge: the narrow-screen hero continues the picture above and below with it. */
+function edgeColor(image, fromTop) {
+  const sums = [0, 0, 0];
+  const rows = 4;
+  for (let r = 0; r < rows; r++) {
+    const y = fromTop ? r : image.height - 1 - r;
+    for (let x = 0; x < image.width; x++) for (let c = 0; c < 3; c++) sums[c] += image.data[(y * image.width + x) * 4 + c];
+  }
+  const n = rows * image.width;
+  return hex(...sums.map((sum) => Math.round(sum / n)));
+}
+
+/** Share of the picture the hero copy lies over on a wide screen (left, upper part): its brightness decides light or dark text. */
+const COPY_REGION = { x0: 0.145, x1: 0.47, y0: 0.1, y1: 0.57 };
+
+/** Mean luminance (0..1) of the picture under the hero copy. */
+function copyLuma(image) {
+  const [x0, x1] = [COPY_REGION.x0, COPY_REGION.x1].map((f) => Math.round(f * image.width));
+  const [y0, y1] = [COPY_REGION.y0, COPY_REGION.y1].map((f) => Math.round(f * image.height));
+  let sum = 0;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const i = (y * image.width + x) * 4;
+      sum += 0.2126 * image.data[i] + 0.7152 * image.data[i + 1] + 0.0722 * image.data[i + 2];
+    }
+  }
+  return Number((sum / ((x1 - x0) * (y1 - y0) * 255)).toFixed(3));
+}
+
+/**
+ * The row where the sea starts: the biggest jump of the row-average brightness in the middle band of the picture (hills
+ * and shore above, water below). The CSS water shimmer starts here (--hz).
+ */
+function horizonRow(image) {
+  const luminance = (y) => {
+    let sum = 0;
+    for (let x = 0; x < image.width; x++) {
+      const i = (y * image.width + x) * 4;
+      sum += 0.2126 * image.data[i] + 0.7152 * image.data[i + 1] + 0.0722 * image.data[i + 2];
+    }
+    return sum / image.width;
+  };
+  let best = 0;
+  let row = 0;
+  for (let y = Math.round(image.height * 0.5); y < Math.round(image.height * 0.8); y++) {
+    const jump = Math.abs(luminance(y + 1) - luminance(y - 1));
+    if (jump > best) {
+      best = jump;
+      row = y;
+    }
+  }
+  return row;
+}
+
+export async function buildHeroAssets({ outDir = OUT_DIR, manifestFile = MANIFEST, cleanDirs = [outDir, path.dirname(outDir)] } = {}) {
+  await mkdir(outDir, { recursive: true });
+  for (const dir of cleanDirs) for (const entry of await readdir(dir, { withFileTypes: true })) if (entry.isFile() && /\.(avif|webp)$/.test(entry.name)) await rm(path.join(dir, entry.name));
+
+  const day = await readDay();
+  const baked = await bakePhases();
+  const images = { day, ...baked };
+  const bytes = {};
+  const skyTop = {};
+  const seaBottom = {};
+  const copy = {};
+  const horizons = [];
+  for (const phase of PHASES) {
+    const image = images[phase];
+    if (image.width !== day.width || image.height !== day.height) throw new Error(`${phase}: size differs from day.webp`);
+    horizons.push(horizonRow(image));
+    skyTop[phase] = edgeColor(image, true);
+    seaBottom[phase] = edgeColor(image, false);
+    copy[phase] = copyLuma(image);
+    Object.assign(bytes, await writeBackground(phase, image, outDir));
+  }
+  Object.assign(bytes, await writeSprites(outDir));
+
+  const manifest = {
+    width: day.width,
+    height: day.height,
+    widths: WIDTHS,
+    formats: ['webp'],
+    houses: houseBoxes(),
+    // Lowest of the three phases: the sea has started at or above this row in all of them.
+    horizon: Math.max(...horizons),
+    skyTop,
+    seaBottom,
+    copyLuma: copy,
+  };
+  const source = `// Generated by scripts/hero-assets.mjs (npm run hero:assets). Do not edit by hand.\nimport type { HeroAssets } from '@/types/hero';\n\nexport const HERO_ASSETS = ${JSON.stringify(manifest, null, 2)} as const satisfies HeroAssets;\n`;
+  await writeFile(manifestFile, source);
+  return { manifest, bytes };
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const { manifest, bytes } = await buildHeroAssets();
+  const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
+  console.log(`source: ${SOURCE_DIR} (${manifest.width}x${manifest.height}), horizon ${manifest.horizon}`);
+  for (const [file, size] of Object.entries(bytes)) console.log(`${file.padEnd(24)} ${kb(size)}`);
+  console.log(`houses: ${JSON.stringify(manifest.houses)}`);
+}

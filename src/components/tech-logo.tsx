@@ -5,18 +5,12 @@ export function TechLogo({ name }: { name: string }) {
   const brand = getTechBrand(name);
 
   if (!brand) {
-    return <Code2 className='w-4 h-4' />;
+    return <Code2 className='ti' aria-hidden='true' style={{ fill: 'none' }} />;
   }
 
   return (
-    <svg
-      className='w-4 h-4'
-      viewBox='0 0 24 24'
-      role='img'
-      aria-label={brand.title}
-      style={{ color: `#${brand.hex}` }}
-    >
-      <path fill='currentColor' d={brand.path} />
+    <svg className='ti' viewBox='0 0 24 24' aria-hidden='true' focusable='false' style={{ fill: brand.color }}>
+      <path d={brand.path} />
     </svg>
   );
 }

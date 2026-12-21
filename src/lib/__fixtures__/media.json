@@ -1,0 +1,15 @@
+{
+  "id": 11,
+  "documentId": "mediadoc0000000000000001",
+  "name": "captura.png",
+  "alternativeText": null,
+  "width": 1920,
+  "height": 1080,
+  "formats": {
+    "large": { "name": "large_captura.png", "url": "/uploads/large_captura_a1.png", "width": 1000, "height": 563 },
+    "medium": { "name": "medium_captura.png", "url": "/uploads/medium_captura_a1.png", "width": 750, "height": 422 },
+    "small": { "name": "small_captura.png", "url": "/uploads/small_captura_a1.png", "width": 500, "height": 281 },
+    "thumbnail": { "name": "thumbnail_captura.png", "url": "/uploads/thumbnail_captura_a1.png", "width": 245, "height": 138 }
+  },
+  "url": "/uploads/captura_a1.png"
+}

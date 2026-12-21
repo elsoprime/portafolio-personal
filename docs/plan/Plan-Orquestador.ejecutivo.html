@@ -1,0 +1,392 @@
+﻿<!doctype html>
+<html lang='es'>
+<head>
+  <meta charset='utf-8' />
+  <meta name='viewport' content='width=device-width, initial-scale=1' />
+  <title>Plan Orquestador Maestro — Portafolio Personal de Desarrollador - Ejecutivo</title>
+  <style>
+    @page { size: A4; margin: 18mm 16mm; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; color:#1f2937; line-height:1.45; }
+    h1,h2,h3 { color:#0f172a; }
+    h1 { font-size:28px; margin:0 0 8px; }
+    h2 { font-size:20px; border-bottom:1px solid #e5e7eb; padding-bottom:6px; margin-top:20px; }
+    h3 { font-size:16px; margin-top:14px; }
+    p { margin: 6px 0; }
+    ul { margin: 6px 0 10px 20px; }
+    li { margin: 2px 0; }
+    .cover { min-height: 90vh; display:flex; flex-direction:column; justify-content:center; page-break-after:always; }
+    .meta { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:14px; margin-top:16px; }
+    .meta p { margin:4px 0; }
+    .small { color:#64748b; font-size:12px; }
+    .badge { display:inline-block; margin-top:12px; background:#dcfce7; color:#166534; border:1px solid #86efac; border-radius:999px; padding:2px 10px; font-size:12px; }
+    .toc { page-break-after:always; }
+    .toc a { color:#0f172a; text-decoration:none; }
+    table { width:100%; border-collapse:collapse; margin:8px 0 14px; font-size:13px; }
+    th,td { border:1px solid #dbeafe; padding:7px 8px; text-align:left; }
+    th { background:#eff6ff; }
+    hr { border:0; border-top:1px solid #e5e7eb; margin:12px 0; }
+  </style>
+</head>
+<body>
+  <section class='cover'>
+    <h1>Plan Orquestador Maestro — Portafolio Personal de Desarrollador</h1>
+    <p class='small'>Documento ejecutivo para planificación y arranque operativo del proyecto.</p>
+    <div class='meta'>
+      <p><strong>Versión:</strong> 1.4</p>
+      <p><strong>Fecha:</strong> 2026-03-29</p>
+      <p><strong>Estado:</strong> Aprobado para ejecución</p>
+      <p><strong>Modelo orquestador:</strong> Claude Opus (contexto global + ADRs)</p>
+    </div>
+    <span class='badge'>Formato Ejecutivo PDF</span>
+  </section>
+
+  <section class='toc'>
+    <h2>Índice</h2>
+    <ul>
+      <li><a href='#sec-1'>Tabla de Contenidos</a></li>
+<li><a href='#sec-2'>1. Visión del Proyecto</a></li>
+<li><a href='#sec-3'>2. Stack Tecnológico</a></li>
+<li><a href='#sec-4'>3. Arquitectura del Sistema</a></li>
+<li><a href='#sec-5'>4. Sistema Multi-Agente</a></li>
+<li><a href='#sec-6'>5. Secciones del Portafolio</a></li>
+<li><a href='#sec-7'>6. Sistema de Diseño — Terminal Orgánico</a></li>
+<li><a href='#sec-8'>7. Plan de Desarrollo por Fases</a></li>
+<li><a href='#sec-9'>8. Convenciones y Estándares</a></li>
+<li><a href='#sec-10'>9. Protocolo de Calidad (QA Gate)</a></li>
+<li><a href='#sec-11'>10. Decisiones de Arquitectura (ADRs)</a></li>
+<li><a href='#sec-12'>11. Riesgos y Mitigaciones</a></li>
+<li><a href='#sec-13'>12. Próximos Pasos Inmediatos</a></li>
+    </ul>
+
+    <h2>Tabla de Métricas Objetivo</h2>
+    <table>
+      <thead><tr><th>Métrica</th><th>Objetivo</th></tr></thead>
+      <tbody>
+        <tr><td>Lighthouse Performance</td><td>&gt;= 95</td></tr>
+<tr><td>Lighthouse Accessibility</td><td>&gt;= 95</td></tr>
+<tr><td>Lighthouse SEO</td><td>&gt;= 98</td></tr>
+<tr><td>Lighthouse Best Practices</td><td>&gt;= 95</td></tr>
+<tr><td>FCP</td><td>&lt; 1.0s</td></tr>
+<tr><td>LCP</td><td>&lt; 2.5s</td></tr>
+<tr><td>CLS</td><td>&lt; 0.1</td></tr>
+<tr><td>TTI</td><td>&lt; 3.0s</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <hr />
+<h2 id='sec-1'>Tabla de Contenidos</h2>
+<p>1. Visión del Proyecto</p>
+<p>2. Stack Tecnológico</p>
+<p>3. Arquitectura del Sistema</p>
+<p>4. Sistema Multi-Agente</p>
+<p>5. Secciones del Portafolio</p>
+<p>6. Sistema de Diseño — Terminal Orgánico</p>
+<p>7. Plan de Desarrollo por Fases</p>
+<p>8. Convenciones y Estándares</p>
+<p>9. Protocolo de Calidad (QA Gate)</p>
+<p>10. Decisiones de Arquitectura (ADRs)</p>
+<p>11. Riesgos y Mitigaciones</p>
+<p>12. Próximos Pasos Inmediatos</p>
+<hr />
+<h2 id='sec-2'>1. Visión del Proyecto</h2>
+<h3>Objetivo Principal</h3>
+<p>Construir un portafolio personal de alto impacto visual que funcione como carta de presentación profesional Full-Stack, demostrando excelencia técnica y estética en producción.</p>
+<h3>Propuesta de Valor</h3>
+<ul>
+<li>Rendimiento de clase mundial (Lighthouse alto y Core Web Vitals saludables).</li>
+<li>Diseño distintivo “Terminal Orgánico” con identidad visual consistente.</li>
+<li>Contenido dinámico administrado desde un CMS headless (Strapi).</li>
+<li>Flujo modular de ejecución con coordinación multi-agente.</li>
+</ul>
+<h3>KPIs de Éxito</h3>
+<ul>
+<li>Lighthouse Performance &gt;= 95</li>
+<li>Lighthouse Accessibility &gt;= 95</li>
+<li>Lighthouse SEO &gt;= 98</li>
+<li>Lighthouse Best Practices &gt;= 95</li>
+<li>FCP &lt; 1.0s</li>
+<li>LCP &lt; 2.5s</li>
+<li>CLS &lt; 0.1</li>
+<li>TTI &lt; 3.0s</li>
+</ul>
+<hr />
+<h2 id='sec-3'>2. Stack Tecnológico</h2>
+<h3>Frontend</h3>
+<ul>
+<li>Next.js 15 (App Router, RSC, SSR)</li>
+<li>TypeScript en modo strict</li>
+<li>Tailwind CSS v4</li>
+<li>Framer Motion</li>
+<li>GSAP (casos de animación compleja)</li>
+<li>Lenis (smooth scroll)</li>
+</ul>
+<h3>Backend / CMS</h3>
+<ul>
+<li>Strapi 5.x</li>
+<li>REST API como contrato principal de integración</li>
+<li>Admin Panel para gestión editorial</li>
+<li>Roles &amp; Permissions (lectura pública controlada)</li>
+</ul>
+<h3>Base de Datos</h3>
+<ul>
+<li>Desarrollo: PostgreSQL 16 (Docker)</li>
+<li>Producción: Neon PostgreSQL</li>
+</ul>
+<h3>Infraestructura</h3>
+<ul>
+<li>Frontend: Vercel</li>
+<li>CMS: Railway</li>
+<li>CI/CD: GitHub Actions</li>
+<li>Monitoreo: Vercel Analytics + uptime checks</li>
+</ul>
+<hr />
+<h2 id='sec-4'>3. Arquitectura del Sistema</h2>
+<h3>Topología</h3>
+<ul>
+<li>`portafolio-personal` (Next.js) y `portafolio-cms` (Strapi) en repositorios separados.</li>
+<li>Integración frontend -&gt; Strapi vía HTTP REST con token read-only.</li>
+<li>Deploy independiente por servicio.</li>
+</ul>
+<h3>Ambientes</h3>
+<ul>
+<li>**Local:**</li>
+</ul>
+<p>- Frontend: `http://localhost:3000`</p>
+<p>- Strapi: `http://localhost:1337`</p>
+<p>- PostgreSQL: `localhost:5432`</p>
+<p>- pgAdmin: `http://localhost:5050`</p>
+<ul>
+<li>**Producción:**</li>
+</ul>
+<p>- Frontend en Vercel</p>
+<p>- Strapi en Railway</p>
+<p>- PostgreSQL en Neon</p>
+<h3>Variables de Entorno Críticas</h3>
+<ul>
+<li>Frontend: `STRAPI_URL`, `STRAPI_TOKEN`, `NEXT_PUBLIC_SITE_URL`</li>
+<li>CMS: `DATABASE_*`, `JWT_SECRET`, `APP_KEYS`, `API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `NODE_ENV`</li>
+</ul>
+<h3>Criterio de Integración Base</h3>
+<p>El frontend debe poder obtener `200 OK` en `GET /api/projects` desde Strapi antes de iniciar desarrollo de secciones.</p>
+<hr />
+<h2 id='sec-5'>4. Sistema Multi-Agente</h2>
+<h3>Agente 1 — Infraestructura</h3>
+<ul>
+<li>Inicializa repos y ramas.</li>
+<li>Configura base técnica (Next.js, Strapi, Docker, CI).</li>
+<li>Define estándares de entorno y despliegue.</li>
+</ul>
+<h3>Agente 2 — Sistema Visual</h3>
+<ul>
+<li>Implementa tokens, estilos base y componentes UI fundamentales.</li>
+<li>Garantiza coherencia del lenguaje visual.</li>
+</ul>
+<h3>Agente 3 — Secciones</h3>
+<ul>
+<li>Construye Hero, About, Skills, Projects, Experience, Blog y Contact.</li>
+<li>Conecta vistas con datos reales de Strapi.</li>
+</ul>
+<h3>Agente 4 — Animaciones</h3>
+<ul>
+<li>Implementa variantes globales y microinteracciones.</li>
+<li>Optimiza para rendimiento y `prefers-reduced-motion`.</li>
+</ul>
+<h3>Agente 5 — Contenido CMS</h3>
+<ul>
+<li>Modela `Project`, `Post`, `Experience`, `Skill`.</li>
+<li>Define permisos, seeds y contrato estable con frontend.</li>
+</ul>
+<h3>Agente 6 — SEO y Performance</h3>
+<ul>
+<li>Metadata, OG, sitemap, robots, JSON-LD.</li>
+<li>Optimiza imágenes, bundle y métricas de Lighthouse.</li>
+</ul>
+<h3>Agente 7 — QA y Testing</h3>
+<ul>
+<li>Ejecuta gate de calidad (unit, e2e, a11y, performance).</li>
+<li>Bloquea merges que no cumplan umbrales.</li>
+</ul>
+<hr />
+<h2 id='sec-6'>5. Secciones del Portafolio</h2>
+<h3>Home (one-page)</h3>
+<ul>
+<li>Hero</li>
+<li>About</li>
+<li>Skills</li>
+<li>Projects</li>
+<li>Experience</li>
+<li>Blog preview</li>
+<li>Contact</li>
+<li>Footer</li>
+</ul>
+<h3>Subrutas</h3>
+<ul>
+<li>`/proyectos`</li>
+<li>`/proyectos/[slug]`</li>
+<li>`/blog`</li>
+<li>`/blog/[slug]`</li>
+<li>`/api/contact`</li>
+</ul>
+<hr />
+<h2 id='sec-7'>6. Sistema de Diseño — Terminal Orgánico</h2>
+<h3>Concepto</h3>
+<p>“Un terminal que respira”: precisión técnica + calidez visual.</p>
+<h3>Paleta Base</h3>
+<ul>
+<li>`bg`: `#0A0A0F`</li>
+<li>`surface`: `#12121A`</li>
+<li>`surface-hover`: `#1A1A27`</li>
+<li>`primary`: `#7C3AED`</li>
+<li>`primary-light`: `#A78BFA`</li>
+<li>`accent`: `#06D6A0`</li>
+<li>`accent-warm`: `#F97316`</li>
+<li>`text`: `#E2E8F0`</li>
+<li>`muted`: `#64748B`</li>
+<li>`border`: `#1E1E2E`</li>
+</ul>
+<h3>Tipografía</h3>
+<ul>
+<li>Display: Space Grotesk</li>
+<li>Body: Inter</li>
+<li>Mono: JetBrains Mono</li>
+</ul>
+<h3>Principios de UI</h3>
+<ul>
+<li>Contraste alto y jerarquía visual clara.</li>
+<li>Animación útil, no decorativa.</li>
+<li>Responsividad mobile-first.</li>
+<li>Accesibilidad como requisito, no como mejora posterior.</li>
+</ul>
+<hr />
+<h2 id='sec-8'>7. Plan de Desarrollo por Fases</h2>
+<h3>Fase 0 — Setup (Semana 1)</h3>
+<ul>
+<li>Crear repos y estructura base.</li>
+<li>Inicializar Next.js 15 y Strapi 5.</li>
+<li>Configurar Docker Compose en `portafolio-cms`.</li>
+<li>Configurar cliente `lib/strapi.ts`.</li>
+<li>Crear token read-only y CORS.</li>
+</ul>
+<p>**Criterio de salida:** `docker compose up` operativo + `GET /api/projects` responde 200 desde frontend.</p>
+<h3>Fase 1 — Design System (Semanas 2-3)</h3>
+<ul>
+<li>Tokens, componentes base y layout.</li>
+<li>Fuentes y estilos globales.</li>
+</ul>
+<h3>Fase 2 — CMS y Content Types (Semana 3)</h3>
+<ul>
+<li>Modelar `Project`, `Post`, `Experience`, `Skill`.</li>
+<li>Permisos Public solo GET.</li>
+<li>Cargar seed mínimo (3 proyectos, 2 posts).</li>
+</ul>
+<h3>Fase 3 — Secciones (Semanas 4-6)</h3>
+<ul>
+<li>Implementar todas las secciones con datos reales y responsividad completa.</li>
+</ul>
+<h3>Fase 4 — Animaciones (Semanas 5-6)</h3>
+<ul>
+<li>Variantes globales + animaciones por sección.</li>
+<li>Validación de fluidez y degradación accesible.</li>
+</ul>
+<h3>Fase 5 — SEO y Performance (Semana 7)</h3>
+<ul>
+<li>`generateMetadata`, OG dinámicas, sitemap, robots, JSON-LD.</li>
+<li>Optimización de imágenes y análisis de bundle.</li>
+</ul>
+<h3>Fase 6 — QA y Lanzamiento (Semana 8)</h3>
+<ul>
+<li>Unit + E2E + a11y + performance.</li>
+<li>Merge a `main` y despliegue productivo.</li>
+</ul>
+<hr />
+<h2 id='sec-9'>8. Convenciones y Estándares</h2>
+<h3>Branches</h3>
+<ul>
+<li>`main`</li>
+<li>`develop`</li>
+<li>`feature/*`</li>
+<li>`fix/*`</li>
+<li>`chore/*`</li>
+</ul>
+<h3>Commits (Conventional Commits)</h3>
+<ul>
+<li>`feat(...)`</li>
+<li>`fix(...)`</li>
+<li>`chore(...)`</li>
+<li>`docs(...)`</li>
+<li>`test(...)`</li>
+<li>`refactor(...)`</li>
+</ul>
+<h3>Naming</h3>
+<ul>
+<li>Componentes: PascalCase</li>
+<li>Utilities: camelCase</li>
+<li>Rutas: kebab-case</li>
+<li>Variables de entorno: SCREAMING_SNAKE_CASE</li>
+</ul>
+<hr />
+<h2 id='sec-10'>9. Protocolo de Calidad (QA Gate)</h2>
+<h3>Checks Bloqueantes por PR</h3>
+<ul>
+<li>Type-check</li>
+<li>Lint</li>
+<li>Build</li>
+<li>Unit tests (Vitest)</li>
+<li>E2E (Playwright)</li>
+<li>Accessibility checks (axe)</li>
+<li>Lighthouse CI</li>
+</ul>
+<h3>Umbrales</h3>
+<ul>
+<li>Lighthouse Performance &gt;= 95</li>
+<li>Lighthouse Accessibility &gt;= 95</li>
+<li>Lighthouse SEO &gt;= 98</li>
+<li>Cobertura de tests &gt;= 70%</li>
+<li>TypeScript errors = 0</li>
+<li>ESLint errors = 0</li>
+<li>E2E happy path = 100%</li>
+<li>Violaciones críticas de axe = 0</li>
+</ul>
+<hr />
+<h2 id='sec-11'>10. Decisiones de Arquitectura (ADRs)</h2>
+<ul>
+<li>ADR-001: Next.js 15 + Strapi 5 en repos separados</li>
+<li>ADR-002: Docker Compose para desarrollo CMS</li>
+<li>ADR-003: Railway (Strapi) + Neon (PostgreSQL)</li>
+<li>ADR-004: Vercel para frontend</li>
+</ul>
+<p>Los ADRs detallados viven en `docs/adr/`.</p>
+<hr />
+<h2 id='sec-12'>11. Riesgos y Mitigaciones</h2>
+<h3>Riesgo: Scope creep</h3>
+<ul>
+<li>**Mitigación:** priorizar MVP funcional antes de capas avanzadas.</li>
+</ul>
+<h3>Riesgo: regresión de performance por animaciones</h3>
+<ul>
+<li>**Mitigación:** budget de rendimiento + pruebas en dispositivos medios + `prefers-reduced-motion`.</li>
+</ul>
+<h3>Riesgo: desalineación frontend/CMS</h3>
+<ul>
+<li>**Mitigación:** contrato API documentado y validado en Fase 0.</li>
+</ul>
+<h3>Riesgo: decisiones dispersas</h3>
+<ul>
+<li>**Mitigación:** toda decisión de arquitectura pasa por ADR.</li>
+</ul>
+<hr />
+<h2 id='sec-13'>12. Próximos Pasos Inmediatos</h2>
+<h3>Ticket #001 — Frontend</h3>
+<p>Inicializar Next.js 15 con TypeScript/Tailwind/App Router y preparar `lib/strapi.ts`.</p>
+<h3>Ticket #002 — Backend CMS</h3>
+<p>Inicializar Strapi 5 y levantar `docker compose` con PostgreSQL y pgAdmin.</p>
+<h3>Ticket #003 — Sistema Visual</h3>
+<p>Definir tokens y componentes base del sistema de diseño.</p>
+<h3>Ticket #004 — Content Types</h3>
+<p>Modelar y publicar `Project`, `Experience`, `Post`, `Skill`.</p>
+<hr />
+<p>**Última actualización:** 2026-03-29 v1.4 — Documento normalizado, legible y operativo (UTF-8 limpio)</p>
+
+</body>
+</html>

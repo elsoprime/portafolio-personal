@@ -1,0 +1,34 @@
+{
+  "data": {
+    "id": 1,
+    "documentId": "f31oopkfk7dxr9h5e56ymagu",
+    "displayName": "Esteban Leonardo",
+    "headline": "Desarrollador Full Stack",
+    "availability": null,
+    "heroCommand": "cat profile.md",
+    "heroDescription": "Diseño y construyo productos web completos: la interfaz que ves y la API que la sostiene.",
+    "solve": null,
+    "skills": null,
+    "education": null,
+    "contactEmail": null,
+    "githubUrl": "https://github.com/elsoprime",
+    "linkedinUrl": null,
+    "portraitOpacity": 0.92,
+    "portraitBlur": 10,
+    "portraitScale": 1,
+    "portraitX": 0,
+    "portraitY": 0,
+    "maskStop": 72,
+    "about": "Soy Esteban Leonardo, desarrollador full stack en Ancud, al norte de la Isla Grande de Chiloé. Me mueve el cruce entre código y diseño: que algo funcione bien y también se sienta bien. En mis tiempos libres, mi hobby es la fotografía; también los videojuegos y el deporte.",
+    "hobbies": [
+      "fotografía",
+      "videojuegos",
+      "deporte"
+    ],
+    "createdAt": "2026-12-20T03:58:14.283Z",
+    "updatedAt": "2026-12-20T03:58:14.283Z",
+    "publishedAt": "2026-12-20T03:58:14.283Z",
+    "portrait": null
+  },
+  "meta": {}
+}

@@ -1,0 +1,203 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { hud, openHero } from './hero-helpers';
+
+test.setTimeout(120_000);
+
+const HOUSES = [
+  { index: 0, title: 'Proyectos', anchor: 'proyectos' },
+  { index: 1, title: 'Sobre mí', anchor: 'sobre-mi' },
+  { index: 2, title: 'Galería', anchor: /^(fotos|sobre-mi)$/ },
+  { index: 3, title: 'Contacto', anchor: 'contacto' },
+] as const;
+
+const label = (page: Page, title: string) => page.locator('#hero .labels').getByRole('button', { name: new RegExp(title) });
+
+/**
+ * Click the label and wait for the dialog (the zoom runs first, then the panel opens). The red house's label no longer
+ * opens a panel (it navigates to /cocina, see project-kitchen.spec.ts): its Proyectos panel, which keeps the whole
+ * catalogue, is reached from the next house with "Casa anterior".
+ */
+async function enter(page: Page, title: string) {
+  const via = title === 'Proyectos' ? 'Sobre mí' : title;
+  await label(page, via).click();
+  // Generous: in the dev server the lazy panel chunk may still be compiling the first time.
+  await expect(page.getByRole('dialog', { name: via })).toBeVisible({ timeout: 30_000 });
+  if (via !== title) await page.getByRole('button', { name: /Casa anterior/ }).click();
+  const dialog = page.getByRole('dialog', { name: title });
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  return dialog;
+}
+
+test.describe('house panel', () => {
+  for (const house of HOUSES) {
+    test(`${house.title}: label opens a modal dialog named by its heading, with the focus on the heading`, async ({ page }) => {
+      await openHero(page);
+      const dialog = await enter(page, house.title);
+      await expect(dialog).toHaveAttribute('aria-modal', 'true');
+      await expect(dialog.getByRole('heading', { level: 2, name: house.title })).toBeFocused();
+      await expect(page.locator('#hero')).toHaveAttribute('data-house', String(house.index));
+      await expect(dialog.getByRole('button', { name: /Salir/ })).toBeVisible();
+      await expect(dialog.getByRole('button', { name: /Casa anterior/ })).toBeVisible();
+      await expect(dialog.getByRole('button', { name: /Casa siguiente/ })).toBeVisible();
+    });
+  }
+
+  test('Esc closes the panel and the focus returns to the label that opened it', async ({ page }) => {
+    await openHero(page);
+    await enter(page, 'Sobre mí');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('#hero')).not.toHaveAttribute('data-house', /.*/);
+    await expect(label(page, 'Sobre mí')).toBeFocused();
+  });
+
+  test('"Salir" closes it too, and the page scrolls again', async ({ page }) => {
+    await openHero(page);
+    const dialog = await enter(page, 'Contacto');
+    await expect(page.locator('html')).toHaveAttribute('data-house-open', '');
+    await expect(page.locator('html')).toHaveCSS('overflow', 'hidden');
+    await dialog.getByRole('button', { name: /Salir/ }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('html')).not.toHaveAttribute('data-house-open', /.*/);
+    await expect(label(page, 'Contacto')).toBeFocused();
+  });
+
+  test('previous and next house move around the four houses', async ({ page }) => {
+    await openHero(page);
+    const dialog = await enter(page, 'Proyectos');
+    await expect(page.locator('#hero')).toHaveAttribute('data-house', '0');
+    await dialog.getByRole('button', { name: /Casa siguiente/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Sobre mí' })).toBeVisible();
+    await expect(page.locator('#hp-title')).toBeFocused();
+    await expect(page.locator('#hero')).toHaveAttribute('data-house', '1');
+    await page.getByRole('button', { name: /Casa anterior/ }).click();
+    await page.getByRole('button', { name: /Casa anterior/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Contacto' })).toBeVisible();
+    await page.getByRole('button', { name: /Casa siguiente/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Proyectos' })).toBeVisible();
+    // Back out: the focus goes back to the label that first opened the house.
+    await page.keyboard.press('Escape');
+    await expect(label(page, 'Sobre mí')).toBeFocused();
+  });
+
+  test('?casa=3 opens Galería on load; an invalid value is ignored', async ({ page }) => {
+    await page.goto('/?casa=3');
+    // Generous: in the dev server the lazy panel chunk may still be compiling the first time.
+    await expect(page.getByRole('dialog', { name: 'Galería' })).toBeVisible({ timeout: 30_000 });
+    await page.goto('/?casa=9');
+    await expect(page.locator('#hero .hotspot').first()).toBeVisible();
+    await page.waitForTimeout(1500);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('the content is the published content: projects, about, photos or the empty state, GitHub only', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-hero-tone', /.+/);
+    const photos = await page.locator('#fotos .shot').count();
+
+    const projects = await enter(page, 'Proyectos');
+    await expect(projects.locator('.object-card').first()).toContainText(/\S/);
+    await projects.getByRole('button', { name: /Salir/ }).click();
+
+    const about = await enter(page, 'Sobre mí');
+    await expect(about.locator('.hp-body p').first()).toContainText(/\S/);
+    await about.getByRole('button', { name: /Salir/ }).click();
+
+    const gallery = await enter(page, 'Galería');
+    if (photos > 0) await expect(gallery.locator('.photo-list li')).toHaveCount(photos);
+    else await expect(gallery).toContainText('Aún no hay fotos publicadas. Pronto las vas a ver aquí.');
+    await gallery.getByRole('button', { name: /Salir/ }).click();
+
+    const contact = await enter(page, 'Contacto');
+    await expect(contact.getByRole('link')).toHaveCount(2); // GitHub + "Ver sección completa"
+    await expect(contact.getByRole('link', { name: /github\.com\/elsoprime/ })).toHaveAttribute('href', 'https://github.com/elsoprime');
+    await expect(contact.locator('a[href^="mailto:"], a[href*="linkedin"]')).toHaveCount(0);
+  });
+
+  test('"Ver sección completa" leaves the house and scrolls to the section', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openHero(page);
+    const dialog = await enter(page, 'Proyectos');
+    await dialog.getByRole('link', { name: /Ver sección completa/ }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page).toHaveURL(/#proyectos$/);
+    await expect.poll(async () => (await page.locator('#proyectos').boundingBox())?.y ?? 9999).toBeLessThan(400);
+  });
+
+  test('a navbar link still scrolls to its section and closes the panel', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openHero(page);
+    await enter(page, 'Sobre mí');
+    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: /Proyectos/ }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page).toHaveURL(/#proyectos$/);
+    await expect.poll(async () => (await page.locator('#proyectos').boundingBox())?.y ?? 9999).toBeLessThan(400);
+  });
+
+  test('the picture zooms toward the house before the panel opens', async ({ page }) => {
+    await openHero(page);
+    await enter(page, 'Galería');
+    const scale = await page.locator('#hero .stage').evaluate((stage) => new DOMMatrix(getComputedStyle(stage).transform).a);
+    expect(scale).toBeGreaterThan(1.5);
+    await page.keyboard.press('Escape');
+    await expect.poll(() => page.locator('#hero .stage').evaluate((stage) => new DOMMatrix(getComputedStyle(stage).transform).a)).toBeCloseTo(1, 2);
+  });
+
+  test('reduced motion: no zoom, the panel just appears and nothing animates', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openHero(page);
+    await enter(page, 'Galería');
+    await expect(page.locator('#hero .stage')).toHaveCSS('transform', 'none');
+    await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.playState === 'running').length)).toBe(0);
+  });
+
+  test('the HUD never covers the panel', async ({ page }) => {
+    await openHero(page);
+    const dialog = await enter(page, 'Sobre mí');
+    await expect.poll(() => dialog.evaluate((node) => node.getAnimations().filter((animation) => animation.playState === 'running').length)).toBe(0);
+    const view = page.viewportSize();
+    const panel = await dialog.boundingBox();
+    expect(panel).not.toBeNull();
+    if (!panel || !view) return;
+    expect(panel.y).toBeGreaterThanOrEqual(0);
+    expect(panel.y + panel.height).toBeLessThanOrEqual(view.height);
+    const bar = hud(page);
+    if (await bar.isVisible()) {
+      const box = await bar.boundingBox();
+      expect(box).not.toBeNull();
+      if (box) {
+        const apart = box.y >= panel.y + panel.height || box.y + box.height <= panel.y || box.x >= panel.x + panel.width || box.x + box.width <= panel.x;
+        expect(apart).toBe(true);
+      }
+    }
+    // Whatever is on top at the middle of the panel is the panel itself.
+    const top = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('.house-panel') !== null, { x: panel.x + panel.width / 2, y: panel.y + panel.height / 2 });
+    expect(top).toBe(true);
+  });
+
+  test('on a phone the panel is a bottom sheet and the HUD is hidden', async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile');
+    await openHero(page);
+    const dialog = await enter(page, 'Proyectos');
+    await expect(hud(page)).toBeHidden();
+    const view = page.viewportSize();
+    if (!view) return;
+    // The sheet slides up when it opens: wait until it has settled on the bottom edge (10 px margin).
+    await expect.poll(async () => Math.round(((await dialog.boundingBox())?.y ?? 0) + ((await dialog.boundingBox())?.height ?? 0))).toBe(view.height - 10);
+    expect((await dialog.boundingBox())?.height ?? 0).toBeLessThanOrEqual(view.height * 0.58 + 1);
+  });
+
+  for (const house of HOUSES) {
+    test(`axe: no critical or serious violations with ${house.title} open`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await openHero(page);
+      await enter(page, house.title);
+      const results = await new AxeBuilder({ page }).analyze();
+      const blocking = results.violations
+        .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
+        .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`);
+      expect(blocking).toEqual([]);
+    });
+  }
+});
