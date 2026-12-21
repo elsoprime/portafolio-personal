@@ -139,6 +139,10 @@ Phase 7 — delivery (user decisions)
 - D17 Theme: "Quitar botón, secciones oscuras (Recomendado)" — remove next-themes, toggle and console `theme`; hero keeps the scene tone; sections dark.
 - D18 Loading screen: "Dejemoslo para otro Fix en caso de que tengamos problemas con el rendimiento" — not now.
 - D19 Desktop HUD vs islets: "Panel compacto centrado, como en tu laboratorio" — the desktop hero HUD becomes a compact centered panel so the Trauco and Invunche islets stay visible in the corners; same content.
+- D20 Production domain: "Tengo dominio propio" (value pending from the owner); code reads it from `NEXT_PUBLIC_SITE_URL` (localhost in development).
+- D21 Share image: "Escena de día (Recomendado)" — 1200x630 crop of the day background.
+- D22 Slow 4G LCP 3.3-3.4 s vs < 2.5 s: "Placeholder borroso primero" — a blurred placeholder paints at once, the sharp image keeps the L37 quality.
+- D23 T18 gate: "Los del plan maestro" — Lighthouse Performance, Best Practices and Accessibility >= 95, SEO >= 98 (Plan-Orquestador KPIs).
 
 ## Re-scoped tasks after S13 (supersede T10, T12, T13, T15 where they conflict)
 
@@ -152,6 +156,8 @@ Phase 7 — delivery (user decisions)
 - T26 S14, S16, D15–D17 — Apply the T25 findings: load fixes, hero AVIF q65, theme from the scene (remove toggle/next-themes/console theme), with before/after measurement on mobile Slow 4G. Route: gentle-ai-worker.
 - T27 S17, S16, S12, D11, D15, D17 — Integrate hero-lab "MAREA con islotes" (hero-lab/README.md sections Corcovado, Embarcaciones, Vista previa nocturna, Entrega al equipo) into the existing hero without redesigning the portfolio: Corcovado layer, new anchorage (boat scales, cabin lights, moorings, mobile placement), old broom brujos removed from coast.svg, #myth-cast (Brujo, Voladora, Pincoya, Trauco + Invunche on islotes) shown only at t > 0.75 with --myth opacity, matched to noche-1440.jpg / noche-390.jpg; assets in AVIF at reference quality and off the LCP path. Route: gentle-ai-worker.
 - T28 D19, S17 — Desktop hero HUD as a compact centered panel (like hero-lab), leaving the islet corners clear; same controls and info; phones unchanged. Route: gentle-ai-worker.
+
+- T29 D22, S14, S15 — Blurred LCP placeholder for the hero background on phones: tiny inline/blurred first paint, sharp image unchanged (L37/L39 quality), measured before/after on Slow 4G. Route: after T17-T19, before the T18 Lighthouse run.
 
 ## Log
 
@@ -197,3 +203,6 @@ Phase 7 — delivery (user decisions)
 - L40: D19 chosen by the owner; T28 created.
 - L41: T28 first pass 51d6a1b (two-row 660x187 panel): islets clear, but the parent review of the captures found it covers the Pincoya and half the orange launch at 1440 and 1280. Follow-up sent: lab-height panel (<= ~96 px), credits/Open-Meteo stay in the footer (already there), controls unchanged, e2e also guards the Pincoya and the launches.
 - L42: T28 done: 51d6a1b + e0218c6. Desktop HUD 700x84, two compact rows (status + Hora real/Clima/Pausar; scene slider); credits, Open-Meteo note, coordinates and visitor time hidden on desktop only (footer keeps credits/attribution); phones unchanged. RED on 51d6a1b (Pincoya covered), GREEN after. Parent reviewed v2 captures at 1440 night/day and 1280 night: Pincoya, both launches and both islets clear. Minor: the status line ellipsizes the weather word ("Despeja…") on desktop. 288 unit, 238 e2e (+6 skipped), build 0.
+- L43: 2026-12-21, second PC. Read-only audit of T17-T19 against the code: T17 not started (static stale metadata in layout.tsx:27-30; no sitemap, robots, not-found, OG image; NEXT_PUBLIC_SITE_URL unused in src); T18 partial (axe, reduced motion, no-WebGL and 390 px covered by e2e; no Lighthouse run; no Tab-wrap test for the house panel; latest Slow 4G LCP 3.34-3.42 s in L39); T19 not done (README is the create-next-app boilerplate; env matrix only in portafolio-cms/docs). Side finding: lucide-react is back (tech-logo.tsx, stack-section.tsx) despite D15. Owner: «Ejecutalo segun la lista de tareas y como dicta el plan.» Order: T17 → T19 → T29 → T18 → T20.
+- L44: Owner decisions D20-D23 (verbatim above). T29 created.
+- L45: T17 done: FE b0c41c8 (env NEXT_PUBLIC_SITE_URL required only when VERCEL_ENV=production; metadataBase, title template «%s · Esteban Leonardo», description from the page copy, OG/Twitter, canonicals /, /proyectos, /cocina; sitemap, robots disallow /api/, Spanish not-found; D21 share image 1200x630 from the day scene). RED: env 4 failed, seo e2e 14 failed. GREEN: typecheck, lint, 347/347 unit, seo e2e 16/16, `npm run build` OK locally (absolute URLs fall back to localhost without the variable). FE feafdd1: the home cards test no longer pins the dev seed titles. Still red: «Proyectos lists the Strapi projects…» because the published ERP Solutions has no `tech` (content gap; the owner knows its stack).
