@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { HERO_ASSETS } from '@/lib/hero-assets';
+import { HERO_ASSETS, HERO_PLACEHOLDERS } from '@/lib/hero-assets';
 import { HERO_PHASES } from '@/types/hero';
 
 const PUBLIC_HERO = path.join(process.cwd(), 'public', 'hero', 'marea');
@@ -56,6 +57,18 @@ describe('hero manifest', () => {
   it('has the lab sprites (S17): the Corcovado, the islets and the five night figures, each in AVIF and in the lab WebP as the fallback', () => {
     for (const name of ['corcovado', 'islotes', 'brujo', 'voladora', 'pincoya', 'trauco', 'invunche']) {
       for (const format of ['avif', 'webp']) expect(existsSync(path.join(PUBLIC_HERO, `${name}.${format}`)), `${name}.${format}`).toBe(true);
+    }
+  });
+
+  it('inlines a tiny blurred-first-paint placeholder for every time of day (D22): a WebP data URL under 1 KB, at the aspect of the render', async () => {
+    for (const phase of HERO_PHASES) {
+      const url = HERO_PLACEHOLDERS[phase];
+      expect(url, phase).toMatch(/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/);
+      expect(url.length, `${phase} data URL length`).toBeLessThan(1024);
+      const meta = await sharp(Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')).metadata();
+      expect(meta.format, phase).toBe('webp');
+      expect(meta.width, `${phase} width`).toBeLessThanOrEqual(32);
+      expect((meta.width ?? 0) / (meta.height ?? 1), `${phase} aspect`).toBeCloseTo(HERO_ASSETS.width / HERO_ASSETS.height, 0);
     }
   });
 
