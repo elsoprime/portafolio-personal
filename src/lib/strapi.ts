@@ -7,6 +7,7 @@ import {
   ProjectSchema,
   SkillSchema,
   listOf,
+  pagedList,
   singleOf,
 } from './strapi-schemas';
 import type { Experience, Photo, Profile, Project, Skill } from '@/types/content';
@@ -54,12 +55,26 @@ async function fetchFromStrapi<S extends z.ZodType>(path: string, schema: S): Pr
   }
 }
 
+/**
+ * Every published project, so the catalog (`/proyectos`) and the console never miss rows beyond Strapi's
+ * default 25-row page: it walks the pages the CMS reports (`meta.pagination.pageCount`) with a stable
+ * tie-break (`order`, then `id`). Production: like any other fetch, a failed page throws; development:
+ * it falls back to an empty list instead of serving a partial catalog.
+ */
 export async function getProjects(): Promise<Project[]> {
-  const payload = await fetchFromStrapi(
-    '/api/projects?sort=order:asc&populate[0]=thumbnail&populate[1]=preview',
-    listOf(ProjectSchema),
-  );
-  return payload?.data ?? [];
+  const base = '/api/projects?sort[0]=order:asc&sort[1]=id:asc&populate[0]=thumbnail&populate[1]=preview';
+  const first = await fetchFromStrapi(base, pagedList(ProjectSchema));
+  if (!first) return [];
+  const projects = [...first.data];
+  const pageCount = first.meta?.pagination?.pageCount ?? 1;
+  const pageSize = first.meta?.pagination?.pageSize;
+  for (let page = 2; page <= pageCount; page += 1) {
+    const pagination = pageSize === undefined ? `pagination[page]=${page}` : `pagination[page]=${page}&pagination[pageSize]=${pageSize}`;
+    const next = await fetchFromStrapi(`${base}&${pagination}`, pagedList(ProjectSchema));
+    if (!next) return [];
+    projects.push(...next.data);
+  }
+  return projects;
 }
 
 export async function getProfile(): Promise<Profile | null> {

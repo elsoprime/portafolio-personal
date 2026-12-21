@@ -18,6 +18,46 @@ function respondWith(body: unknown): void {
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status: 200 }))));
 }
 
+/** Answers each call with the body registered for the requested `pagination[page]` (1 by default). */
+function respondByPage(bodies: Record<number, unknown>): void {
+  vi.stubGlobal('fetch', vi.fn((input: string | URL | Request) => {
+    const url = new URL(input.toString(), 'http://localhost');
+    const page = Number(url.searchParams.get('pagination[page]') ?? '1');
+    const body = bodies[page];
+    if (body === undefined) return Promise.resolve(new Response('page not stubbed', { status: 500 }));
+    return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+  }));
+}
+
+/** Explicit test rows (S4): never used as real or seed assignments. */
+const testRow = (id: number): Record<string, unknown> => ({
+  id,
+  documentId: `doc-${id}`,
+  title: `Proyecto ${id}`,
+  slug: `proyecto-${id}`,
+  excerpt: 'Resumen de prueba.',
+  description: null,
+  tech: [],
+  category: 'website',
+  tags: [],
+  github: null,
+  live: null,
+  featured: false,
+  order: id,
+  artifact: null,
+  objectName: null,
+  createdAt: '2026-12-20T03:58:14.269Z',
+  updatedAt: '2026-12-20T03:58:14.269Z',
+  publishedAt: '2026-12-20T03:58:14.269Z',
+  thumbnail: null,
+  preview: null,
+});
+
+const page = (rows: Array<Record<string, unknown>>, page: number, pageSize: number, pageCount: number): unknown => ({
+  data: rows,
+  meta: { pagination: { page, pageSize, pageCount, total: pageCount * pageSize - (pageCount - page) * pageSize } },
+});
+
 function respondWithStatus(status: number): void {
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('down', { status }))));
 }
@@ -78,6 +118,77 @@ describe('getProjects', () => {
     const [project] = await getProjects();
     expect(project?.thumbnailUrl).toBe('https://cdn.example.com/a.png');
     expect(project?.artifact).toBeNull();
+  });
+
+  it('fetches every page the CMS reports, so the catalog is never truncated by the 25-row default', async () => {
+    asProduction();
+    const first = page(Array.from({ length: 25 }, (_, i) => testRow(i + 1)), 1, 25, 2);
+    const second = page(Array.from({ length: 5 }, (_, i) => testRow(26 + i)), 2, 25, 2);
+    respondByPage({ 1: first, 2: second });
+    const projects = await getProjects();
+    expect(projects).toHaveLength(30);
+    expect(projects[0]?.slug).toBe('proyecto-1');
+    expect(projects[29]?.slug).toBe('proyecto-30');
+    const fetchMock = vi.mocked(fetch);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('sort[0]=order:asc&sort[1]=id:asc');
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain('pagination[page]=2');
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain('pagination[pageSize]=25');
+  });
+
+  it('stops after one request when the CMS reports a single page, like the existing payload', async () => {
+    asProduction();
+    respondWith(projectsFixture);
+    await getProjects();
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops after one request when the envelope carries no pagination meta', async () => {
+    asProduction();
+    respondWith({ data: projectsFixture.data });
+    const projects = await getProjects();
+    expect(projects).toHaveLength(3);
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws in production when a later page fails, keeping the build honest', async () => {
+    asProduction();
+    const first = page(Array.from({ length: 25 }, (_, i) => testRow(i + 1)), 1, 25, 2);
+    respondByPage({ 1: first, 2: undefined });
+    await expect(getProjects()).rejects.toThrow('Strapi responded 500 for /api/projects');
+  });
+
+  it('falls back to an empty list in development when a later page fails', async () => {
+    asDevelopment();
+    const first = page(Array.from({ length: 25 }, (_, i) => testRow(i + 1)), 1, 25, 2);
+    respondByPage({ 1: first, 2: undefined });
+    await expect(getProjects()).resolves.toEqual([]);
+    expect(console.warn).toHaveBeenCalled();
+  });
+
+  it('normalizes carving and onShelf, defaulting to no carving and not on the shelf', async () => {
+    asProduction();
+    const [row] = projectsFixture.data;
+    respondWith({
+      data: [
+        { ...row, carving: 'trauco', onShelf: true },
+        { ...row, id: 9, slug: 'otro', carving: null, onShelf: null },
+      ],
+    });
+    const projects = await getProjects();
+    expect(projects.map((p) => [p.slug, p.carving, p.onShelf])).toEqual([
+      ['prototipo-saas-multi-tenant', 'trauco', true],
+      ['otro', null, false],
+    ]);
+  });
+
+  it('rejects an unknown carving value, naming the path but not the data', async () => {
+    asProduction();
+    const [row] = projectsFixture.data;
+    respondWith({ data: [{ ...row, carving: 'caleuche' }] });
+    const failure = getProjects();
+    await expect(failure).rejects.toThrow('data.0.carving');
+    await expect(failure).rejects.not.toThrow('caleuche');
   });
 
   it('throws in production on a schema mismatch, naming the path and the field but not the data', async () => {

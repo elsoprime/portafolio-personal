@@ -60,6 +60,8 @@ export const ProjectSchema = z
     order: z.number().nullish(),
     artifact: z.enum(['libro', 'diario', 'botella']).nullish(),
     objectName: z.string().nullish(),
+    carving: z.enum(['trauco', 'pincoya']).nullish(),
+    onShelf: z.boolean().nullish(),
     thumbnail: MediaSchema.nullish(),
     preview: MediaSchema.nullish(),
   })
@@ -78,6 +80,8 @@ export const ProjectSchema = z
     order: row.order ?? 0,
     artifact: row.artifact ?? null,
     objectName: row.objectName || undefined,
+    carving: row.carving ?? null,
+    onShelf: row.onShelf ?? false,
     thumbnailUrl: mediaUrl(row.thumbnail, THUMBNAIL_FORMATS),
     previewUrl: mediaUrl(row.preview, ORIGINAL_ONLY),
   }));
@@ -204,4 +208,16 @@ export function listOf<S extends z.ZodType>(row: S) {
 
 export function singleOf<S extends z.ZodType>(row: S) {
   return z.object({ data: row.nullable() });
+}
+
+const PaginationSchema = z.object({
+  page: z.number(),
+  pageSize: z.number(),
+  pageCount: z.number(),
+  total: z.number(),
+});
+
+/** Collection envelope with the pagination meta Strapi reports (collections are capped at 25 rows per page by default). */
+export function pagedList<S extends z.ZodType>(row: S) {
+  return z.object({ data: z.array(row), meta: z.object({ pagination: PaginationSchema }).nullish() });
 }

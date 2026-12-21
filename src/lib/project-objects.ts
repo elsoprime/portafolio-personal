@@ -36,6 +36,8 @@ export function projectObjects(projects: readonly Project[]): ProjectObject[] {
         previewUrl: project.previewUrl,
         kind,
         objectName: project.objectName ?? DEFAULT_OBJECT_NAMES[kind],
+        carving: project.carving,
+        onShelf: project.onShelf,
       };
     });
 }
