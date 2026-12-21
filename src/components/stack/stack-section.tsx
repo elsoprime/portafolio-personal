@@ -1,4 +1,4 @@
-import { Code2 } from 'lucide-react';
+import { CodeIcon } from '@/components/code-icon';
 import { Section } from '@/components/section';
 import { cssVars } from '@/lib/css-vars';
 import { STACK_GROUPS, type StackGroup, type StackGroupId, type StackTile } from '@/lib/stack-data';
@@ -38,7 +38,7 @@ function Tile({ tile }: { tile: StackTile }) {
             <path d={brand.path} />
           </svg>
         ) : (
-          <Code2 className='ti' aria-hidden='true' style={{ fill: 'none' }} />
+          <CodeIcon />
         )}
       </span>
       <b>{tile.name}</b>

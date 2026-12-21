@@ -188,6 +188,28 @@ test.describe('house panel', () => {
     expect((await dialog.boundingBox())?.height ?? 0).toBeLessThanOrEqual(view.height * 0.58 + 1);
   });
 
+  for (const key of ['Tab', 'Shift+Tab'] as const) {
+    test(`${key} keeps the focus inside the open panel, round and round`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await openHero(page);
+      const dialog = await enter(page, 'Contacto');
+      const stops = await dialog.locator('a[href], button:not([disabled]), [tabindex="0"]').count();
+      const seen = new Set<string>();
+      // Twice around: every step lands inside the dialog, including the wrap from the last control to the first (or back).
+      for (let step = 0; step < stops * 2 + 2; step++) {
+        await page.keyboard.press(key);
+        const where = await page.evaluate(() => {
+          const active = document.activeElement;
+          return { inside: active?.closest('[role="dialog"]') !== null && active !== null, name: active ? `${active.tagName}:${active.textContent?.trim().slice(0, 30) ?? ''}` : '' };
+        });
+        expect(where.inside, `${key} step ${step + 1} left the dialog`).toBe(true);
+        seen.add(where.name);
+      }
+      // Every control is reached, links included (WebKit skips links on Tab by default).
+      expect(seen.size, 'the focus visits every control of the panel').toBe(stops);
+    });
+  }
+
   for (const house of HOUSES) {
     test(`axe: no critical or serious violations with ${house.title} open`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });

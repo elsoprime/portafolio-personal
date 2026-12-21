@@ -41,6 +41,31 @@ test.describe('house hotspots', () => {
     });
   }
 
+  // Where the house boxes reach the copy (Lighthouse's 412x823 phone and 1350x940 desktop, a 1280x800 laptop), a hotspot used to lie over the
+  // CTA row: a click on the lower half of the GitHub button entered the house instead (Lighthouse target-size).
+  for (const size of [{ width: 412, height: 823 }, { width: 1280, height: 800 }, { width: 1350, height: 940 }]) {
+    test(`at ${size.width}x${size.height} no hotspot covers the links and buttons of the hero copy`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await openHero(page);
+      const covered = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('#hero .hero-copy a, #hero .hero-copy button')]
+          .filter((control) => control.getClientRects().length > 0)
+          .flatMap((control) => {
+            const box = control.getBoundingClientRect();
+            const hits: string[] = [];
+            for (const fx of [0.15, 0.5, 0.85]) {
+              for (const fy of [0.15, 0.5, 0.85]) {
+                const top = document.elementFromPoint(box.left + box.width * fx, box.top + box.height * fy);
+                if (top && !control.contains(top)) hits.push(`${control.getAttribute('aria-label') ?? control.textContent?.trim()} under ${top.className}`);
+              }
+            }
+            return hits;
+          }),
+      );
+      expect(covered).toEqual([]);
+    });
+  }
+
   test('work from the keyboard and light their label on focus', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHero(page);

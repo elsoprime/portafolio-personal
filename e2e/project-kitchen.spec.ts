@@ -153,6 +153,20 @@ test.describe('entering the kitchen from the red house', () => {
 });
 
 test.describe('/cocina', () => {
+  test('the page reports a first contentful paint (the fade-in never starts fully transparent; Lighthouse fails with NO_FCP otherwise)', async ({ page }) => {
+    await openKitchen(page);
+    // Chrome does not count content painted at opacity 0, and an opacity animation then runs on the compositor without a new paint.
+    // (The dev server's own indicator paints too, so the keyframe is checked as well as the entry.)
+    const firstOpacity = await page.locator('.kitchen-scene').evaluate((scene) =>
+      scene.getAnimations().map((animation) => (animation.effect instanceof KeyframeEffect ? animation.effect.getKeyframes()[0]?.opacity : undefined)),
+    );
+    expect(firstOpacity.length).toBe(1);
+    expect(Number(firstOpacity[0])).toBeGreaterThan(0);
+    await expect
+      .poll(() => page.evaluate(() => performance.getEntriesByName('first-contentful-paint').length), { timeout: 10_000 })
+      .toBe(1);
+  });
+
   test('an empty shelf says so plainly and shows «Ver todos los proyectos» without scrolling, with no CMS wording', async ({ page }) => {
     await openKitchen(page);
     test.skip((await hotspots(page).count()) > 0, 'the local CMS has published assignments: this case is the empty shelf');
