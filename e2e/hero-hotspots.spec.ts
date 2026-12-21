@@ -35,7 +35,9 @@ test.describe('house hotspots', () => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await openHero(page);
       await page.locator('#hero .labels').getByRole('button', { name: new RegExp(name) }).click();
-      await expect(page.getByRole('dialog', { name })).toBeVisible();
+      // The red house's interior is the kitchen route (project-kitchen.spec.ts); the others open their panel.
+      if (name === 'Proyectos') await expect(page).toHaveURL(/\/cocina$/, { timeout: 30_000 });
+      else await expect(page.getByRole('dialog', { name })).toBeVisible();
     });
   }
 
@@ -47,6 +49,6 @@ test.describe('house hotspots', () => {
     await expect(spot).toBeFocused();
     await expect(spot.locator('.house-tag')).toHaveCSS('background-color', 'rgb(6, 214, 160)');
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Proyectos' })).toBeVisible();
+    await expect(page).toHaveURL(/\/cocina$/, { timeout: 30_000 });
   });
 });

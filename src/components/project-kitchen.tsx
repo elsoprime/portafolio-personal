@@ -1,32 +1,32 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { selectProject, useHouseView } from '@/components/house-store';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ProjectFicha } from '@/components/project-ficha';
+import { markKitchenReturn } from '@/lib/kitchen-entry';
 import type { ProjectObject } from '@/types/house';
 import type { ShelfCarving } from '@/lib/project-shelf';
 import { shelfForPanel } from '@/lib/project-shelf';
 import './project-kitchen.css';
 
 /**
- * La cocina sureña (S1–S4): the interior scene of the palafito rojo, a reusable component a route mounts full-size
- * (T2b wires the /cocina route and its zoom; this component is only the scene itself). Each figura mitológica that
- * the CMS assigned to a published project (`carving` set and `onShelf`) is an interactive labelled hotspot for that
- * project; the ficha that opens is the panel's own ProjectDetail — this component never renders project content
- * (S1: no duplicated content). The catalogue link to /proyectos is always visible (S3): the kitchen exhibits a
- * selection, the catalogue lists everything, and a project never needs a figure to exist. Without assignments the
- * repisa shows the honest empty scene (S4): nothing is invented, and the demonstration shelf (?repisa=demo) is
- * development-only test data, labelled as such.
+ * La cocina sureña (S1–S4): the interior scene of the palafito rojo, mounted full-size by the `/cocina` route (the red
+ * house of the pier zooms into it, L6). Each figura mitológica that the CMS assigned to a published project
+ * (`carving` set and `onShelf`) is an interactive labelled hotspot; choosing one opens its ficha, whose content is the
+ * house panel's own `ProjectDetail` — this component never renders project content (S1: no duplicated content).
+ * The catalogue link to /proyectos is always visible (S3): the kitchen exhibits a selection, the catalogue lists
+ * everything, and a project never needs a figure to exist. Without assignments the repisa shows the honest empty scene
+ * (S4): nothing is invented, and the demonstration shelf (?repisa=demo) is development-only test data, labelled as such.
  *
- * Decorative artwork: the existing kitchen plate and the carving sprites (interior-lab) are `aria-hidden`; every
- * figure is named by its text label, so nothing depends on the image to be usable. The hotspot geometry is the lab's
- * own (room.css): the buttons sit over the painted carvings.
+ * Geometry: the stage keeps the plate's 1672/941 aspect ratio (project-kitchen.css), so the hotspots, positioned in
+ * percent of the stage, sit over the painted carvings at any viewport. Narrow screens pan horizontally, with the shelf
+ * in view by default. Decorative artwork is `aria-hidden`; every figure is named by its text label.
  */
 
 /** The name of each talla, for the accessible name of its hotspot. */
 const CARVING_LABEL: Record<ShelfCarving, string> = { trauco: 'Trauco', pincoya: 'Pincoya' };
 
-function CarvingHotspot({ project, selected }: { project: ProjectObject; selected: boolean }) {
+function CarvingHotspot({ project, selected, onSelect }: { project: ProjectObject; selected: boolean; onSelect: (project: ProjectObject, opener: HTMLButtonElement) => void }) {
   if (project.carving === null) return null;
   return (
     <button
@@ -34,8 +34,9 @@ function CarvingHotspot({ project, selected }: { project: ProjectObject; selecte
       type='button'
       data-carving={project.carving}
       data-slug={project.slug}
-      onClick={() => selectProject(project.slug)}
-      aria-pressed={selected}
+      onClick={(event) => onSelect(project, event.currentTarget)}
+      aria-haspopup='dialog'
+      aria-expanded={selected}
     >
       <span className='kitchen-figure' aria-hidden='true'>
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -49,8 +50,10 @@ function CarvingHotspot({ project, selected }: { project: ProjectObject; selecte
 }
 
 export function ProjectKitchen({ projects }: { projects: readonly ProjectObject[] }) {
-  // A selected project (the ficha open) keeps its carving marked while the visitor reads it.
-  const { project: selectedSlug } = useHouseView();
+  // The talla whose ficha is open, and the element that opened it (the focus goes back there on close).
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const panRef = useRef<HTMLDivElement>(null);
   // The demonstration assignments are development-only (?repisa=demo): test data, never part of the page data.
   const [demoAssignments, setDemoAssignments] = useState<Parameters<typeof shelfForPanel>[1]>([]);
 
@@ -67,29 +70,71 @@ export function ProjectKitchen({ projects }: { projects: readonly ProjectObject[
     };
   }, [projects]);
 
-  // The shelf comes from the CMS fields of the catalogue itself (S1, blocker fix): a project assigned in Strapi
-  // (carving + onShelf) stands on the repisa without any query; the demo only dresses unassigned projects in dev.
+  // Arrived from the zoom: the curtain the pier drew over the picture lifts, which is the cross-fade into the kitchen.
+  useEffect(() => {
+    delete document.documentElement.dataset.kitchenLeaving;
+  }, []);
+
+  // On a screen narrower than the plate the shelf (right side of the plate) is what the visitor sees first.
+  useLayoutEffect(() => {
+    const pan = panRef.current;
+    if (pan) pan.scrollLeft = pan.scrollWidth;
+  }, []);
+
+  // The shelf comes from the CMS fields of the catalogue itself (S1): a project assigned in Strapi (carving + onShelf)
+  // stands on the repisa without any query; the demo only dresses unassigned projects in dev.
   const shelf = shelfForPanel(projects, demoAssignments);
+  const selected = shelf.find((project) => project.slug === selectedSlug);
+
+  const open = (project: ProjectObject, button: HTMLButtonElement): void => {
+    opener.current = button;
+    setSelectedSlug(project.slug);
+  };
+  const close = (): void => setSelectedSlug(null);
+
+  // After the ficha closes the talla is reachable again (the scene was inert behind the dialog): the focus returns to it.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (selected) {
+      wasOpen.current = true;
+      return;
+    }
+    if (!wasOpen.current) return;
+    wasOpen.current = false;
+    opener.current?.focus({ preventScroll: true });
+  }, [selected]);
+
+  const returnToPier = (): void => {
+    try {
+      markKitchenReturn(window.sessionStorage);
+    } catch {
+      // Storage blocked: the link still goes back, only the focus mark is lost.
+    }
+  };
 
   return (
     <section className='kitchen-scene' aria-labelledby='kitchen-title'>
-      <div className='kitchen-stage'>
-        {/* Decorative kitchen artwork (interior-lab/assets/cocina.webp, optimized into public/interior/): already encoded at its widths, next/image would only re-encode it. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          className='kitchen-plate'
-          src='/interior/cocina-960.webp'
-          srcSet='/interior/cocina-960.webp 960w, /interior/cocina-1672.webp 1672w'
-          sizes='100vw'
-          alt=''
-          width={1672}
-          height={941}
-          draggable={false}
-          aria-hidden='true'
-        />
-        {shelf.map((project) => (
-          <CarvingHotspot key={project.slug} project={project} selected={selectedSlug === project.slug} />
-        ))}
+      <div className='kitchen-world' inert={selected !== undefined}>
+        <div className='kitchen-pan' ref={panRef} tabIndex={0} role='region' aria-label='Cocina: desplázate para recorrer la escena'>
+          <div className='kitchen-stage'>
+            {/* Decorative kitchen artwork (interior-lab/assets/cocina.webp, optimized into public/interior/): already encoded at its widths, next/image would only re-encode it. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className='kitchen-plate'
+              src='/interior/cocina-960.webp'
+              srcSet='/interior/cocina-960.webp 960w, /interior/cocina-1672.webp 1672w'
+              sizes='(min-aspect-ratio: 13/10) 100vw, 178svh'
+              alt=''
+              width={1672}
+              height={941}
+              draggable={false}
+              aria-hidden='true'
+            />
+            {shelf.map((project) => (
+              <CarvingHotspot key={project.slug} project={project} selected={selected?.slug === project.slug} onSelect={open} />
+            ))}
+          </div>
+        </div>
         <div className='kitchen-overlay'>
           <h1 id='kitchen-title'>
             <small>MAREA / PALAFITO ROJO</small>
@@ -97,13 +142,19 @@ export function ProjectKitchen({ projects }: { projects: readonly ProjectObject[
           </h1>
           {(demoAssignments?.length ?? 0) > 0 ? <p className='kitchen-demo-note'>Repisa de demostración: datos de prueba.</p> : null}
           {shelf.length === 0 ? <p className='kitchen-empty'>Nadie está asignado a la repisa todavía.</p> : null}
+        </div>
+        <nav className='kitchen-nav' aria-label='Salidas de la cocina'>
           {/* S3: the catalogue always exists, with or without tallas on the repisa. */}
           <Link className='pill kitchen-catalogue' href='/proyectos'>
             Ver todos los proyectos <span aria-hidden='true'>→</span>
             <span className='sr-only'>en el catálogo completo</span>
           </Link>
-        </div>
+          <Link className='pill kitchen-back' href='/' onClick={returnToPier}>
+            <span aria-hidden='true'>←</span> Volver al muelle
+          </Link>
+        </nav>
       </div>
+      {selected && selected.carving !== null ? <ProjectFicha project={selected} carving={selected.carving} onClose={close} /> : null}
     </section>
   );
 }

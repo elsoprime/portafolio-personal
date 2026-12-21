@@ -1,12 +1,14 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { enterHouse, exitHouse, markOpen, selectProject, useHouseView } from '@/components/house-store';
 import { useAfterPaint } from '@/components/use-after-paint';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { HERO_ASSETS } from '@/lib/hero-assets';
 import { houseZoom } from '@/lib/house-zoom';
+import { KITCHEN_PATH, opensKitchen, takeKitchenReturn } from '@/lib/kitchen-entry';
 import type { HousePanel } from '@/types/house';
 
 /** The panel is its own chunk: it is fetched after first paint, so the first JavaScript only carries this small layer. */
@@ -14,6 +16,9 @@ const HousePanelView = dynamic(() => import('@/components/house-panel').then((mo
 
 /** How long the picture zooms before the panel opens (the CSS transition is a little longer, so it settles under the panel). */
 const ENTER_MS = 600;
+
+/** With the kitchen as destination, the picture fades to the scene's dark this long before the navigation (the CSS transition of `html[data-kitchen-leaving]` is a little shorter). */
+const CURTAIN_MS = 300;
 
 const ZOOM_VARS = ['--zx', '--zy', '--zs', '--tx', '--ty'] as const;
 
@@ -28,19 +33,45 @@ function focusOpener(opener: HTMLElement | null, house: number): void {
  *  - `data-house` and the zoom variables on `.hero` (the stylesheet zooms the picture toward the house, hides the labels and the copy);
  *  - once the zoom has run (at once with reduced motion, which does not zoom at all) the panel opens as a dialog;
  *  - the page behind does not scroll while the panel is open; Esc backs out one step; focus goes back to the opener on exit;
+ *  - the red house (0) has the kitchen as its interior: after the zoom the picture fades out and the page navigates to `/cocina`
+ *    (at once with reduced motion); the other houses open their panel;
  *  - `?casa=1..4` (parsed with Zod, loaded only when the URL has it) enters that house after hydration.
  */
 export function HouseLayer({ panels }: { panels: readonly HousePanel[] }) {
   const view = useHouseView();
+  const router = useRouter();
   const reduced = useReducedMotion();
   const ready = useAfterPaint();
   const openerRef = useRef<HTMLElement | null>(null);
   const pendingFocus = useRef<number | null>(null);
   const { house, phase, project } = view;
+  const toKitchen = house !== null && phase === 'entering' && opensKitchen(house, project);
+  const navigated = useRef(false);
 
   useEffect(() => {
-    if (ready) void import('@/components/house-panel');
-  }, [ready]);
+    if (!ready) return;
+    void import('@/components/house-panel');
+    router.prefetch(KITCHEN_PATH);
+  }, [ready, router]);
+
+  // Back from the kitchen through «Volver al muelle»: the focus lands on the red-house label.
+  useEffect(() => {
+    let marked = false;
+    try {
+      marked = takeKitchenReturn(window.sessionStorage);
+    } catch {
+      // Storage blocked: nothing to restore.
+    }
+    if (marked) focusOpener(null, 0);
+  }, []);
+
+  // Leaving the page for the kitchen: the store must not keep the house entered (the pier is a fresh page on the way back).
+  useEffect(
+    () => () => {
+      if (navigated.current) exitHouse();
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!window.location.search.includes('casa')) return;
@@ -90,9 +121,30 @@ export function HouseLayer({ panels }: { panels: readonly HousePanel[] }) {
   // The zoom runs first, then the panel.
   useEffect(() => {
     if (house === null || phase !== 'entering') return;
+    if (toKitchen) {
+      const html = document.documentElement;
+      const go = (): void => {
+        navigated.current = true;
+        router.push(KITCHEN_PATH);
+      };
+      if (reduced) {
+        go();
+        return;
+      }
+      const curtain = window.setTimeout(() => {
+        html.dataset.kitchenLeaving = '';
+      }, Math.max(0, ENTER_MS - CURTAIN_MS));
+      const timer = window.setTimeout(go, ENTER_MS);
+      return () => {
+        window.clearTimeout(curtain);
+        window.clearTimeout(timer);
+        // Backed out (Esc) before leaving: the curtain goes away. Once navigated, the kitchen lifts it itself.
+        if (!navigated.current) delete html.dataset.kitchenLeaving;
+      };
+    }
     const timer = window.setTimeout(markOpen, reduced ? 0 : ENTER_MS);
     return () => window.clearTimeout(timer);
-  }, [house, phase, reduced]);
+  }, [house, phase, reduced, toKitchen, router]);
 
   // The page behind the panel stays put while it is open.
   useLayoutEffect(() => {

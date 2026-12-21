@@ -1,9 +1,24 @@
-/* La cocina sureña (S1–S4): a reusable scene a route mounts full-size (T2b wires /cocina). The component fills its
-   container; the route decides the chrome. Same palette, fonts and pills as globals.css — not a new mockup. */
-
-.kitchen-scene { position: relative; height: 100%; width: 100%; overflow: hidden; background: #110e10; color: #ffedd3; }
-.kitchen-stage { position: relative; width: 100%; height: 100%; }
-.kitchen-plate { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; }
+/* La cocina sureña (S1–S4): the scene the /cocina route mounts full-size. Same palette, fonts and pills as globals.css.
+   Geometry (interior-lab/room.css): the stage always keeps the plate's 1672/941 aspect ratio, so the hotspots (percent
+   of the stage) sit over the painted carvings at any viewport. Narrow screens: the stage is as tall as the screen and
+   pans horizontally (the component scrolls it to the shelf). Aspect >= 13/10: the stage fits the width, centred. */
+.kitchen-scene { position: relative; height: 100svh; width: 100%; overflow: hidden; background: #110e10; color: #ffedd3; animation: kitchen-in .5s ease both; }
+.kitchen-world, .kitchen-pan { position: absolute; inset: 0; }
+.kitchen-pan { overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.kitchen-pan:focus-visible { outline: 3px solid #fff4ae; outline-offset: -3px; }
+.kitchen-stage { position: relative; height: 100svh; aspect-ratio: 1672 / 941; margin-inline: auto; }
+.kitchen-plate { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
+@media (min-aspect-ratio: 13/10) {
+  .kitchen-pan { overflow: clip; }
+  .kitchen-stage { width: 100%; height: auto; top: 50%; translate: 0 -50%; }
+}
+@media (min-aspect-ratio: 19/10) {
+  .kitchen-stage { width: 190svh; }
+}
+@keyframes kitchen-in { from { opacity: 0; } to { opacity: 1; } }
+/* Soft shade under the title and over the floor, as in the lab. */
+.kitchen-world::before, .kitchen-world::after { content: ''; position: absolute; inset: 0 0 auto; height: 20%; pointer-events: none; z-index: 1; background: linear-gradient(#080811a6, transparent); }
+.kitchen-world::after { top: auto; bottom: 0; transform: rotate(180deg); height: 13%; }
 
 /* Hotspots: transparent buttons over the painted carvings, the interior-lab geometry (room.css). Only the label is
    painted. Only assigned-and-on-shelf projects get one; an empty repisa has none (S4). The wide invisible hit box
@@ -24,19 +39,24 @@
 
 /* Reduced motion: the state change stays (the selected carving keeps its relief pose), only the travel is removed. */
 @media (prefers-reduced-motion: reduce) {
+  .kitchen-scene { animation: none; }
   .kitchen-figure img { transition: none; }
 }
 
 /* The overlay: title, honest empty state (no CMS/admin wording — what belongs here and where everything is) and the
    always-visible catalogue link (S3). */
-.kitchen-overlay { position: absolute; inset: clamp(16px, 3vh, 36px) 3vw auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 22px; text-shadow: 0 2px 6px #140805; }
+.kitchen-overlay { position: absolute; z-index: 2; inset: clamp(16px, 3vh, 36px) 3vw auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 22px; text-shadow: 0 2px 6px #140805; pointer-events: none; }
+.kitchen-overlay p { pointer-events: auto; }
 .kitchen-overlay h1 { margin: 0; flex-basis: 100%; font: clamp(30px, 3vw, 52px) Georgia, serif; }
 .kitchen-overlay h1 small { display: block; font: 600 11px ui-monospace, monospace; letter-spacing: .16em; color: #ffdfa2; margin-bottom: 5px; }
 .kitchen-empty, .kitchen-demo-note { margin: 0; font: 600 11px ui-monospace, monospace; letter-spacing: .1em; color: #ffdfa2; }
-.kitchen-catalogue { flex: none; }
+.kitchen-nav { position: absolute; z-index: 2; top: clamp(16px, 3vh, 36px); right: 3vw; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.kitchen-catalogue, .kitchen-back { flex: none; }
 
 @media (max-width: 600px) {
   /* The carving labels sit under small buttons: let them wrap instead of overflowing the plate. */
   .kitchen-hotspot .kitchen-label { white-space: normal; text-align: center; }
   .kitchen-overlay { inset: 22px 18px auto; gap: 8px 14px; }
+  /* On a phone the exits go to the bottom edge, so they never cover the shelf. */
+  .kitchen-nav { top: auto; bottom: max(18px, env(safe-area-inset-bottom)); left: 18px; right: 18px; justify-content: space-between; }
 }

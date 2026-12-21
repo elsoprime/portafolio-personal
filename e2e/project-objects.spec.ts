@@ -7,7 +7,9 @@ test.setTimeout(120_000);
 /** Opens the Proyectos house and returns its dialog and the titles of its objects, in order. */
 async function openProjects(page: Page) {
   await openHero(page);
-  await page.locator('#hero .labels').getByRole('button', { name: /Proyectos/ }).click();
+  // The Proyectos label now goes to /cocina; the Proyectos panel (full catalogue) is reached from "Sobre mí".
+  await page.locator('#hero .labels').getByRole('button', { name: /Sobre mí/ }).click();
+  await page.getByRole('button', { name: /Casa anterior/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Proyectos' });
   // Generous: in the dev server the lazy panel chunk may still be compiling the first time.
   await expect(dialog).toBeVisible({ timeout: 30_000 });

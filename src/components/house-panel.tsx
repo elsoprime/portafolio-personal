@@ -4,9 +4,10 @@ import Image from 'next/image';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ProjectObjectArt } from '@/components/project-object-art';
+import { ProjectDetail, ProjectLinks } from '@/components/project-ficha-detail';
 import { enterHouse, selectProject } from '@/components/house-store';
 import { adjacentProject } from '@/lib/project-objects';
-import type { HousePanel, ProjectObject } from '@/types/house';
+import type { HousePanel } from '@/types/house';
 
 type Props = {
   panels: readonly HousePanel[];
@@ -17,62 +18,6 @@ type Props = {
 };
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
-
-function ProjectLinks({ project }: { project: ProjectObject }) {
-  if (!project.github && !project.live) return null;
-  return (
-    <p className='hp-links'>
-      {project.github ? (
-        <a className='pill' href={project.github} target='_blank' rel='noreferrer'>
-          Repositorio ↗
-        </a>
-      ) : null}
-      {project.live ? (
-        <a className='pill' href={project.live} target='_blank' rel='noreferrer'>
-          Sitio ↗
-        </a>
-      ) : null}
-    </p>
-  );
-}
-
-/** The project opened inside its object: the real screenshot when there is one (D2), else the illustrative layout, labelled. */
-function ProjectDetail({ project }: { project: ProjectObject }) {
-  return (
-    <>
-      {project.previewUrl ? (
-        <figure className='object-preview has-image'>
-          <Image src={project.previewUrl} alt={`Captura de ${project.title}`} fill sizes='470px' />
-        </figure>
-      ) : (
-        <figure className='object-preview' data-kind={project.kind}>
-          <ProjectObjectArt kind={project.kind} className='object-art object-art-large' />
-          <figcaption>Vista ilustrativa</figcaption>
-        </figure>
-      )}
-      <div className='mini'>
-        <span className='badge'>{project.status}</span>
-        <p>{project.excerpt}</p>
-      </div>
-      {project.description ? <p>{project.description}</p> : null}
-      {project.tech.length > 0 ? (
-        <ul className='tech-list' aria-label='Tecnologías'>
-          {project.tech.map((item) => (
-            <li className='tech' key={item}>
-              {item}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <ProjectLinks project={project} />
-      <p className='hp-links'>
-        <button className='pill' type='button' onClick={() => selectProject(null)}>
-          ← Volver a los objetos
-        </button>
-      </p>
-    </>
-  );
-}
 
 function PanelBody({ panel }: { panel: HousePanel }) {
   switch (panel.kind) {
@@ -224,7 +169,7 @@ export function HousePanelView({ panels, panel, project, onLeave }: Props) {
       </div>
       {/* Focusable so the keyboard can scroll it when the content is taller than the panel. */}
       <div className='hp-body' tabIndex={0} role='region' aria-label={`Contenido de ${selected ? selected.title : panel.title}`}>
-        {selected ? <ProjectDetail project={selected} /> : <PanelBody panel={panel} />}
+        {selected ? <ProjectDetail project={selected} onBack={() => selectProject(null)} /> : <PanelBody panel={panel} />}
       </div>
       <div className='hp-foot'>
         <button className='pill' type='button' onClick={() => go(-1)}>

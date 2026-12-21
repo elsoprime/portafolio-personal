@@ -497,6 +497,9 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
 .hero[data-house] .stage { transform: translate(var(--tx, 0px), var(--ty, 0px)) scale(var(--zs, 1)); will-change: transform; }
 .labels, .hero-copy, .hero-scrim { transition: opacity .35s var(--ease), visibility 0s; }
 .hero[data-house] .labels, .hero[data-house] .hero-copy, .hero[data-house] .hero-scrim { opacity: 0; visibility: hidden; transition: opacity .35s var(--ease), visibility 0s .35s; }
+/* The red house's interior is the /cocina route: once the zoom has run, a dark curtain fades over the picture and the kitchen lifts it (cross-fade). */
+html::after { content: ''; position: fixed; inset: 0; z-index: 400; pointer-events: none; background: #110e10; opacity: 0; transition: opacity .3s ease; }
+html[data-kitchen-leaving]::after { opacity: 1; }
 /* The page behind an open panel stays put (the gutter is kept so the picture does not shift). */
 html[data-house-open] { overflow: hidden; scrollbar-gutter: stable; }
 

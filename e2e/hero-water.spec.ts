@@ -155,8 +155,9 @@ test.describe('water on a device that can', () => {
     await page.mouse.down();
     await page.mouse.up();
     // …and then a house label still opens its panel over the running water.
-    await page.locator('#hero .labels').getByRole('button', { name: 'Proyectos' }).click();
-    await expect(page.getByRole('dialog', { name: 'Proyectos' })).toBeVisible({ timeout: 30_000 });
+    // (Proyectos now navigates to /cocina; Sobre mí still opens a panel over the water.)
+    await page.locator('#hero .labels').getByRole('button', { name: 'Sobre mí' }).click();
+    await expect(page.getByRole('dialog', { name: 'Sobre mí' })).toBeVisible({ timeout: 30_000 });
   });
 
   test('the canvas never renders below the picture box it covers: the water draws the picture, so its backbuffer is at least as wide as its CSS box (the old 1080 phone cap stretched it)', async ({ page }) => {

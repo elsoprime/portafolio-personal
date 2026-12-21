@@ -13,11 +13,18 @@ const HOUSES = [
 
 const label = (page: Page, title: string) => page.locator('#hero .labels').getByRole('button', { name: new RegExp(title) });
 
-/** Click the label and wait for the dialog (the zoom runs first, then the panel opens). */
+/**
+ * Click the label and wait for the dialog (the zoom runs first, then the panel opens). The red house's label no longer
+ * opens a panel (it navigates to /cocina, see project-kitchen.spec.ts): its Proyectos panel, which keeps the whole
+ * catalogue, is reached from the next house with "Casa anterior".
+ */
 async function enter(page: Page, title: string) {
-  await label(page, title).click();
-  const dialog = page.getByRole('dialog', { name: title });
+  const via = title === 'Proyectos' ? 'Sobre mí' : title;
+  await label(page, via).click();
   // Generous: in the dev server the lazy panel chunk may still be compiling the first time.
+  await expect(page.getByRole('dialog', { name: via })).toBeVisible({ timeout: 30_000 });
+  if (via !== title) await page.getByRole('button', { name: /Casa anterior/ }).click();
+  const dialog = page.getByRole('dialog', { name: title });
   await expect(dialog).toBeVisible({ timeout: 30_000 });
   return dialog;
 }
@@ -59,6 +66,7 @@ test.describe('house panel', () => {
   test('previous and next house move around the four houses', async ({ page }) => {
     await openHero(page);
     const dialog = await enter(page, 'Proyectos');
+    await expect(page.locator('#hero')).toHaveAttribute('data-house', '0');
     await dialog.getByRole('button', { name: /Casa siguiente/ }).click();
     await expect(page.getByRole('dialog', { name: 'Sobre mí' })).toBeVisible();
     await expect(page.locator('#hp-title')).toBeFocused();
@@ -70,7 +78,7 @@ test.describe('house panel', () => {
     await expect(page.getByRole('dialog', { name: 'Proyectos' })).toBeVisible();
     // Back out: the focus goes back to the label that first opened the house.
     await page.keyboard.press('Escape');
-    await expect(label(page, 'Proyectos')).toBeFocused();
+    await expect(label(page, 'Sobre mí')).toBeFocused();
   });
 
   test('?casa=3 opens Galería on load; an invalid value is ignored', async ({ page }) => {
