@@ -144,6 +144,8 @@ Phase 7 — delivery (user decisions)
 - D22 Slow 4G LCP 3.3-3.4 s vs < 2.5 s: "Placeholder borroso primero" — a blurred placeholder paints at once, the sharp image keeps the L37 quality.
 - D23 T18 gate: "Los del plan maestro" — Lighthouse Performance, Best Practices and Accessibility >= 95, SEO >= 98 (Plan-Orquestador KPIs).
 
+- D24 Work by stages: «trabajemos por ramas y vamos terminando cada etapa» → «Cerrar la etapa 0 en main ya (Recomendado)»: one branch per stage, cut from an up-to-date main and merged back into main before the next stage starts.
+- D25 Delivery: «Yo push + PR, vos mergeás» — the agent pushes the stage branch and opens the PR with gh; the owner reviews and merges.
 ## Re-scoped tasks after S13 (supersede T10, T12, T13, T15 where they conflict)
 
 - T21 S13, D4–D6, S4, S11 — Image-layer hero: optimized AVIF/WebP layers from the Blender renders (responsive, preloaded hero LCP image), crossfade by scene time, CSS/2D weather, parallax, stars/windows/water shimmer, SVG brujo + Voladora + Caleuche lights at night, fixed house hotspots for labels, HUD rewired (slider, Hora real, Clima, Pausar; Calidad removed), reduced motion and no-JS still image; remove src/scene, three, @types/three. Route: gentle-ai-worker.
@@ -158,6 +160,17 @@ Phase 7 — delivery (user decisions)
 - T28 D19, S17 — Desktop hero HUD as a compact centered panel (like hero-lab), leaving the islet corners clear; same controls and info; phones unchanged. Route: gentle-ai-worker.
 
 - T29 D22, S14, S15 — Blurred LCP placeholder for the hero background on phones: tiny inline/blurred first paint, sharp image unchanged (L37/L39 quality), measured before/after on Slow 4G. Route: after T17-T19, before the T18 Lighthouse run.
+
+## Stages (D24)
+| Stage | Branch | Scope | State |
+|---|---|---|---|
+| 0 | `feat/chiloe-en-vivo` | T1-T28, cocina T1-T2i, T17 | closing: PR to main |
+| 1 | `docs/t19-readme-env` | T19 | next |
+| 2 | `perf/t29-lcp-placeholder` | T29 (D22) | |
+| 3 | `chore/t18-lighthouse` | T18 (D23), house-panel Tab wrap, lucide-react vs D15 | |
+| 4 | `feat/t2h-camahueto` | cocina T2h | waits for the owner plate (T2g) |
+| 5 | `release/t20-deploy` | T20 | last |
+Cycle per stage: branch from main → implement with tests → unit, e2e and build → push + PR (agent) → merge (owner) → delete branch. The CMS opens a stage branch only when the stage touches it; the resources repo stays on main.
 
 ## Log
 
@@ -206,3 +219,4 @@ Phase 7 — delivery (user decisions)
 - L43: 2026-12-21, second PC. Read-only audit of T17-T19 against the code: T17 not started (static stale metadata in layout.tsx:27-30; no sitemap, robots, not-found, OG image; NEXT_PUBLIC_SITE_URL unused in src); T18 partial (axe, reduced motion, no-WebGL and 390 px covered by e2e; no Lighthouse run; no Tab-wrap test for the house panel; latest Slow 4G LCP 3.34-3.42 s in L39); T19 not done (README is the create-next-app boilerplate; env matrix only in portafolio-cms/docs). Side finding: lucide-react is back (tech-logo.tsx, stack-section.tsx) despite D15. Owner: «Ejecutalo segun la lista de tareas y como dicta el plan.» Order: T17 → T19 → T29 → T18 → T20.
 - L44: Owner decisions D20-D23 (verbatim above). T29 created.
 - L45: T17 done: FE b0c41c8 (env NEXT_PUBLIC_SITE_URL required only when VERCEL_ENV=production; metadataBase, title template «%s · Esteban Leonardo», description from the page copy, OG/Twitter, canonicals /, /proyectos, /cocina; sitemap, robots disallow /api/, Spanish not-found; D21 share image 1200x630 from the day scene). RED: env 4 failed, seo e2e 14 failed. GREEN: typecheck, lint, 347/347 unit, seo e2e 16/16, `npm run build` OK locally (absolute URLs fall back to localhost without the variable). FE feafdd1: the home cards test no longer pins the dev seed titles. Still red: «Proyectos lists the Strapi projects…» because the published ERP Solutions has no `tech` (content gap; the owner knows its stack).
+- L46: Owner: «Consulta de trabajar al boleo trabajemos por ramas y vamos terminando cada etapa, te parece por que asi lo encuentro muy desordenado. Organiza todo para hacerlo asi» → D24, D25 and the Stages table.
