@@ -13,11 +13,17 @@ import type { ProjectObject } from '@/types/house';
  *
  * Assignment handling (deterministic): a carving claimed by two projects stays with the first in CMS order; the
  * shelf shows at most `SHELF_PLAZAS` projects; the plazas always read Trauco left, Pincoya right; `onShelf: false`
- * keeps an assignment recorded but not exhibited (an editorial draft, S4).
+ * keeps an assignment recorded but not exhibited (an editorial draft, S4). A carving without a plaza on the plate (the
+ * Camahueto, until the plate is repainted: T2g/T2h) stays in the catalogue and never takes a plaza.
  */
 
 export const SHELF_CARVINGS = ['trauco', 'pincoya'] as const satisfies readonly Carving[];
-export type ShelfCarving = Carving;
+/** A carving painted on the shelf of the plate: the ones with a plaza. */
+export type ShelfCarving = (typeof SHELF_CARVINGS)[number];
+
+function hasPlaza(carving: Carving): carving is ShelfCarving {
+  return SHELF_CARVINGS.some((shelfCarving) => shelfCarving === carving);
+}
 /** The repisa has two plazas: one per carving. */
 export const SHELF_PLAZAS = SHELF_CARVINGS.length;
 
@@ -46,7 +52,7 @@ export function applyShelfAssignments(objects: readonly ProjectObject[], assignm
 export function shelfSelection(objects: readonly ProjectObject[]): ProjectObject[] {
   const taken = new Map<ShelfCarving, ProjectObject>();
   for (const object of objects) {
-    if (object.carving === null || !object.onShelf) continue;
+    if (object.carving === null || !object.onShelf || !hasPlaza(object.carving)) continue;
     if (taken.has(object.carving)) continue;
     taken.set(object.carving, object);
     if (taken.size === SHELF_PLAZAS) break;

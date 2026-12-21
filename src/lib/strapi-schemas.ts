@@ -60,7 +60,7 @@ export const ProjectSchema = z
     order: z.number().nullish(),
     artifact: z.enum(['libro', 'diario', 'botella']).nullish(),
     objectName: z.string().nullish(),
-    carving: z.enum(['trauco', 'pincoya']).nullish(),
+    carving: z.enum(['trauco', 'pincoya', 'camahueto']).nullish(),
     onShelf: z.boolean().nullish(),
     thumbnail: MediaSchema.nullish(),
     preview: MediaSchema.nullish(),

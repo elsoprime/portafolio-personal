@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ProjectFicha } from '@/components/project-ficha';
 import { markKitchenReturn } from '@/lib/kitchen-entry';
+import type { Carving } from '@/types/content';
 import type { ProjectObject } from '@/types/house';
-import type { ShelfCarving } from '@/lib/project-shelf';
 import { shelfForPanel } from '@/lib/project-shelf';
 import './project-kitchen.css';
 
@@ -24,7 +24,7 @@ import './project-kitchen.css';
  */
 
 /** The name of each talla, for the accessible name of its hotspot. */
-const CARVING_LABEL: Record<ShelfCarving, string> = { trauco: 'Trauco', pincoya: 'Pincoya' };
+const CARVING_LABEL: Record<Carving, string> = { trauco: 'Trauco', pincoya: 'Pincoya', camahueto: 'Camahueto' };
 
 function CarvingHotspot({ project, selected, onSelect }: { project: ProjectObject; selected: boolean; onSelect: (project: ProjectObject, opener: HTMLButtonElement) => void }) {
   if (project.carving === null) return null;

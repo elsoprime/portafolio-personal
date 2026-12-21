@@ -4,12 +4,15 @@ import { useEffect, useRef } from 'react';
 import { ProjectDetail } from '@/components/project-ficha-detail';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { REST_RELIEF, nextTapPose, reliefFromPointer, type Relief } from '@/lib/kitchen-relief';
-import type { ShelfCarving } from '@/lib/project-shelf';
+import { CARVING_MYTHS } from '@/lib/carving-myths';
+import type { Carving } from '@/types/content';
 import type { ProjectObject } from '@/types/house';
 import './project-ficha.css';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
-const CARVING_NAME: Record<ShelfCarving, string> = { trauco: 'Trauco', pincoya: 'Pincoya' };
+const CARVING_NAME: Record<Carving, string> = { trauco: 'Trauco', pincoya: 'Pincoya', camahueto: 'Camahueto' };
+/** The myth paragraph describes the figure button (aria-describedby). */
+const MYTH_ID = 'ficha-myth';
 /** Posed figure for reduced motion: relief without any movement. */
 const STATIC_POSE: Relief = { rotateX: 4, rotateY: -9, shadowX: 10, shadowY: 10 };
 /** How long a tap/key tilt holds before the figure settles again. */
@@ -27,7 +30,7 @@ function writeRelief(element: HTMLElement, relief: Relief): void {
  * layer that slides its own way. Touch and keyboard get a short tilt per tap/press on the figure button; reduced motion
  * gets the static posed figure. Never a full turn.
  */
-function CarvingRelief({ carving, title }: { carving: ShelfCarving; title: string }) {
+function CarvingRelief({ carving, title }: { carving: Carving; title: string }) {
   const reduced = useReducedMotion();
   const stageRef = useRef<HTMLDivElement>(null);
   const tapIndex = useRef(-1);
@@ -60,7 +63,7 @@ function CarvingRelief({ carving, title }: { carving: ShelfCarving; title: strin
 
   return (
     <div className='ficha-stage' ref={stageRef} data-reduced={reduced ? 'true' : 'false'}>
-      <button className='ficha-figure' type='button' onPointerMove={follow} onPointerLeave={rest} onClick={tilt} aria-label={`Inclinar la talla de ${CARVING_NAME[carving]}: ${title}`}>
+      <button className='ficha-figure' type='button' onPointerMove={follow} onPointerLeave={rest} onClick={tilt} aria-label={`Inclinar la talla de ${CARVING_NAME[carving]}: ${title}`} aria-describedby={MYTH_ID}>
         {/* Decorative sprites (interior-lab, optimized into public/interior/): the shadow is the same sprite, darkened, on its own layer. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className='ficha-shadow' src={`/interior/${carving}.webp`} alt='' width={440} height={489} draggable={false} aria-hidden='true' />
@@ -73,10 +76,10 @@ function CarvingRelief({ carving, title }: { carving: ShelfCarving; title: strin
 
 /**
  * The ficha of a talla: a modal dialog (labelled by the project title, focus on it at open, Esc closes, Tab trapped,
- * `onClose` returns the focus to the talla that opened it) with the carving in relief and the project's own content
- * (`ProjectDetail`, the same markup as the house panel).
+ * `onClose` returns the focus to the talla that opened it) with the carving in relief and its mythological description
+ * (S6–S7) on one side, and the project's own content (`ProjectDetail`, the same markup as the house panel) on the other.
  */
-export function ProjectFicha({ project, carving, onClose }: { project: ProjectObject; carving: ShelfCarving; onClose: () => void }) {
+export function ProjectFicha({ project, carving, onClose }: { project: ProjectObject; carving: Carving; onClose: () => void }) {
   const rootRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -136,7 +139,13 @@ export function ProjectFicha({ project, carving, onClose }: { project: ProjectOb
           </button>
         </div>
         <div className='ficha-grid'>
-          <CarvingRelief carving={carving} title={project.title} />
+          <div className='ficha-carving'>
+            <CarvingRelief carving={carving} title={project.title} />
+            <section className='ficha-myth' aria-labelledby='ficha-myth-title'>
+              <h3 id='ficha-myth-title'>{`Figura mitológica · ${CARVING_NAME[carving]}`}</h3>
+              <p id={MYTH_ID}>{CARVING_MYTHS[carving]}</p>
+            </section>
+          </div>
           <div className='ficha-body' tabIndex={0} role='region' aria-label={`Contenido de ${project.title}`}>
             <ProjectDetail project={project} />
           </div>

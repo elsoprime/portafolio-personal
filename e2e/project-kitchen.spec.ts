@@ -10,6 +10,12 @@ test.setTimeout(120_000);
  * `?repisa=demo` test data, never real assignments, and nothing here depends on what the CMS has published.
  */
 
+/** S7 texts of the two carvings painted on the shelf, verbatim (the Camahueto has no plaza until T2h). */
+const SHELF_MYTHS = {
+  trauco: 'Duende de los bosques de Chiloé, pequeño y recio, vestido de quilineja y con un hacha de piedra, el pahueldún. Con tres golpes derriba un árbol y con la mirada puede torcer a quien se le cruza en el monte.',
+  pincoya: 'Espíritu del mar, de cabellos largos y dorados. Si danza mirando al mar, la marea trae peces y mariscos; si danza hacia la costa, anuncia escasez. Protege a los pescadores y devuelve a la orilla a los náufragos.',
+} as const;
+
 const label = (page: Page) => page.locator('#hero .labels').getByRole('button', { name: /Proyectos/ });
 const hotspots = (page: Page) => page.locator('.kitchen-hotspot');
 
@@ -206,6 +212,12 @@ test.describe('/cocina', () => {
     await expect(ficha.locator('.object-preview')).toBeVisible();
     await expect(ficha.locator('.mini .badge')).toBeVisible();
     await expect(ficha.getByRole('list', { name: 'Tecnologías' }).locator('li').first()).toBeVisible();
+    // S6–S7: the figure's mythological description, beside the project and part of the dialog content.
+    const carving = await ficha.getAttribute('data-carving');
+    const myth = carving === 'trauco' || carving === 'pincoya' ? SHELF_MYTHS[carving] : '';
+    expect(myth).not.toBe('');
+    await expect(ficha.getByText(myth, { exact: true })).toBeVisible();
+    await expect(ficha.locator('.ficha-figure')).toHaveAccessibleDescription(myth);
     // Tab stays inside the dialog.
     for (let step = 0; step < 8; step++) {
       await page.keyboard.press('Tab');

@@ -100,6 +100,23 @@ describe('shelfSelection', () => {
   });
 });
 
+describe('a project assigned the Camahueto (S6, before its plaza exists: T2g/T2h)', () => {
+  it('stays in the catalogue but does not stand on the shelf: the plate paints only the Trauco and the Pincoya', () => {
+    const objects = [make('camahueto', { carving: 'camahueto', onShelf: true }), make('otro')];
+    expect(shelfSelection(objects)).toEqual([]);
+    expect(shelfForPanel(objects)).toEqual([]);
+    expect(objects.map((object) => object.slug)).toEqual(['camahueto', 'otro']);
+  });
+
+  it('does not take one of the two plazas from the Trauco and the Pincoya', () => {
+    const objects = [make('c', { carving: 'camahueto', onShelf: true }), make('a', { carving: 'trauco', onShelf: true }), make('b', { carving: 'pincoya', onShelf: true })];
+    expect(shelfSelection(objects).map((object) => [object.slug, object.carving])).toEqual([
+      ['a', 'trauco'],
+      ['b', 'pincoya'],
+    ]);
+  });
+});
+
 describe('shelfForPanel', () => {
   it('exhibits a project with carving and onShelf from the CMS data, without any demonstration', () => {
     const objects = [make('real', { carving: 'trauco', onShelf: true }), make('otro')];
