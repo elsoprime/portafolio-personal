@@ -3,11 +3,13 @@ import { parseEnv } from './env';
 
 describe('parseEnv', () => {
   it('defaults STRAPI_URL to the local Strapi and leaves the token unset', () => {
-    expect(parseEnv({})).toEqual({ STRAPI_URL: 'http://localhost:1337' });
+    const env = parseEnv({});
+    expect(env.STRAPI_URL).toBe('http://localhost:1337');
+    expect(env).not.toHaveProperty('STRAPI_TOKEN');
   });
 
   it('keeps a valid URL and token', () => {
-    expect(parseEnv({ STRAPI_URL: 'https://cms.example.com', STRAPI_TOKEN: 'abc' })).toEqual({
+    expect(parseEnv({ STRAPI_URL: 'https://cms.example.com', STRAPI_TOKEN: 'abc' })).toMatchObject({
       STRAPI_URL: 'https://cms.example.com',
       STRAPI_TOKEN: 'abc',
     });
@@ -19,5 +21,28 @@ describe('parseEnv', () => {
 
   it('rejects an empty STRAPI_TOKEN', () => {
     expect(() => parseEnv({ STRAPI_TOKEN: '' })).toThrow();
+  });
+});
+
+describe('parseEnv: NEXT_PUBLIC_SITE_URL (D20)', () => {
+  it('defaults to the local dev server outside a production deploy', () => {
+    expect(parseEnv({}).NEXT_PUBLIC_SITE_URL).toBe('http://localhost:3000');
+    expect(parseEnv({ VERCEL_ENV: 'preview' }).NEXT_PUBLIC_SITE_URL).toBe('http://localhost:3000');
+  });
+
+  it('keeps the configured domain', () => {
+    expect(parseEnv({ NEXT_PUBLIC_SITE_URL: 'https://example.cl' }).NEXT_PUBLIC_SITE_URL).toBe('https://example.cl');
+    expect(
+      parseEnv({ VERCEL_ENV: 'production', NEXT_PUBLIC_SITE_URL: 'https://example.cl' }).NEXT_PUBLIC_SITE_URL,
+    ).toBe('https://example.cl');
+  });
+
+  it('is required in a production deploy, with an error that names it', () => {
+    expect(() => parseEnv({ VERCEL_ENV: 'production' })).toThrow(/NEXT_PUBLIC_SITE_URL/);
+  });
+
+  it('rejects a value that is not an http(s) URL', () => {
+    expect(() => parseEnv({ NEXT_PUBLIC_SITE_URL: 'example.cl' })).toThrow(/NEXT_PUBLIC_SITE_URL/);
+    expect(() => parseEnv({ NEXT_PUBLIC_SITE_URL: 'ftp://example.cl' })).toThrow(/NEXT_PUBLIC_SITE_URL/);
   });
 });

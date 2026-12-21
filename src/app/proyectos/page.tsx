@@ -1,10 +1,21 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteFrame } from '@/components/layout/site-frame';
 import { ProjectCard } from '@/components/projects/project-card';
 import { Section } from '@/components/section';
 import { parseCategory } from '@/lib/project-category';
 import { categoryLabel } from '@/lib/projects-view';
+import { SITE_NAME } from '@/lib/site';
 import { getProjects } from '@/lib/strapi';
+
+const LEAD = 'Implementaciones reales enfocadas en rendimiento, UX y arquitectura mantenible.';
+
+// One canonical for every ?category= filter: they are views of this page, not separate pages.
+export const metadata: Metadata = {
+  title: 'Proyectos',
+  description: `Proyectos de ${SITE_NAME}. ${LEAD}`,
+  alternates: { canonical: '/proyectos' },
+};
 
 export default async function ProyectosPage({
   searchParams,
@@ -21,7 +32,7 @@ export default async function ProyectosPage({
       <div className='content' id='contenido'>
         <Section id='proyectos' kicker='ls /proyectos' title='Proyectos'>
           <p className='lead' style={{ marginBottom: 22 }}>
-            Implementaciones reales enfocadas en rendimiento, UX y arquitectura mantenible.
+            {LEAD}
           </p>
           {categories.length > 1 ? (
             <nav className='project-filters' aria-label='Filtrar por categoría'>
