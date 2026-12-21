@@ -34,14 +34,14 @@
    is invisible (identical pixels). */
 .kitchen-hotspot { --hx: 76.9; --hw: 9.2; --hy: 16; --hh: 23; perspective: 500px; }
 .kitchen-hotspot[data-carving='pincoya'] { --hx: 87.3; }
-.kitchen-lift { position: absolute; inset: 0; pointer-events: none; opacity: 0; transform-origin: 50% 90%; transition: transform .22s ease, opacity .18s ease, filter .22s ease; }
+.kitchen-lift { position: absolute; inset: 0; pointer-events: none; opacity: 0; transform-origin: 50% 90%; transition: transform .32s ease, opacity .26s ease, filter .32s ease; }
 .kitchen-lift-art { position: absolute; inset: 0; background: url('/interior/cocina-1672.webp') no-repeat; background-size: calc(10000% / var(--hw)) calc(10000% / var(--hh)); background-position: calc(var(--hx) / (100 - var(--hw)) * 100%) calc(var(--hy) / (100 - var(--hh)) * 100%); -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 52%, #000 55%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 52%, #000 55%, transparent 100%); }
-.kitchen-hotspot:hover .kitchen-lift, .kitchen-hotspot:focus-visible .kitchen-lift, .kitchen-hotspot.is-selected .kitchen-lift { opacity: 1; transform: translateY(-3%) translateZ(26px) scale(1.07); filter: drop-shadow(0 0 7px rgba(255, 176, 80, .85)) drop-shadow(0 6px 8px rgba(0, 0, 0, .5)); }
-.kitchen-hotspot.is-selected:not(:hover):not(:focus-visible) .kitchen-lift { transform: translateY(-1.5%) translateZ(14px) scale(1.035); }
+.kitchen-hotspot:hover .kitchen-lift, .kitchen-hotspot:focus-visible .kitchen-lift, .kitchen-hotspot.is-selected .kitchen-lift { opacity: 1; transform: translateY(-1%) translateZ(8px) scale(1.025); filter: drop-shadow(0 0 4px rgba(255, 176, 80, .45)) drop-shadow(0 3px 5px rgba(0, 0, 0, .35)); }
+.kitchen-hotspot.is-selected:not(:hover):not(:focus-visible) .kitchen-lift { transform: translateY(-.5%) translateZ(4px) scale(1.012); }
 
 /* The ember marker at the base of the carving: a warm lantern coal that pulses slowly. */
 .kitchen-ember { position: absolute; left: 50%; bottom: 3%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fff1c2 0 25%, #ffb04f 55%, #d9531e 100%); box-shadow: 0 0 8px 2px rgba(255, 150, 60, .75); animation: kitchen-ember 2.8s ease-in-out infinite; }
-@keyframes kitchen-ember { 0%, 100% { opacity: .55; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.15); } }
+@keyframes kitchen-ember { 0%, 100% { opacity: .6; transform: scale(.92); } 50% { opacity: .9; transform: scale(1.05); } }
 .kitchen-ver { position: absolute; left: 50%; top: 100%; translate: -50% 4px; padding: 2px 11px; border-radius: 14px; font: 600 12px Georgia, serif; letter-spacing: .08em; color: #ffedd3; background: color-mix(in srgb, #150e0d 90%, transparent); border: 1px solid #ffda9788; opacity: 0; transition: opacity .18s ease; pointer-events: none; }
 .kitchen-hotspot:hover .kitchen-ver, .kitchen-hotspot:focus-visible .kitchen-ver { opacity: 1; }
 @media (hover: none) { .kitchen-ver { opacity: 1; } }
