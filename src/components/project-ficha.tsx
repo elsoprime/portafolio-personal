@@ -95,6 +95,17 @@ export function ProjectFicha({ project, carving, onClose }: { project: ProjectOb
     return () => document.removeEventListener('keydown', onEscape);
   }, [onClose]);
 
+  // Safari/WebKit skips links on Tab by default, so the focus can step past `last` below without the wrap seeing it:
+  // whatever moves the focus out of the open ficha, it comes back to the title.
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent): void => {
+      const root = rootRef.current;
+      if (root && event.target instanceof Node && !root.contains(event.target)) headingRef.current?.focus({ preventScroll: true });
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
+  }, []);
+
   const onKeyDown = (event: React.KeyboardEvent): void => {
     if (event.key !== 'Tab') return;
     const items = [...(rootRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
