@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Route } from '@playwright/test';
 import { HERO_ASSETS } from '../src/lib/hero-assets';
 import { artLayout, hotspotRect } from '../src/lib/hero-layout';
 import { heroImagesLoaded, hud, openHero } from './hero-helpers';
@@ -19,6 +19,9 @@ test.describe('hero picture without JavaScript', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     // The coast layer (launches, Caleuche) is server-rendered too.
     await expect(page.locator('#escena .coast .boat')).toHaveCount(2);
+    // The blurred first paint (D22) is server-rendered under it, inline.
+    await expect(page.locator('#escena .layer-back .phase .phase-blur')).toHaveCount(1);
+    await expect(page.locator('#escena .layer-back .phase .phase-blur')).toHaveCSS('background-image', /^url\("data:image\/webp;base64,/);
   });
 
   test('the LCP image is preloaded with high priority, with the responsive srcset', async ({ page }) => {
@@ -31,6 +34,56 @@ test.describe('hero picture without JavaScript', () => {
 });
 
 test.describe('hero picture', () => {
+  test('paints a blurred placeholder at once, inline (no request of its own), and the sharp background replaces it in the same box (D22)', async ({ page }) => {
+    const held: Route[] = [];
+    let release = false;
+    await page.route(/\/hero\/marea\/(day|tarde|night)-\d+\.webp/, async (route) => {
+      if (release) await route.continue();
+      else held.push(route);
+    });
+    const requests: string[] = [];
+    page.on('request', (request) => requests.push(request.url()));
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+
+    const placeholder = page.locator('#escena .layer-back .phase .phase-blur');
+    const sharpImage = page.locator('#escena .layer-back .phase img[fetchpriority="high"]');
+    await expect(placeholder).toHaveCount(1);
+    await expect(placeholder).toBeVisible();
+    await expect(placeholder).toHaveCSS('background-image', /^url\("data:image\/webp;base64,/);
+    await expect(placeholder).toHaveCSS('filter', /blur\(/);
+    await expect.poll(() => held.length, { message: 'the sharp background is requested (and held)' }).toBeGreaterThan(0);
+    expect(await sharpImage.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), 'the sharp image is still on the network').toBe(false);
+    await test.info().attach('first-paint-placeholder', { body: await page.screenshot(), contentType: 'image/png' });
+    // The placeholder costs no request: every hero background request is a sharp file, and nothing was fetched as a data URL.
+    expect(requests.filter((url) => url.startsWith('data:'))).toEqual([]);
+    expect(requests.filter((url) => /\/hero\/marea\/(day|tarde|night)-/.test(url)).every((url) => /-(960|1921)\.webp$/.test(url))).toBe(true);
+    const before = await placeholder.boundingBox();
+
+    release = true;
+    for (const route of held.splice(0)) await route.continue();
+    await expect.poll(() => sharpImage.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { timeout: 30_000 }).toBe(true);
+    await test.info().attach('sharp-loaded', { body: await page.screenshot(), contentType: 'image/png' });
+    // Same box before and after (no layout shift), and the sharp picture covers the placeholder exactly, on top of it.
+    expect(await placeholder.boundingBox()).toEqual(before);
+    const sharpBox = await sharpImage.boundingBox();
+    expect(sharpBox).toEqual(before);
+    await expect(sharpImage).toHaveCSS('opacity', '1');
+    expect(await page.evaluate(() => {
+      const blur = document.querySelector('#escena .phase .phase-blur');
+      const img = document.querySelector('#escena .phase img[fetchpriority="high"]');
+      return Boolean(blur && img && blur.compareDocumentPosition(img) & Node.DOCUMENT_POSITION_FOLLOWING) && getComputedStyle(img ?? document.body).position === 'relative';
+    }), 'the sharp image is painted over the placeholder').toBe(true);
+  });
+
+  test('with reduced motion the placeholder is swapped without any fade', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    for (const selector of ['#escena .phase .phase-blur', '#escena .phase img[fetchpriority="high"]']) {
+      await expect(page.locator(selector)).toHaveCSS('transition-duration', '0s');
+      expect(await page.locator(selector).evaluate((element) => element.getAnimations().length), selector).toBe(0);
+    }
+  });
+
   test('loads the other times of day only on the first touch of the slider, never three.js', async ({ page }) => {
     const scripts: { url: string; body: string }[] = [];
     page.on('response', (response) => {
