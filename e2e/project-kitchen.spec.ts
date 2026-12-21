@@ -161,7 +161,7 @@ test.describe('/cocina', () => {
     await openKitchen(page, '?repisa=demo');
     const talla = hotspots(page).first();
     await expect(talla).toBeVisible({ timeout: 30_000 });
-    const title = (await talla.locator('.kitchen-label').textContent())?.trim() ?? '';
+    const title = ((await talla.locator('.sr-only').textContent()) ?? '').replace(/^[^:]+:\s*/, '').trim();
     expect(title).not.toBe('');
     await talla.click();
     const ficha = page.getByRole('dialog', { name: title, exact: true });
@@ -180,6 +180,99 @@ test.describe('/cocina', () => {
     await page.keyboard.press('Escape');
     await expect(ficha).toHaveCount(0);
     await expect(talla).toBeFocused();
+  });
+
+  test('shelf: no title label, no sprite img; «Ver» on hover/focus; accessible name keeps figure and project; touch target ≥44px', async ({ page }) => {
+    await openKitchen(page, '?repisa=demo');
+    const talla = hotspots(page).first();
+    await expect(talla).toBeVisible({ timeout: 30_000 });
+    const hidden = ((await talla.locator('.sr-only').textContent()) ?? '').trim();
+    const title = hidden.replace(/^[^:]+:\s*/, '');
+    expect(title).not.toBe('');
+    await expect(talla).toHaveAccessibleName(/^(Trauco|Pincoya): .+/);
+    await expect(talla).toHaveAccessibleName(hidden);
+    await expect(page.locator('.kitchen-label')).toHaveCount(0);
+    await expect(page.locator('.kitchen-figure')).toHaveCount(0);
+    await expect(page.locator('.kitchen-hotspot img')).toHaveCount(0);
+    // The project title is only the hidden accessible text: no visible element of the shelf paints it.
+    const painted = await talla.evaluate((node) => Array.from(node.querySelectorAll('*')).filter((el) => !el.classList.contains('sr-only')).map((el) => el.textContent ?? '').join(''));
+    expect(painted).not.toContain(title);
+    const box = await talla.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const ver = talla.locator('.kitchen-ver');
+    await expect(ver).toHaveText('Ver');
+    // Touch devices without hover keep «Ver» visible; with hover it appears on hover/focus.
+    const canHover = await page.evaluate(() => window.matchMedia('(hover: hover)').matches);
+    if (!canHover) {
+      await expect(ver).toHaveCSS('opacity', '1');
+      return;
+    }
+    await expect(ver).toHaveCSS('opacity', '0');
+    await talla.hover();
+    await expect(ver).toHaveCSS('opacity', '1');
+    await expect(talla.locator('.kitchen-lift')).toHaveCSS('opacity', '1');
+    await page.mouse.move(0, 0);
+    await expect(ver).toHaveCSS('opacity', '0');
+    await page.keyboard.press('Tab');
+    await talla.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(talla).toBeFocused();
+    await expect(ver).toHaveCSS('opacity', '1');
+  });
+
+  test('the lifted carving shows the plate region at the hotspot, aligned at the stage ratio', async ({ page }) => {
+    await openKitchen(page, '?repisa=demo');
+    const talla = hotspots(page).first();
+    await expect(talla).toBeVisible({ timeout: 30_000 });
+    const geometry = await talla.evaluate((node) => {
+      const stage = node.closest('.kitchen-stage')?.getBoundingClientRect();
+      const art = node.querySelector('.kitchen-lift-art');
+      if (!stage || !art) return null;
+      const style = getComputedStyle(art);
+      const box = art.getBoundingClientRect();
+      // Resolve "N%" (or px) against a length.
+      const resolve = (value: string, whole: number) => (value.endsWith('%') ? (parseFloat(value) / 100) * whole : parseFloat(value));
+      const [bw = '0'] = style.backgroundSize.split(' ');
+      const imageWidth = resolve(bw, box.width);
+      const offsetX = resolve(style.backgroundPositionX, box.width - imageWidth);
+      return { size: imageWidth / stage.width, offset: -offsetX / stage.width, wanted: (box.x - stage.x) / stage.width };
+    });
+    expect(geometry).not.toBeNull();
+    expect(geometry?.size).toBeCloseTo(1, 2);
+    expect(geometry?.offset).toBeCloseTo(geometry?.wanted ?? -1, 2);
+  });
+
+  test('reduced motion: the marker does not pulse and the lifted carving does not move, only glows', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openKitchen(page, '?repisa=demo');
+    const talla = hotspots(page).first();
+    await expect(talla).toBeVisible({ timeout: 30_000 });
+    await expect(talla.locator('.kitchen-ember')).toHaveCSS('animation-name', 'none');
+    await talla.hover();
+    const lift = talla.locator('.kitchen-lift');
+    await expect(lift).toHaveCSS('opacity', '1');
+    await expect(lift).toHaveCSS('transform', 'none');
+    await expect(lift).toHaveCSS('filter', /drop-shadow/);
+  });
+
+  test('motion allowed: the marker pulses and the lifted carving moves toward the viewer', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await openKitchen(page, '?repisa=demo');
+    const talla = hotspots(page).first();
+    await expect(talla).toBeVisible({ timeout: 30_000 });
+    await expect(talla.locator('.kitchen-ember')).toHaveCSS('animation-name', 'kitchen-ember');
+    await talla.hover();
+    await expect.poll(() => talla.locator('.kitchen-lift').evaluate((node) => getComputedStyle(node).transform)).not.toBe('none');
+  });
+
+  test('the ficha keeps its large figure', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openKitchen(page, '?repisa=demo');
+    await hotspots(page).first().click();
+    await expect(page.locator('.ficha-figure')).toBeVisible();
+    await expect(page.locator('.ficha-figure img').first()).toBeVisible();
   });
 
   test('the carving in the ficha is a relief: reduced motion = static posed figure, no spin', async ({ page }) => {

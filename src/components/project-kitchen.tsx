@@ -20,7 +20,7 @@ import './project-kitchen.css';
  *
  * Geometry: the stage keeps the plate's 1672/941 aspect ratio (project-kitchen.css), so the hotspots, positioned in
  * percent of the stage, sit over the painted carvings at any viewport. Narrow screens pan horizontally, with the shelf
- * in view by default. Decorative artwork is `aria-hidden`; every figure is named by its text label.
+ * in view by default. Decorative artwork is `aria-hidden`; every figure is named by its visually hidden text («Figura: Proyecto»).
  */
 
 /** The name of each talla, for the accessible name of its hotspot. */
@@ -38,12 +38,13 @@ function CarvingHotspot({ project, selected, onSelect }: { project: ProjectObjec
       aria-haspopup='dialog'
       aria-expanded={selected}
     >
-      <span className='kitchen-figure' aria-hidden='true'>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/interior/${project.carving}.webp`} alt='' width={440} height={489} loading='lazy' draggable={false} />
+      {/* The painted carving of the plate itself, lifted on hover/focus: the same plate region under a soft mask (no new artwork). */}
+      <span className='kitchen-lift' aria-hidden='true'>
+        <span className='kitchen-lift-art' />
       </span>
-      {/* The real title of the published project: the figure stands for its project (S1). Selectable text. */}
-      <span className='kitchen-label'>{project.title}</span>
+      {/* Ember at the base of the carving (pulses slowly) and the «Ver» tag; the project name is not painted on the shelf. */}
+      <span className='kitchen-ember' aria-hidden='true' />
+      <span className='kitchen-ver' aria-hidden='true'>Ver</span>
       <span className='sr-only'>{`${CARVING_LABEL[project.carving]}: ${project.title}`}</span>
     </button>
   );
