@@ -91,13 +91,10 @@ test.describe('home', () => {
     await page.goto('/');
     const cards = page.locator('#proyectos .project-card');
     await expect(cards).toHaveCount(3);
-    await expect(cards.getByRole('heading', { level: 3 })).toHaveText([
-      'Prototipo SaaS multi-tenant',
-      'Selgesur, sitio web empresarial',
-      'Este portafolio',
-    ]);
+    // Whatever the CMS has published: each card has its project title (the titles themselves are content, not code).
     for (let index = 0; index < 3; index += 1) {
       const card = cards.nth(index);
+      await expect(card.getByRole('heading', { level: 3 })).toHaveText(/\S/);
       const hasPreview = (await card.locator('.project-media img').count()) > 0;
       if (!hasPreview) await expect(card.locator('.project-media')).toContainText('Vista ilustrativa');
       await expect(card.locator('.tech').first()).toBeVisible();
