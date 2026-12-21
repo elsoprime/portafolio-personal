@@ -7,8 +7,10 @@ import {
   moonPhase,
   parseLocalHour,
   sceneTime,
+  solarBlend,
   visitorTime,
 } from './ancud-time';
+import { sunPosition } from './astro';
 
 /** Distance between two phases on the 0..1 circle (0 and 1 are the same new moon). */
 function phaseDistance(a: number, b: number): number {
@@ -90,6 +92,41 @@ describe('sceneTime', () => {
     expect(sceneTime(7.4, sunrise, sunset).phase).toBe('dia');
     expect(sceneTime(6.625, sunrise, sunset).phase).toBe('noche'); // t = 0.75
     expect(sceneTime(6.7, sunrise, sunset).phase).toBe('amanecer');
+  });
+});
+
+describe('solarBlend', () => {
+  /** Instant between `from` and `to` (UTC ms) where Ancud's geometric solar altitude crosses `altitude`. */
+  function sunAt(altitude: number, from: number, to: number): Date {
+    const below = (t: number): boolean =>
+      sunPosition(new Date(t), ANCUD.latitude, ANCUD.longitude).altitude < altitude;
+    const rising = below(from);
+    let lo = from;
+    let hi = to;
+    while (hi - lo > 1000) {
+      const mid = (lo + hi) / 2;
+      if (below(mid) === rising) lo = mid;
+      else hi = mid;
+    }
+    return new Date(hi);
+  }
+  // 2026-12-21 in Ancud (UTC-3): sunrise ≈ 06:17, solar noon ≈ 13:53, sunset ≈ 21:30 local.
+  const dawn = Date.UTC(2026, 11, 21, 6);
+  const noon = Date.UTC(2026, 11, 21, 17);
+  const dusk = Date.UTC(2026, 11, 22, 4);
+
+  it('is full day in the early afternoon and full night at local midnight', () => {
+    expect(solarBlend(new Date(Date.UTC(2026, 11, 21, 17, 30)))).toEqual({ t: 0, morning: false, phase: 'dia' });
+    expect(solarBlend(new Date(Date.UTC(2026, 11, 21, 3)))).toMatchObject({ t: 1, phase: 'noche' });
+  });
+
+  it('ramps from night at -6° to day at +6° of solar altitude, mid-way at 0°', () => {
+    expect(solarBlend(sunAt(-6, dawn, noon)).t).toBeCloseTo(1, 3);
+    expect(solarBlend(sunAt(0, dawn, noon))).toMatchObject({ morning: true, phase: 'amanecer' });
+    expect(solarBlend(sunAt(0, dawn, noon)).t).toBeCloseTo(0.5, 3);
+    expect(solarBlend(sunAt(6, dawn, noon)).t).toBeCloseTo(0, 3);
+    expect(solarBlend(sunAt(0, noon, dusk))).toMatchObject({ morning: false, phase: 'atardecer' });
+    expect(solarBlend(sunAt(0, noon, dusk)).t).toBeCloseTo(0.5, 3);
   });
 });
 

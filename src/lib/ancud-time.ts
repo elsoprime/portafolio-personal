@@ -4,6 +4,8 @@
  * No DOM; everything works on `Date` and `Intl`.
  */
 
+import { sunPosition } from './astro';
+
 export const ANCUD = {
   name: 'Ancud',
   region: 'Chiloé',
@@ -81,6 +83,17 @@ export function scenePhase(t: number, morning: boolean): ScenePhase {
 export function sceneTime(hour: number, sunrise: number, sunset: number): SceneTime {
   const morning = hour < 12;
   const t = morning ? 1 - ramp(hour, sunrise - 0.75, sunrise + 0.75) : ramp(hour, sunset - 0.75, sunset + 0.75);
+  return { t, morning, phase: scenePhase(t, morning) };
+}
+
+/**
+ * Scene time from Ancud's real solar altitude: `t` ramps from 1 (night) at -6° (civil twilight) to 0 (day)
+ * at +6°. Morning while the sun is in the eastern half of the sky. Not used by `sceneTime` yet.
+ */
+export function solarBlend(date: Date): SceneTime {
+  const { altitude, azimuth } = sunPosition(date, ANCUD.latitude, ANCUD.longitude);
+  const t = 1 - ramp(altitude, -6, 6);
+  const morning = azimuth < 180;
   return { t, morning, phase: scenePhase(t, morning) };
 }
 
