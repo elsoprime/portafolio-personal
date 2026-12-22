@@ -11,6 +11,9 @@ const EnvSchema = z
     NEXT_PUBLIC_SITE_URL: z.url({ protocol: /^https?$/ }).optional(),
     /** Set by Vercel at build and run time; only `production` makes NEXT_PUBLIC_SITE_URL mandatory. */
     VERCEL_ENV: z.string().optional(),
+    /** Development and tests only: the instant the server renders the hero at (the e2e server sets it, so its scene does not follow the real clock). Ignored in production. */
+    HERO_SCENE_NOW: z.iso.datetime({ offset: true }).optional(),
+    NODE_ENV: z.string().optional(),
   })
   .superRefine((source, context) => {
     // A production deploy with a localhost canonical would publish wrong URLs to every crawler: fail the build instead.
@@ -22,10 +25,11 @@ const EnvSchema = z
       });
     }
   })
-  .transform(({ STRAPI_URL, STRAPI_TOKEN, NEXT_PUBLIC_SITE_URL }) => ({
+  .transform(({ STRAPI_URL, STRAPI_TOKEN, NEXT_PUBLIC_SITE_URL, HERO_SCENE_NOW, NODE_ENV }) => ({
     STRAPI_URL,
     ...(STRAPI_TOKEN === undefined ? {} : { STRAPI_TOKEN }),
     NEXT_PUBLIC_SITE_URL: NEXT_PUBLIC_SITE_URL ?? LOCAL_SITE_URL,
+    ...(HERO_SCENE_NOW === undefined || NODE_ENV === 'production' ? {} : { HERO_SCENE_NOW }),
   }));
 
 export type Env = z.infer<typeof EnvSchema>;

@@ -24,6 +24,28 @@ describe('parseEnv', () => {
   });
 });
 
+describe('parseEnv: HERO_SCENE_NOW (dev and test only clock of the server-rendered hero)', () => {
+  const NOON = '2026-12-21T13:00:00-03:00';
+
+  it('is unset by default', () => {
+    expect(parseEnv({})).not.toHaveProperty('HERO_SCENE_NOW');
+  });
+
+  it('keeps an ISO date-time with offset outside production', () => {
+    expect(parseEnv({ HERO_SCENE_NOW: NOON }).HERO_SCENE_NOW).toBe(NOON);
+    expect(parseEnv({ NODE_ENV: 'development', HERO_SCENE_NOW: NOON }).HERO_SCENE_NOW).toBe(NOON);
+  });
+
+  it('is ignored in production', () => {
+    expect(parseEnv({ NODE_ENV: 'production', HERO_SCENE_NOW: NOON })).not.toHaveProperty('HERO_SCENE_NOW');
+  });
+
+  it('rejects a value that is not an ISO date-time with offset, with an error that names it', () => {
+    expect(() => parseEnv({ HERO_SCENE_NOW: 'mediodía' })).toThrow(/HERO_SCENE_NOW/);
+    expect(() => parseEnv({ HERO_SCENE_NOW: '2026-12-21T13:00:00' })).toThrow(/HERO_SCENE_NOW/);
+  });
+});
+
 describe('parseEnv: NEXT_PUBLIC_SITE_URL (D20)', () => {
   it('defaults to the local dev server outside a production deploy', () => {
     expect(parseEnv({}).NEXT_PUBLIC_SITE_URL).toBe('http://localhost:3000');
