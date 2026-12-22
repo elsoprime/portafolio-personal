@@ -41,12 +41,12 @@ export const HERO_ASSETS = {
   "skyTop": {
     "day": "#52a0ed",
     "tarde": "#6d739b",
-    "night": "#070e20"
+    "night": "#060d1e"
   },
   "seaBottom": {
     "day": "#367482",
     "tarde": "#773d2b",
-    "night": "#0a1629"
+    "night": "#091528"
   },
   "copyLuma": {
     "day": 0.799,
@@ -59,5 +59,5 @@ export const HERO_ASSETS = {
 export const HERO_PLACEHOLDERS = {
   "day": "data:image/webp;base64,UklGRhoBAABXRUJQVlA4IA4BAADQBQCdASogAA4APm0skkWkIqGYBABABsS2AE6ZQjub0mmAairMJhYJKw8ouvZFZ78/RdoEOnOgAP7/BNGXZLXw2ltYvhLzLKO+bgk/t/0frpeOz3wP6ivQqX9Kbhv9SUmkdfDkMd4VMyIw5QPX/w7ZUdFTEN8PvOODywu+xbA4VPn/SC0pfCtAmpUJSBNz3MzxgPeZNYpsJp/6ssrUjw4ygsu0znw8nZO/8ZjRYHmUZD52/7c9GYs9yYP0/LX/gOF6YG2n6d1fnM8r7Ve0fdUsZaApnnj0BGmHsLZ1JJSA9gnQ0q8tm8XGbgqIhpq6iDW2JbBH1VedN4y14g18+G93Eoc8PdmzjU8D+HAUAAA=",
   "tarde": "data:image/webp;base64,UklGRvQAAABXRUJQVlA4IOgAAADwBACdASogAA4APm0uk0WkIqGYBABABsS2AE6ZQjwM6ICDcdHhsdzyN+IYChIv2QAA/sYEMypBiuMlcXhOYI03n17ESdf2vwGP6ZEzeUEwWUCfJ/bZN4N5m8o4wL4mWb+yWH/jvLZdzqjMXg9+Vhy/44N/F8Ln7xAOCkJDLrCq/h9aAWAVrHJWG3BDtmVo/fvnvzFM4L8dmjrubpt1Uor6mqHZpr/kR1cYwsyV63Nhun0szv9fJ86sTruQY3fZv4IDxxmrre3CWLT3W08V4zt2yFFAfgSyLpqwQTsreqKvXvvvS/+px1AA",
-  "night": "data:image/webp;base64,UklGRqQAAABXRUJQVlA4IJgAAAAwBACdASogAA4APm0skkWkIqGYBABABsShwA+BRDlWFR+h6IPctxpyVAAA/vxX1RwTFBagwKeQ3Y0xtW9LyORQFNGWtwLd93A/EPVhH+H//9LkBh+PiVX/z0f+/QPk35T/J1QeAOQiozDSQqC9hUSJ/Zyi6/fJi+sX/4gB2AaZrZebwfsCjd6sI8ijHWpTPLWsj/xCDWAAAA=="
+  "night": "data:image/webp;base64,UklGRpAAAABXRUJQVlA4IIQAAADwAwCdASogAA4APm0skkWkIqGYBABABsSg3FxDlWHfABFc7EnXOv5gAP78V9UcExQWoMCnkN2NMbVvS8ifu8PZyMeYNuPf/jF/2K6f3H6VWUUfXKeQcytl/5vm8/x/4tb28se/gdX+IRaa/Tll5E8lk97p+aU3iLjJXXsk/diI8TRVYAA="
 } as const satisfies Readonly<Record<HeroPhase, string>>;

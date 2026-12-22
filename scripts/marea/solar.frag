@@ -2,6 +2,8 @@
 // the hard rectangle around the houses (x .414-.8 / y > .495 forced "not sky"; x .412-.805 moved the waterline to y .752)
 // is gone. It treated the picture inside the box differently from outside and showed as a lighter halo in tarde.
 // The sky mask below is the colour test alone, the waterline the plain one: the houses already read as land by colour.
+// Stage B2 (odd/tasks/b-luna-real.md): the night has no painted moon (disc, halo, texture) and no moon glint on the water; the real moon
+// is its own layer (hero-moon.tsx). Every removed term is multiplied by (1.-night), so tarde (night = 0) is the same as before.
 precision highp float;
 uniform sampler2D photo;
 uniform float phase;
@@ -52,13 +54,12 @@ void main(){
  float star=step(.976,hash(floor(cell)))*(1.-smoothstep(.01,.13,length(fract(cell)-.5)));
  moon+=star*(1.-height)*.84;
  vec3 air=mix(sunset,moon,night);
- air+=mix(vec3(1.,.68,.17),vec3(.39,.62,.82),night)*(.45*exp(-12.*d)+.42*exp(-34.*d));
- float rock=noise(pos*150.)*.15+noise(pos*320.)*.12;
- air=mix(air,mix(vec3(1.,1.,.89),vec3(1.04,1.14,1.25)-rock,night),1.-smoothstep(.029,.031,d));
+ air+=vec3(1.,.68,.17)*(.45*exp(-12.*d)+.42*exp(-34.*d))*(1.-night);
+ air=mix(air,vec3(1.,1.,.89),(1.-smoothstep(.029,.031,d))*(1.-night));
  vec3 land=mix(dusk,c*vec3(.18,.265,.41)+vec3(.006,.014,.04),night);
  vec3 sea=mix(vec3(.23,.09,.087)+vec3(1.,.62,.34)*pow(lum,1.65),vec3(.006,.029,.075)+vec3(.17,.30,.46)*lum*lum,night);
  float glint=pow(lum,3.)*exp(-abs(pos.x+(noise(p*vec2(30.,340.))-.5)*.09)*13.);
- sea+=glint*mix(vec3(1.,.89,.47),vec3(.59,.84,1.),night);
+ sea+=glint*vec3(1.,.89,.47)*(1.-night);
  float w=windowLight(851.,426.)+windowLight(908.,426.)+windowLight(1035.,427.)+windowLight(1093.,427.)+windowLight(1237.,425.)+windowLight(1293.,425.)+windowLight(1400.,426.)+windowLight(1454.,426.);
  w+=pane(vec2(853.,492.),vec2(17.,12.))+pane(vec2(1094.,492.),vec2(17.,12.))+pane(vec2(1295.,492.),vec2(17.,12.))+pane(vec2(1455.,492.),vec2(17.,12.));
  vec3 light=vec3(1.,.62,.19);
