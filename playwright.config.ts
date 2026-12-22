@@ -16,6 +16,8 @@ export default defineConfig({
   webServer: {
     command: 'npm run dev -- --hostname 127.0.0.1 --port 3000',
     url: baseURL,
+    // The server renders the hero at a fixed noon (src/lib/env.ts), so specs that start from `?hora=dia` do not follow the real clock.
+    env: { HERO_SCENE_NOW: '2026-12-21T13:00:00-03:00' },
     reuseExistingServer: true,
     timeout: 120_000,
   },

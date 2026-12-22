@@ -1,8 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { parseEnv } from '../src/lib/env';
 
 // SEO (T17). Absolute URLs come from NEXT_PUBLIC_SITE_URL; the e2e server runs without it, so the base is the dev default.
-const SITE = 'http://localhost:3000';
+const SITE = parseEnv({}).NEXT_PUBLIC_SITE_URL;
 
 const head = (page: Page) => ({
   meta: (attr: 'name' | 'property', key: string) => page.locator(`head meta[${attr}="${key}"]`),
@@ -26,7 +27,9 @@ test('sitemap.xml lists the three public pages with absolute URLs', async ({ req
   expect(locs).toEqual([`${SITE}/`, `${SITE}/proyectos`, `${SITE}/cocina`]);
 });
 
-test('the home head has the title, description, canonical, Open Graph and Twitter card', async ({ page }) => {
+test('the home head has the title, description, canonical, Open Graph and Twitter card', async ({ page, baseURL }) => {
+  // `next dev` resolves the `opengraph-image` file against http://localhost:<its own port>, not metadataBase (next build uses SITE).
+  const devOrigin = `http://localhost:${new URL(baseURL ?? SITE).port}`;
   await page.goto('/');
   const { meta, canonical } = head(page);
   await expect(page).toHaveTitle('Esteban Leonardo · Desarrollador Full Stack');
@@ -37,7 +40,7 @@ test('the home head has the title, description, canonical, Open Graph and Twitte
   await expect(meta('property', 'og:type')).toHaveAttribute('content', 'website');
   await expect(meta('property', 'og:locale')).toHaveAttribute('content', 'es_CL');
   await expect(meta('property', 'og:site_name')).toHaveAttribute('content', 'Esteban Leonardo');
-  await expect(meta('property', 'og:image')).toHaveAttribute('content', new RegExp(`^${SITE}/opengraph-image\\.jpg`));
+  await expect(meta('property', 'og:image')).toHaveAttribute('content', new RegExp(`^${devOrigin}/opengraph-image\\.jpg`));
   await expect(meta('property', 'og:image:width')).toHaveAttribute('content', '1200');
   await expect(meta('property', 'og:image:height')).toHaveAttribute('content', '630');
   await expect(meta('property', 'og:image:alt')).toHaveAttribute('content', /^Ilustración generada con IA y editada por Esteban Leonardo/);
