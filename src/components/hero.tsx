@@ -8,6 +8,7 @@ import type { Profile } from '@/types/content';
 import { AncudClock } from '@/components/ancud-clock';
 import { formatClock, getAncudClock } from '@/lib/ancud-time';
 import { cssVars } from '@/lib/css-vars';
+import { env } from '@/lib/env';
 import { activeLayers, heroVars } from '@/lib/hero-fx';
 import { dominantPhase } from '@/lib/hero-phase';
 import { computeSceneInputs } from '@/lib/scene-inputs';
@@ -22,7 +23,8 @@ const SNAPPED_T = { day: 0, tarde: 0.5, night: 1 } as const;
  * The portrait does not live here: it belongs to Sobre mí (S7).
  */
 export function Hero({ profile, weather }: { profile: Profile; weather: Weather | null }) {
-  const now = new Date();
+  // HERO_SCENE_NOW is the dev/test-only fixed instant of the e2e server (unset, and ignored, in production).
+  const now = env.HERO_SCENE_NOW ? new Date(env.HERO_SCENE_NOW) : new Date();
   const initialClock = formatClock(getAncudClock(now));
   const inputs = computeSceneInputs({ now, weather: weather ? { state: weather.state, sunrise: weather.sunrise, sunset: weather.sunset } : null });
   const phase = dominantPhase(inputs.time.t);

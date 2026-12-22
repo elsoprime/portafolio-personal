@@ -4,10 +4,10 @@ import { useEffect } from 'react';
 
 // Shown when content cannot be loaded (for example, when Strapi is unavailable).
 export default function ErrorPage({
-  unstable_retry,
+  retry,
 }: {
   error: Error & { digest?: string };
-  unstable_retry: () => void;
+  retry: () => void;
 }) {
   // A failed /cocina replaces the pier mid-transition: lift the dark curtain it drew, or this page stays hidden under it.
   useEffect(() => {
@@ -24,7 +24,7 @@ export default function ErrorPage({
         <p className='lead' style={{ marginBottom: 22 }}>
           No pudimos cargar esta página. Intentá de nuevo en unos minutos.
         </p>
-        <button type='button' className='cta-primary' onClick={() => unstable_retry()}>
+        <button type='button' className='cta-primary' onClick={() => retry()}>
           Reintentar
         </button>
       </section>
