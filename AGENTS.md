@@ -1,3 +1,21 @@
+## Workflow — read first
+
+Before touching anything, read the stage protocol in the workspace root: [`../odd/protocolo-etapas.md`](../odd/protocolo-etapas.md) (phases of every stage, current state) and the spec of the current stage in `../odd/tasks/`. These are the owner's criteria, verbatim; they override any habit or default workflow:
+
+1. Leer odd/protocolo-etapas.md y la especificación de la etapa antes de tocar nada.
+2. Sin la fase 1 escrita (alcance, archivos y criterios de aceptación) no se escribe código.
+3. Una etapa a la vez por repo; la siguiente arranca recién al cerrar la fase 8.
+4. El agente trabaja en .worktrees/<rama>; la carpeta del dueño queda siempre en main.
+5. Se verifica con la suite completa: typecheck, lint, unitarias, todas las e2e y build. «Pasa sola» no vale.
+6. No se mergea con pruebas en rojo salvo decisión explícita del dueño.
+7. Después de cada merge se sincroniza main y se verifica completa antes de seguir.
+8. PR de un solo tema, de unas 400 líneas como máximo; si es más grande, se parte.
+9. La evidencia (capturas y mediciones) va en .atl/<etapa>/, nunca solo en carpetas temporales.
+10. Nada de «creo que funciona»: lo que no se verificó se dice como no verificado.
+11. El dueño decide diseño, contenido, cuentas, claves y merges; el resto lo hace el agente sin frenar a preguntar.
+12. Los archivos .env* los maneja el dueño.
+13. La problematica y soluciones deben ser coherente, nada de sobre ingeniera, el problema debe abordarse utilizando criterio y capacidad de analisis en base a hallazgos concretos, aplicando buenas prácticas de desarrollo del stack.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
