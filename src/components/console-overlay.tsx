@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { closeConsole, useConsoleOpen } from '@/components/console-store';
+import { closeConsole, isConsoleOpen, useConsoleOpen } from '@/components/console-store';
 import { enterHouse, exitHouse } from '@/components/house-store';
 import { opensKitchen } from '@/lib/kitchen-entry';
 import {
@@ -64,8 +64,10 @@ export function ConsoleOverlay({ panels }: { panels: readonly HousePanel[] }) {
   );
   const context = (): ConsoleContext => ({ ...base, ...readLiveState() });
 
+  // On the first open the overlay mounts after its chunk loads, so this can run after an Escape already closed it:
+  // focusing the input then (about to turn inert) would drop the focus to <body> instead of the opener.
   useEffect(() => {
-    if (open) inputRef.current?.focus();
+    if (open && isConsoleOpen()) inputRef.current?.focus();
   }, [open]);
 
   useEffect(() => {
