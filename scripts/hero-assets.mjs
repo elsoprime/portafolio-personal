@@ -46,8 +46,12 @@ const WEBP_QUALITY = { day: 80, tarde: 80, night: 90 };
 const SPRITE_AVIF = { quality: 90, effort: 6, chromaSubsampling: '4:4:4' };
 const BOATS = ['lancha-0', 'lancha-1', 'caleuche'];
 const MYTH_SPRITES = ['corcovado', 'islotes', 'brujo', 'voladora', 'pincoya', 'trauco', 'invunche'];
-/** The moon is drawn at 2.6 % of the picture (≈ 37 px at 1440, 50 px at 1921): 256 px covers it at 2x and more. AVIF q70: 16 KB, 3 levels RMSE (q90 was 29 KB, more than the WebP). */
-const MOON = { name: 'luna', size: 256, avif: { quality: 70, effort: 6, chromaSubsampling: '4:4:4' }, webp: { quality: 85, effort: 6 } };
+/**
+ * The moon is drawn at 2.6 % of the picture (≈ 37 px at 1440, 50 px at 1921): 256 px covers it at 2x and more. AVIF q70: 16 KB, 3 levels RMSE (q90 was 29 KB, more than the WebP).
+ * Brightened here, not on screen (owner, B2 review: «Luna más clara y brillante»): gamma 1.8 lifts the disc's mean luminance from 153 to 189 of 255 and
+ * keeps the highlights (99th percentile 234 → 243, nothing clipped), where a linear gain flattens the brightest craters to white.
+ */
+const MOON = { name: 'luna', size: 256, gamma: 1.8, avif: { quality: 70, effort: 6, chromaSubsampling: '4:4:4' }, webp: { quality: 85, effort: 6 } };
 /** The blurred first paint (D22): 32 x 14 px, blurred on screen anyway; WebP q80 keeps the colours of the sky, the houses and the sea in < 420 bytes of data URL. */
 const PLACEHOLDER = { width: 32, quality: 80 };
 
@@ -93,7 +97,7 @@ async function writeSprites(outDir) {
       sizes[`${name}.webp`] = (await stat(path.join(outDir, `${name}.webp`))).size;
     }
   }
-  const moon = sharp(path.join(SOURCE_DIR, `${MOON.name}.webp`)).resize(MOON.size);
+  const moon = sharp(path.join(SOURCE_DIR, `${MOON.name}.webp`)).resize(MOON.size).gamma(1, MOON.gamma);
   for (const [format, write] of [
     ['avif', (image) => image.avif(MOON.avif)],
     ['webp', (image) => image.webp(MOON.webp)],

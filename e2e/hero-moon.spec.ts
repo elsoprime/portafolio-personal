@@ -12,6 +12,12 @@ const MOON_FILES = /\/hero\/marea\/luna\./;
 const MOON_UP = new Date('2026-12-22T06:00:00Z');
 const MOON_DOWN = new Date('2026-12-22T18:00:00Z');
 
+/**
+ * Height of the disc in the picture for an arc height `y` of moonSky: as is on a wide screen; on a phone (max-width 900px, the hero's breakpoint)
+ * the arc keeps its rise and set on the horizon (0.42) and climbs to 55 % of its height, so the moon stays clear of the copy (owner, B2 review).
+ */
+const onScreenY = (page: Page, y: number): number => ((page.viewportSize()?.width ?? 1440) <= 900 ? 0.42 - (0.42 - y) * 0.55 : y);
+
 const moon = (page: Page) => page.locator('#escena .moon');
 const disc = (page: Page) => page.locator('#escena .moon-glow');
 
@@ -83,7 +89,7 @@ test('on a night with the moon up it is drawn where moonSky puts it, and its ima
   const at = await discInPicture(page);
   expect(at).not.toBeNull();
   expect(at?.x).toBeCloseTo(0.757, 2);
-  expect(at?.y).toBeCloseTo(0.298, 2);
+  expect(at?.y).toBeCloseTo(onScreenY(page, 0.298), 2);
   expect(at?.d).toBeCloseTo(0.026, 3);
   await expect.poll(() => requested.length).toBeGreaterThan(0);
 });
@@ -94,7 +100,14 @@ test('with ?luna=0.5 the full moon is at the apex of the arc, above the water an
   await expect(page.locator('#escena .corcovado')).toBeVisible();
   const at = await discInPicture(page);
   expect(at?.x).toBeCloseTo(0.65, 2);
-  expect(at?.y).toBeCloseTo(0.14, 2);
+  expect(at?.y).toBeCloseTo(onScreenY(page, 0.14), 2);
+  const overCopy = await disc(page).evaluate((el) => {
+    const m = el.getBoundingClientRect();
+    return [...document.querySelectorAll('.hero-copy > *')]
+      .map((block) => block.getBoundingClientRect())
+      .filter((b) => b.width > 0 && b.left < m.right && m.left < b.right && b.top < m.bottom && m.top < b.bottom).length;
+  });
+  expect(overCopy, 'the moon at the apex overlaps the hero copy').toBe(0);
   await expect(page.locator('#escena .moon-path')).toBeVisible();
   const order = await page.evaluate(() => {
     const all = [...document.querySelectorAll('#escena .layer-back > *')];

@@ -105,14 +105,15 @@ img { max-width: 100%; }
  * The real moon (hero-moon.tsx, stage B2): above the water, behind the Corcovado and the clouds. Rendered only at night with the moon up, so
  * its picture is never requested by day. --moon-x/-y/-d are its centre and diameter in the picture (moonSky), --moon-sight the clouds'
  * factor (moonVisibility) and --moon-lit the lit fraction times it. The disc is the full-moon photo under the phase mask (an inline SVG
- * data URL); the glow follows the lit shape (drop-shadow on the parent of the masked disc). The column of light on the water is still.
+ * data URL); the glow follows the lit shape (drop-shadow on the parent of the masked disc). The column of light on the water is still. The
+ * picture is brightened in the asset pipeline (MOON in scripts/hero-assets.mjs), not with a filter here.
  */
 .moon { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: var(--myth, 0); }
 .moon i { position: absolute; display: block; }
 .moon-glow { left: var(--moon-x); top: var(--moon-y); width: var(--moon-d); aspect-ratio: 1; translate: -50% -50%; opacity: var(--moon-sight, 0); filter: drop-shadow(0 0 7px rgb(190 212 255 / calc(.2 + var(--moon-lit, 0) * .5))); }
-.moon-disc { inset: 0; background: url(/hero/marea/luna.webp) center / 100% 100% no-repeat; background-image: image-set(url(/hero/marea/luna.avif) type('image/avif'), url(/hero/marea/luna.webp) type('image/webp')); mask-size: 100% 100%; -webkit-mask-size: 100% 100%; filter: brightness(1.12); }
-.moon-path { left: var(--moon-x); top: var(--hz); bottom: 0; width: calc(var(--moon-d) * 1.8); translate: -50% 0; opacity: calc(var(--moon-lit, 0) * .7); mix-blend-mode: screen;
-  background: linear-gradient(to bottom, rgb(178 208 255 / .6), rgb(150 190 245 / .22) 55%, transparent);
+.moon-disc { inset: 0; background: url(/hero/marea/luna.webp) center / 100% 100% no-repeat; background-image: image-set(url(/hero/marea/luna.avif) type('image/avif'), url(/hero/marea/luna.webp) type('image/webp')); mask-size: 100% 100%; -webkit-mask-size: 100% 100%; }
+.moon-path { left: var(--moon-x); top: var(--hz); bottom: 0; width: calc(var(--moon-d) * 2.6); translate: -50% 0; opacity: var(--moon-lit, 0); mix-blend-mode: screen;
+  background: linear-gradient(to bottom, rgb(190 216 255 / .85), rgb(160 198 250 / .35) 55%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 38%, #000 62%, transparent), repeating-linear-gradient(to bottom, #000 0 2px, transparent 2px 4px, #000 4px 5px, transparent 5px 9px);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 38%, #000 62%, transparent), repeating-linear-gradient(to bottom, #000 0 2px, transparent 2px 4px, #000 4px 5px, transparent 5px 9px);
   mask-composite: intersect; -webkit-mask-composite: source-in; }
@@ -494,6 +495,8 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .whoami dl { grid-template-columns: 1fr; }
   /* The HUD is about 190px tall here: the picture sits above most of it, so the houses stay clear. */
   .art-box { --focus: var(--fx-narrow); --inset: var(--inset-narrow); }
+  /* The moon's arc keeps its rise and set on the horizon (y 42 %, ARC in moon-sky.ts) but climbs to 55 % of its height, so at the apex it sits under the copy, not on it. */
+  .moon-glow { top: calc(42% - (42% - var(--moon-y)) * .55); }
   /* Blend the sky into its fill, but keep the sea reflections opaque down to the water's edge. */
   .layers { mask-image: linear-gradient(to bottom, transparent 0, #000 16%); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%); }
   /* The scrim ends above the horizon (about 56% of the hero here), so it does not add a band of its own to it. */
