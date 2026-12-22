@@ -8,7 +8,8 @@
  *
  * Inputs (committed, scripts/marea/source/): day.webp (1921 x 819 illustration, generated with AI and edited by the
  * owner, D10), and the owner's lab sprites (D8, S17): lancha-0/1.webp and caleuche.webp (boats), corcovado.webp, islotes.webp and
- * the five night figures brujo, voladora, pincoya, trauco and invunche (.webp, 216 x 240).
+ * the five night figures brujo, voladora, pincoya, trauco and invunche (.webp, 216 x 240), and luna.webp: the full moon of the moon layer (stage B2),
+ * cut from the owner's Imagenes/luna/image_b93dbaa6.png (AI illustration, D10) to its disc (920 px square at 52, 52) and stored at 512 px, WebP q95.
  * tarde and night are not stored: they are baked here from day.webp with scripts/marea/solar.frag (a headless browser
  * runs the shader once per phase), so the pipeline reproduces them and the halo fix is part of the source.
  *
@@ -45,6 +46,12 @@ const WEBP_QUALITY = { day: 80, tarde: 80, night: 90 };
 const SPRITE_AVIF = { quality: 90, effort: 6, chromaSubsampling: '4:4:4' };
 const BOATS = ['lancha-0', 'lancha-1', 'caleuche'];
 const MYTH_SPRITES = ['corcovado', 'islotes', 'brujo', 'voladora', 'pincoya', 'trauco', 'invunche'];
+/**
+ * The moon is drawn at 2.6 % of the picture (≈ 37 px at 1440, 50 px at 1921): 256 px covers it at 2x and more. AVIF q70: 16 KB, 3 levels RMSE (q90 was 29 KB, more than the WebP).
+ * Brightened here, not on screen (owner, B2 review: «Luna más clara y brillante»): gamma 1.8 lifts the disc's mean luminance from 153 to 189 of 255 and
+ * keeps the highlights (99th percentile 234 → 243, nothing clipped), where a linear gain flattens the brightest craters to white.
+ */
+const MOON = { name: 'luna', size: 256, gamma: 1.8, avif: { quality: 70, effort: 6, chromaSubsampling: '4:4:4' }, webp: { quality: 85, effort: 6 } };
 /** The blurred first paint (D22): 32 x 14 px, blurred on screen anyway; WebP q80 keeps the colours of the sky, the houses and the sea in < 420 bytes of data URL. */
 const PLACEHOLDER = { width: 32, quality: 80 };
 
@@ -89,6 +96,15 @@ async function writeSprites(outDir) {
       await copyFile(path.join(SOURCE_DIR, `${name}.webp`), path.join(outDir, `${name}.webp`));
       sizes[`${name}.webp`] = (await stat(path.join(outDir, `${name}.webp`))).size;
     }
+  }
+  const moon = sharp(path.join(SOURCE_DIR, `${MOON.name}.webp`)).resize(MOON.size).gamma(1, MOON.gamma);
+  for (const [format, write] of [
+    ['avif', (image) => image.avif(MOON.avif)],
+    ['webp', (image) => image.webp(MOON.webp)],
+  ]) {
+    const file = `${MOON.name}.${format}`;
+    await write(moon.clone()).toFile(path.join(outDir, file));
+    sizes[file] = (await stat(path.join(outDir, file))).size;
   }
   return sizes;
 }

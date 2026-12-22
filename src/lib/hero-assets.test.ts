@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
@@ -57,6 +57,16 @@ describe('hero manifest', () => {
   it('has the lab sprites (S17): the Corcovado, the islets and the five night figures, each in AVIF and in the lab WebP as the fallback', () => {
     for (const name of ['corcovado', 'islotes', 'brujo', 'voladora', 'pincoya', 'trauco', 'invunche']) {
       for (const format of ['avif', 'webp']) expect(existsSync(path.join(PUBLIC_HERO, `${name}.${format}`)), `${name}.${format}`).toBe(true);
+    }
+  });
+
+  it('has the full moon of the moon layer (B2): 256 px square, in AVIF and WebP, each under 30 KB', async () => {
+    for (const format of ['avif', 'webp']) {
+      const file = path.join(PUBLIC_HERO, `luna.${format}`);
+      expect(existsSync(file), `luna.${format}`).toBe(true);
+      const meta = await sharp(file).metadata();
+      expect([meta.width, meta.height], `luna.${format}`).toEqual([256, 256]);
+      expect(statSync(file).size, `luna.${format} bytes`).toBeLessThan(30 * 1024);
     }
   });
 
