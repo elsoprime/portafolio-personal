@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { FULL_MOON_FRACTION, isFullMoon, parseMoonOverride } from './full-moon';
+import { FULL_MOON_FRACTION, isFullMoon, parseMoonOverride, parseMoonPhase } from './full-moon';
 import usnoFixture from './__fixtures__/usno-ancud.json';
 
 // Official reference: the USNO primary phases of 2026-2027 (provenance in the fixture's `source`). All times UTC.
@@ -75,5 +75,19 @@ describe('parseMoonOverride (development-only ?luna)', () => {
   it('is ignored outside development', () => {
     expect(parseMoonOverride('?luna=llena', false)).toBeUndefined();
     expect(parseMoonOverride('?luna=0.5', false)).toBeUndefined();
+  });
+});
+
+describe('parseMoonPhase (development-only ?luna for the moon layer, B2)', () => {
+  it('reads the phase (0 new, 0.5 full) and llena as 0.5', () => {
+    expect(parseMoonPhase('?hora=noche&luna=0.25', true)).toBe(0.25);
+    expect(parseMoonPhase('?luna=0.75', true)).toBe(0.75);
+    expect(parseMoonPhase('?luna=Llena', true)).toBe(0.5);
+    expect(parseMoonPhase('?luna=1', true)).toBe(1);
+  });
+
+  it('ignores a missing or invalid value, and any value outside development', () => {
+    for (const search of ['', '?luna=nueva', '?luna=2', '?luna=-0.5']) expect(parseMoonPhase(search, true), search).toBeUndefined();
+    expect(parseMoonPhase('?luna=0.25', false)).toBeUndefined();
   });
 });

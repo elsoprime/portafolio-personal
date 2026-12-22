@@ -71,6 +71,27 @@ export function moonSky(date: Date, place: { latitude: number; longitude: number
   };
 }
 
+/** Lit fraction of a phase (0 new, 0.5 full, as `moonIllumination().phase`), ignoring the Moon's latitude. */
+export const phaseFraction = (phase: number): number => (1 - Math.cos(2 * Math.PI * phase)) / 2;
+
+/**
+ * The moon forced at the apex of the arc with a given phase, for the development override `?luna` (B2): waxing before full, its lit limb
+ * on the left as seen from Ancud (90), waning after it, on the right (270).
+ */
+export function moonAtApex(phase: number): MoonSky {
+  const waxing = phase < 0.5;
+  return {
+    above: true,
+    progress: 0.5,
+    x: (ARC.x0 + ARC.x1) / 2,
+    y: ARC.apexY,
+    diameter: DIAMETER,
+    fraction: phaseFraction(phase),
+    waxing,
+    limbRotationDeg: waxing ? 90 : 270,
+  };
+}
+
 /** How much of the moon each weather state lets through (stage spec cloud table, adjustable by the owner). */
 const VISIBILITY = {
   despejado: 1,

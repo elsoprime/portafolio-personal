@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { moonPosition, moonTimes, sunPosition } from './astro';
 import { ANCUD } from './ancud-time';
-import { moonSky, moonVisibility } from './moon-sky';
+import { moonAtApex, moonSky, moonVisibility } from './moon-sky';
 import { WEATHER_STATES } from './weather-states';
 import usnoFixture from './__fixtures__/usno-ancud.json';
 
@@ -144,6 +144,26 @@ describe('lit limb on screen (acceptance 3)', () => {
       if (phase === 'Full Moon') expect(fraction, utc).toBeGreaterThan(0.99);
       if (phase === 'New Moon') expect(fraction, utc).toBeLessThan(0.01);
     }
+  });
+});
+
+describe('moonAtApex (development ?luna, B2)', () => {
+  it('puts the moon at the apex of the arc, above the horizon, with the disc of moonSky', () => {
+    const sky = moonAtApex(0.25);
+    expect(Object.keys(sky).sort()).toEqual(Object.keys(moonSky(atUtc('2026-12-22', '03:00'))).sort());
+    expect(sky).toMatchObject({ above: true, progress: 0.5, x: MID_X, y: APEX_Y, diameter: 0.026 });
+  });
+
+  it('lights the fraction of the phase: new 0, quarters a half, full 1', () => {
+    expect(moonAtApex(0).fraction).toBeCloseTo(0, 6);
+    expect(moonAtApex(0.25).fraction).toBeCloseTo(0.5, 6);
+    expect(moonAtApex(0.5).fraction).toBeCloseTo(1, 6);
+    expect(moonAtApex(0.75).fraction).toBeCloseTo(0.5, 6);
+  });
+
+  it('is waxing before full and lit on the left (as seen from Ancud), waning after and lit on the right', () => {
+    expect(moonAtApex(0.25)).toMatchObject({ waxing: true, limbRotationDeg: 90 });
+    expect(moonAtApex(0.75)).toMatchObject({ waxing: false, limbRotationDeg: 270 });
   });
 });
 

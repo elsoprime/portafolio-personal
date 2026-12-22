@@ -101,6 +101,21 @@ img { max-width: 100%; }
 .hero:has(.water-host[data-state='on']) :is(.fx-shimmer, .fx-mist) { display: none; }
 /* Darkens the middle of a crossfade (blendDip in hero-phase.ts) so the two half-suns and the muddy mix are hard to read; invisible at rest. */
 .blend-dip { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: #070b18; opacity: var(--dip, 0); transition: opacity .8s var(--ease); }
+/*
+ * The real moon (hero-moon.tsx, stage B2): above the water, behind the Corcovado and the clouds. Rendered only at night with the moon up, so
+ * its picture is never requested by day. --moon-x/-y/-d are its centre and diameter in the picture (moonSky), --moon-sight the clouds'
+ * factor (moonVisibility) and --moon-lit the lit fraction times it. The disc is the full-moon photo under the phase mask (an inline SVG
+ * data URL); the glow follows the lit shape (drop-shadow on the parent of the masked disc). The column of light on the water is still.
+ */
+.moon { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: var(--myth, 0); }
+.moon i { position: absolute; display: block; }
+.moon-glow { left: var(--moon-x); top: var(--moon-y); width: var(--moon-d); aspect-ratio: 1; translate: -50% -50%; opacity: var(--moon-sight, 0); filter: drop-shadow(0 0 7px rgb(190 212 255 / calc(.2 + var(--moon-lit, 0) * .5))); }
+.moon-disc { inset: 0; background: url(/hero/marea/luna.webp) center / 100% 100% no-repeat; background-image: image-set(url(/hero/marea/luna.avif) type('image/avif'), url(/hero/marea/luna.webp) type('image/webp')); mask-size: 100% 100%; -webkit-mask-size: 100% 100%; filter: brightness(1.12); }
+.moon-path { left: var(--moon-x); top: var(--hz); bottom: 0; width: calc(var(--moon-d) * 1.8); translate: -50% 0; opacity: calc(var(--moon-lit, 0) * .7); mix-blend-mode: screen;
+  background: linear-gradient(to bottom, rgb(178 208 255 / .6), rgb(150 190 245 / .22) 55%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 38%, #000 62%, transparent), repeating-linear-gradient(to bottom, #000 0 2px, transparent 2px 4px, #000 4px 5px, transparent 5px 9px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 38%, #000 62%, transparent), repeating-linear-gradient(to bottom, #000 0 2px, transparent 2px 4px, #000 4px 5px, transparent 5px 9px);
+  mask-composite: intersect; -webkit-mask-composite: source-in; }
 /* ---------- Scene life and weather (CSS only; --fx-* and --night are set by the server and the HUD) ---------- */
 .fx { position: absolute; z-index: 4; pointer-events: none; }
 .fx i { position: absolute; display: block; }
