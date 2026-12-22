@@ -82,10 +82,14 @@ test.describe('HUD', () => {
     const select = bar.getByRole('combobox', { name: /Clima de la escena/ });
     await expect(select.locator('option')).toHaveText(['Despejado', 'Nublado', 'Llovizna', 'Lluvia', 'Niebla', 'Viento']);
     await expect(bar).toHaveAttribute('data-scene-weather', 'despejado');
-    await expect(page.locator('#hero')).not.toHaveAttribute('data-fx', /rain/);
-    await select.selectOption('lluvia');
-    await expect(bar).toHaveAttribute('data-scene-weather', 'lluvia');
-    await expect(page.locator('#hero')).toHaveAttribute('data-fx', /(^| )rain( |$)/);
+    // Picking the live state returns to live weather (by design), so simulate a state that differs from the real one in Ancud.
+    const live = (await bar.getAttribute('data-live-weather')) ?? '';
+    const { state, layer } = /Lluvia/.test(live) ? { state: 'niebla', layer: 'mist' } : { state: 'lluvia', layer: 'rain' };
+    const hasLayer = new RegExp(`(^| )${layer}( |$)`);
+    await expect(page.locator('#hero')).not.toHaveAttribute('data-fx', hasLayer);
+    await select.selectOption(state);
+    await expect(bar).toHaveAttribute('data-scene-weather', state);
+    await expect(page.locator('#hero')).toHaveAttribute('data-fx', hasLayer);
     await expect(bar.locator('.weather-note').first()).toContainText('Clima simulado');
   });
 
