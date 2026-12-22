@@ -14,4 +14,17 @@ test.describe('error page (production, Strapi unreachable)', () => {
       .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`);
     expect(blocking).toEqual([]);
   });
+
+  test('«Reintentar» asks the server for /proyectos again without a client error; Strapi is still down, so the page stays', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto('/proyectos');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Contenido no disponible');
+    const retried = page.waitForRequest((request) => new URL(request.url()).pathname === '/proyectos', { timeout: 10_000 });
+    await page.getByRole('button', { name: 'Reintentar' }).click();
+    await retried;
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Contenido no disponible');
+    await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 });
