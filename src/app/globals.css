@@ -223,7 +223,7 @@ html[data-hero-tone='light'] .navbar:not(.solid) :is(.brand, .brand-icon) { colo
   filter: brightness(var(--peak, 1)) sepia(var(--warm, 0)) hue-rotate(var(--blue, 0deg)); }
 
 /*
- * Coast layer (hero-coast.tsx): the owner's launches (rocking at their moorings, never sailing, a lamp in each cabin at night), swans, gulls and the
+ * Coast layer (hero-coast.tsx): the owner's launches (rocking at their moorings, never sailing, a lamp in each cabin at night), swans and the
  * Caleuche, from hero-lab/coast.css (S17). --sunlight, --life and --myth come from the hero (coastVars in hero-fx.ts): the boats dim
  * in the golden hour and at night, the day life fades out, the Caleuche and the cabin lamps appear in the last quarter of the cycle (night).
  */
@@ -236,24 +236,9 @@ html[data-hero-tone='light'] .navbar:not(.solid) :is(.brand, .brand-icon) { colo
 @keyframes moor { 0%, 100% { transform: translateY(0) rotate(-.6deg); } 50% { transform: translateY(2px) rotate(.65deg); } }
 .coast .daylife { opacity: var(--life, 1); }
 .coast .swan { animation: swim 26s ease-in-out infinite alternate; }
-.coast .gull, .coast .flock { animation: soar 20s ease-in-out infinite alternate; }
-/* The gulls fly their own route, shifted left: the big one (x 1480) ran off the right edge of every hero that crops the picture (H5). */
-.coast .gull { animation-name: soar-gull; }
-.coast .trailing { animation-duration: 23s; animation-delay: -4s; }
-.coast .flock { animation-duration: 34s; animation-direction: alternate-reverse; }
-/* Gull flight (Aves A1): a burst of three beats (the downstroke 40 % of the beat, the upstroke 60 %) and a glide; the body rises a little on
-   each downstroke. The wing scales around its joint: the origin of its parent group. The second gull beats on its own rhythm. */
-.coast .wing { animation: flap 3.4s ease-in-out infinite; }
-.coast .bob { animation: bob 3.4s ease-in-out infinite; }
-.coast .trailing :is(.wing, .bob) { animation-duration: 3.9s; animation-delay: -1.3s; }
 /* In the full night the day life is invisible (--life = 0, no 'daylife' in data-fx): paused, it costs nothing. */
 .hero:not([data-fx~='daylife']) .coast .daylife * { animation-play-state: paused; }
 @keyframes swim { from { transform: translate(-75px, 12px); } to { transform: translate(133px, -8px); } }
-@keyframes soar { 0% { transform: translate(-350px, 23px); } 48% { transform: translate(-80px, -42px); } 100% { transform: translate(260px, 8px); } }
-/* Wide heroes see at least x 504-1589 of the picture (aspect 4:3); this route keeps both gulls inside it. */
-@keyframes soar-gull { 0% { transform: translate(-560px, 23px); } 48% { transform: translate(-290px, -42px); } 100% { transform: translate(60px, 8px); } }
-@keyframes flap { 0%, 12.35%, 24.7%, 37.06%, 100% { transform: scaleY(1); } 4.94%, 17.29%, 29.64% { transform: scaleY(-.56); } }
-@keyframes bob { 0%, 12.35%, 24.7%, 37.06%, 100% { transform: translateY(0); } 4.94%, 17.29%, 29.64% { transform: translateY(-2px); } }
 .coast-legend .legend, .coast-legend .cabin-light { opacity: var(--myth, 0); }
 .coast-legend .marea-caleuche { animation: apparition 34s ease-in-out infinite; opacity: .84; }
 /* More specific than the animation shorthands above, so the paused state wins until the night shows them. */
@@ -265,10 +250,7 @@ html[data-hero-tone='light'] .navbar:not(.solid) :is(.brand, .brand-icon) { colo
   .berth-green { transform: translate(1498px, 547px) scale(-1.28, 1.28); }
   .coast .mooring-orange { d: path("M840 604Q808 606 808 546"); }
   .coast .mooring-green { d: path("M1285 598Q1320 612 1354 549"); }
-  /* The phone sees about x 623-1534 of the picture: the gulls fly a shorter path that ends before its right edge (Aves A1, H5). */
-  .coast .gull { animation-name: soar-narrow; }
 }
-@keyframes soar-narrow { 0% { transform: translate(-420px, 23px); } 48% { transform: translate(-220px, -42px); } 100% { transform: translate(-20px, 8px); } }
 @media (max-width: 900px) {
   .coast .swan { translate: 91px 0; animation-name: channel; }
 }

@@ -1,10 +1,12 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type ElementHandle, type Page } from '@playwright/test';
 import { hud, openHero } from './hero-helpers';
 
 test.setTimeout(120_000);
 
-// Stage Aves A1 (odd/tasks/aves-a1.md in the resources repo): the day birds of the coast layer (hero-coast.tsx, `.coast` in globals.css)
-// stop animating in the full night, the wing beats around its own joint, the gulls flap in bursts with glides, and on a phone they stay in frame.
+// Stage Aves · Vuelo del prototipo (odd/tasks/aves-vuelo-prototipo.md in the resources repo): the birds are drawn by a script
+// (src/components/hero-birds.tsx) in the coast layer. `?aves=<seed>&avesx=<speed>` (dev only) fixes the random seed and speeds the clock up.
+const QUERY = '?hora=dia&clima=despejado&aves=7&avesx=4';
+const GULLS = '#hero .coast [data-species=gaviota]';
 
 const slider = (page: Page) => hud(page).getByRole('slider', { name: 'Hora de la escena' });
 
@@ -16,23 +18,17 @@ const running = (page: Page, selector: string): Promise<number> =>
     selector,
   );
 
-/** Pauses every animation of the coast and moves the ones on elements matching `selector` to `fraction` of their first cycle. */
-const seek = (page: Page, selector: string, fraction: number): Promise<void> =>
-  page.evaluate(
-    ({ sel, f }) => {
-      for (const a of document.getAnimations()) {
-        const target = a.effect instanceof KeyframeEffect ? a.effect.target : null;
-        if (!(target instanceof Element) || !target.closest('#hero .coast')) continue;
-        a.pause();
-        if (target.matches(sel)) a.currentTime = f * Number(a.effect!.getComputedTiming().duration);
-      }
-    },
-    { sel: selector, f: fraction },
-  );
+/** The `transform` of every bird on screen, in document order. */
+const where = (page: Page): Promise<(string | null)[]> => page.locator(GULLS).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('transform')));
 
-const FRACTIONS = Array.from({ length: 21 }, (_, i) => i / 20);
+const x = (transform: string | null): number => Number(/translate\(([-\d.]+)/.exec(transform ?? '')?.[1] ?? NaN);
 
-test('the day birds animate by day and at dusk, and pause in the full night (H3)', async ({ page }) => {
+/** Waits for a gull that is already moving. */
+async function gullFlying(page: Page): Promise<void> {
+  await expect.poll(async () => (await where(page)).filter((t) => t !== null && x(t) < 1990).length, { timeout: 30_000 }).toBeGreaterThan(0);
+}
+
+test('the swans animate by day and at dusk, and pause in the full night (H3)', async ({ page }) => {
   await openHero(page, '?hora=noche&clima=despejado');
   await expect.poll(() => running(page, '#hero .coast .daylife')).toBe(0);
 
@@ -40,99 +36,82 @@ test('the day birds animate by day and at dusk, and pause in the full night (H3)
   await expect.poll(() => running(page, '#hero .coast .daylife')).toBeGreaterThan(0);
   await slider(page).fill('100');
   await expect.poll(() => running(page, '#hero .coast .daylife')).toBe(0);
-  // Late dusk: the birds are still seen (--life > 0), so they keep flying.
+  // Late dusk: the swans are still seen (--life > 0), so they keep swimming.
   await slider(page).fill('75');
   await expect.poll(() => running(page, '#hero .coast .daylife')).toBeGreaterThan(0);
-  await slider(page).fill('0');
-  await expect.poll(() => running(page, '#hero .coast .daylife')).toBeGreaterThan(0);
 });
 
-test('each gull wing beats around its joint with the body, never away from it (H4)', async ({ page }) => {
-  await openHero(page, '?hora=dia&clima=despejado');
-  const wings = page.locator('#hero .coast .gull .wing');
-  await expect(wings).toHaveCount(2);
-  for (const f of FRACTIONS) {
-    await seek(page, '#hero .coast .wing', f);
-    const misses = await wings.evaluateAll((nodes) =>
-      nodes.flatMap((wing, index) => {
-        // The joint is the origin of the wing's parent (the gull's body group).
-        const joint = new DOMPoint(0, 0).matrixTransform((wing.parentElement as unknown as SVGGraphicsElement).getScreenCTM()!);
-        const box = wing.getBoundingClientRect();
-        const slack = 3;
-        const inside = joint.x >= box.left - slack && joint.x <= box.right + slack && joint.y >= box.top - slack && joint.y <= box.bottom + slack;
-        return inside ? [] : [{ index, joint: [Math.round(joint.x), Math.round(joint.y)], box: [Math.round(box.left), Math.round(box.top), Math.round(box.right), Math.round(box.bottom)] }];
-      }),
-    );
-    expect(misses, `at ${f} of the beat`).toEqual([]);
-  }
+test('a gull crossing enters on the right, flies to the left and leaves', async ({ page }) => {
+  await openHero(page, QUERY);
+  await expect(page.locator(GULLS).first()).toBeAttached({ timeout: 30_000 });
+  const first: ElementHandle<Element> | null = await page.locator(GULLS).first().elementHandle();
+  expect(first).not.toBeNull();
+  await expect.poll(() => first!.evaluate((node) => node.getAttribute('transform'))).toMatch(/translate\(/);
+  const entry = x(await first!.evaluate((node) => node.getAttribute('transform')));
+  expect(entry).toBeGreaterThan(1700);
+  let far = entry;
+  await expect
+    .poll(
+      async () => {
+        const at = x(await first!.evaluate((node) => node.getAttribute('transform')));
+        if (Number.isFinite(at)) far = Math.min(far, at);
+        return first!.evaluate((node) => node.isConnected);
+      },
+      { timeout: 60_000, intervals: [50] },
+    )
+    .toBe(false);
+  expect(far, 'it crossed the picture before leaving').toBeLessThan(400);
 });
 
-test('the gulls flap in bursts of 2 to 4 beats with a glide of 1.5 to 3 s, the downstroke faster than the upstroke, the body in step', async ({ page }) => {
-  await openHero(page, '?hora=dia&clima=despejado');
-  const beats = await page.locator('#hero .coast .gull .wing').evaluateAll((nodes) =>
-    nodes.map((wing) => {
-      const animation = wing.getAnimations().find((a) => a.effect instanceof KeyframeEffect);
-      const effect = animation!.effect as KeyframeEffect;
-      const duration = Number(effect.getComputedTiming().duration) / 1000;
-      const frames = effect.getKeyframes().map((frame) => ({ at: frame.computedOffset, scale: Number(/scaleY\(\s*(-?[\d.]+)\s*\)/.exec(String(frame.transform))?.[1] ?? NaN) }));
-      const body = wing.closest('.gull')?.querySelector('.bob');
-      const bob = body?.getAnimations()[0]?.effect?.getComputedTiming().duration;
-      return { duration, frames, bobDuration: bob === undefined ? null : Number(bob) / 1000 };
-    }),
-  );
-  expect(beats).toHaveLength(2);
-  for (const { duration, frames, bobDuration } of beats) {
-    expect(frames.every((frame) => Number.isFinite(frame.scale)), 'every keyframe is a scaleY').toBe(true);
-    // Strokes: each lowest point (scale < 0) between a raised wing (scale 1) before and after it.
-    const strokes: { down: number; up: number }[] = [];
-    for (let i = 1; i < frames.length - 1; i++) {
-      if (frames[i]!.scale >= 0) continue;
-      const before = frames[i - 1]!;
-      const after = frames[i + 1]!;
-      strokes.push({ down: frames[i]!.at - before.at, up: after.at - frames[i]!.at });
-    }
-    expect(strokes.length, 'beats per burst').toBeGreaterThanOrEqual(2);
-    expect(strokes.length, 'beats per burst').toBeLessThanOrEqual(4);
-    for (const stroke of strokes) expect(stroke.down, 'the downstroke is faster than the upstroke').toBeLessThan(stroke.up);
-    // Glide: the longest stretch with the wings held (scale 1), seconds.
-    let glide = 0;
-    for (let i = 0; i < frames.length - 1; i++) if (frames[i]!.scale === 1 && frames[i + 1]!.scale === 1) glide = Math.max(glide, (frames[i + 1]!.at - frames[i]!.at) * duration);
-    expect(glide, 'glide seconds').toBeGreaterThanOrEqual(1.5);
-    expect(glide, 'glide seconds').toBeLessThanOrEqual(3);
-    expect(bobDuration, 'the body rises and falls in step with the wing').toBe(duration);
-  }
-});
-
-// The hero crops the picture differently at each aspect: 1.33 (4:3) is the narrowest that still takes the wide route, and a desktop window
-// of 1157 × 710 cut the big gull at the right edge (owner, 2026-12-23).
-const SIZES: Record<string, { width: number; height: number }[]> = {
-  desktop: [{ width: 1440, height: 900 }, { width: 1157, height: 710 }, { width: 1024, height: 768 }, { width: 1920, height: 1080 }],
-  mobile: [{ width: 390, height: 844 }, { width: 768, height: 1024 }],
+const STOPS: Record<string, (page: Page) => Promise<void>> = {
+  Pausar: async (page) => {
+    await hud(page).getByRole('button', { name: 'Pausar' }).click();
+  },
+  'the full night': async (page) => {
+    await slider(page).fill('100');
+  },
+  'a hidden tab': async (page) => {
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  },
+  'the hero off screen': async (page) => {
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.locator('#hero')).toHaveAttribute('data-offscreen', 'true');
+  },
 };
 
-test('the gulls stay inside the visible part of the hero all along their flight, at every window size (H5)', async ({ page }, testInfo) => {
-  const outside: string[] = [];
-  for (const size of SIZES[testInfo.project.name] ?? []) {
-    await page.setViewportSize(size);
-    await openHero(page, '?hora=dia&clima=despejado');
-    for (const f of FRACTIONS) {
-      await seek(page, '#hero .coast .gull', f);
-      const misses = await page.evaluate(() => {
-        const hero = document.querySelector('#hero')!.getBoundingClientRect();
-        const frame = { left: Math.max(hero.left, 0), right: Math.min(hero.right, window.innerWidth) };
-        return [...document.querySelectorAll('#hero .coast .gull')].flatMap((gull, index) => {
-          const box = gull.getBoundingClientRect();
-          return box.left < frame.left || box.right > frame.right ? [`gull ${index}: ${Math.round(box.left)}..${Math.round(box.right)} outside ${Math.round(frame.left)}..${Math.round(frame.right)}`] : [];
-        });
-      });
-      outside.push(...misses.map((miss) => `${size.width}×${size.height} at ${f}: ${miss}`));
-    }
-  }
-  expect(outside).toEqual([]);
+for (const [name, stop] of Object.entries(STOPS)) {
+  test(`${name} stops the birds where they are`, async ({ page }) => {
+    await openHero(page, QUERY);
+    await gullFlying(page);
+    await stop(page);
+    // Let the frame in flight finish, then two samples apart must be identical.
+    await page.waitForTimeout(300);
+    const before = await where(page);
+    expect(before.length).toBeGreaterThan(0);
+    await page.waitForTimeout(700);
+    expect(await where(page)).toEqual(before);
+  });
+}
+
+test('Reanudar sends the birds on again', async ({ page }) => {
+  await openHero(page, QUERY);
+  await gullFlying(page);
+  const pause = hud(page).getByRole('button', { name: /^(Pausar|Reanudar)$/ });
+  await pause.click();
+  await expect(pause).toHaveText('Reanudar');
+  await page.waitForTimeout(300);
+  const frozen = await where(page);
+  await pause.click();
+  await expect.poll(async () => JSON.stringify(await where(page)) !== JSON.stringify(frozen)).toBe(true);
 });
 
-test('with reduced motion no bird moves', async ({ page }) => {
+test('with reduced motion there are no birds and nothing moves', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openHero(page, '?hora=dia&clima=despejado');
+  await openHero(page, '?hora=dia&clima=despejado&aves=7&avesx=20');
+  await page.waitForTimeout(3000);
+  await expect(page.locator('#hero [data-species]')).toHaveCount(0);
   await expect.poll(() => running(page, '#hero .coast')).toBe(0);
 });
