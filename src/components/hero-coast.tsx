@@ -96,16 +96,20 @@ export function HeroCoast() {
           </g>
           <g transform='translate(1480 209)'>
             <g className='gull'>
-              <g className='wing'>
-                <path d='M-38 -6Q-20 -21 0 0Q19 -18 37 -9Q19 -11 0 4Q-17 -12 -38 -6' fill='#fdf9ef' stroke='#466077' />
-                <path d='M-38 -6l13 -6 -3 6M37 -9l-12 -3 3 4' fill='#1d3344' />
+              <g className='bob'>
+                <g className='wing'>
+                  <path d='M-38 -6Q-20 -21 0 0Q19 -18 37 -9Q19 -11 0 4Q-17 -12 -38 -6' fill='#fdf9ef' stroke='#466077' />
+                  <path d='M-38 -6l13 -6 -3 6M37 -9l-12 -3 3 4' fill='#1d3344' />
+                </g>
+                <path d='M-8 1L7 -2L13 1L0 5Z' fill='white' />
               </g>
-              <path d='M-8 1L7 -2L13 1L0 5Z' fill='white' />
             </g>
           </g>
           <g transform='translate(1320 236) scale(.62)'>
             <g className='gull trailing'>
-              <path className='wing' d='M-32 -12Q-12 -13 0 0Q13 -14 32 -9Q13 -10 0 5Q-15 -9 -32 -12' fill='#fef9ed' stroke='#536c7a' />
+              <g className='bob'>
+                <path className='wing' d='M-32 -12Q-12 -13 0 0Q13 -14 32 -9Q13 -10 0 5Q-15 -9 -32 -12' fill='#fef9ed' stroke='#536c7a' />
+              </g>
             </g>
           </g>
           <g transform='translate(990 186)' fill='#263e4a'>

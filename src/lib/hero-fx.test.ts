@@ -41,6 +41,18 @@ describe('activeLayers', () => {
     expect(activeLayers({ weather: 'despejado', t: 0.76 })).toContain('myth');
     expect(activeLayers({ weather: 'despejado', t: 1 })).toContain('myth');
   });
+
+  it('keeps the day life (swans, gulls, flock) animated while it is still seen (--life > 0) and pauses it in the full night (Aves A1, H3)', () => {
+    for (const t of [0, 0.5, 0.75, 0.79]) {
+      expect(coastVars(t).life).toBeGreaterThan(0);
+      expect(activeLayers({ weather: 'despejado', t })).toContain('daylife');
+    }
+    for (const t of [0.8, 0.9, 1]) {
+      expect(coastVars(t).life).toBe(0);
+      expect(activeLayers({ weather: 'despejado', t })).not.toContain('daylife');
+    }
+    for (const state of WEATHER_STATES) expect(activeLayers({ weather: state, t: 0 })).toContain('daylife');
+  });
 });
 
 describe('heroVars', () => {

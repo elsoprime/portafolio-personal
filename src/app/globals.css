@@ -239,10 +239,17 @@ html[data-hero-tone='light'] .navbar:not(.solid) :is(.brand, .brand-icon) { colo
 .coast .gull, .coast .flock { animation: soar 20s ease-in-out infinite alternate; }
 .coast .trailing { animation-duration: 23s; animation-delay: -4s; }
 .coast .flock { animation-duration: 34s; animation-direction: alternate-reverse; }
-.coast .wing { animation: beat 2.6s ease-in-out infinite; }
+/* Gull flight (Aves A1): a burst of three beats (the downstroke 40 % of the beat, the upstroke 60 %) and a glide; the body rises a little on
+   each downstroke. The wing scales around its joint: the origin of its parent group. The second gull beats on its own rhythm. */
+.coast .wing { animation: flap 3.4s ease-in-out infinite; }
+.coast .bob { animation: bob 3.4s ease-in-out infinite; }
+.coast .trailing :is(.wing, .bob) { animation-duration: 3.9s; animation-delay: -1.3s; }
+/* In the full night the day life is invisible (--life = 0, no 'daylife' in data-fx): paused, it costs nothing. */
+.hero:not([data-fx~='daylife']) .coast .daylife * { animation-play-state: paused; }
 @keyframes swim { from { transform: translate(-75px, 12px); } to { transform: translate(133px, -8px); } }
 @keyframes soar { 0% { transform: translate(-350px, 23px); } 48% { transform: translate(-80px, -42px); } 100% { transform: translate(260px, 8px); } }
-@keyframes beat { 0%, 60%, 100% { transform: scaleY(1); } 76% { transform: scaleY(-.56); } }
+@keyframes flap { 0%, 12.35%, 24.7%, 37.06%, 100% { transform: scaleY(1); } 4.94%, 17.29%, 29.64% { transform: scaleY(-.56); } }
+@keyframes bob { 0%, 12.35%, 24.7%, 37.06%, 100% { transform: translateY(0); } 4.94%, 17.29%, 29.64% { transform: translateY(-2px); } }
 .coast-legend .legend, .coast-legend .cabin-light { opacity: var(--myth, 0); }
 .coast-legend .marea-caleuche { animation: apparition 34s ease-in-out infinite; opacity: .84; }
 /* More specific than the animation shorthands above, so the paused state wins until the night shows them. */
@@ -254,7 +261,10 @@ html[data-hero-tone='light'] .navbar:not(.solid) :is(.brand, .brand-icon) { colo
   .berth-green { transform: translate(1498px, 547px) scale(-1.28, 1.28); }
   .coast .mooring-orange { d: path("M840 604Q808 606 808 546"); }
   .coast .mooring-green { d: path("M1285 598Q1320 612 1354 549"); }
+  /* The phone sees about x 623-1534 of the picture: the gulls fly a shorter path that ends before its right edge (Aves A1, H5). */
+  .coast .gull { animation-name: soar-narrow; }
 }
+@keyframes soar-narrow { 0% { transform: translate(-420px, 23px); } 48% { transform: translate(-220px, -42px); } 100% { transform: translate(-20px, 8px); } }
 @media (max-width: 900px) {
   .coast .swan { translate: 91px 0; animation-name: channel; }
 }
