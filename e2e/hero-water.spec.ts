@@ -124,7 +124,8 @@ test.describe('water on a device that can', () => {
     await simulateDevice(page, 'fast');
     await openHero(page, '?hora=dia&clima=niebla');
     await expect(host(page)).toHaveAttribute('data-state', 'on', { timeout: 90_000 });
-    expect(await page.locator('canvas').count()).toBe(1);
+    // The birds draw on their own 2D canvas (inside .coast-birds, hero-birds.tsx); the water is the only other one.
+    expect(await page.locator('canvas:not(.coast-birds canvas)').count()).toBe(1);
     await expect(page.locator('#escena .water-canvas')).toHaveCSS('opacity', '1');
     await expect(page.locator('#escena .fx-shimmer')).toBeHidden();
     await expect(page.locator('#escena .fx-mist')).toBeHidden();
@@ -330,7 +331,7 @@ test.describe('water falls back to the static picture', () => {
     await withoutWebgl2(page);
     await openHero(page);
     await expect(host(page)).toHaveAttribute('data-state', 'unsupported', { timeout: 30_000 });
-    await expect(page.locator('canvas')).toHaveCount(0);
+    await expect(page.locator('canvas:not(.coast-birds canvas)')).toHaveCount(0);
     await expect(page.locator('#escena .layer-back .phase img').first()).toBeVisible();
     await expect(page.locator('#escena .fx-shimmer')).toBeVisible();
   });
