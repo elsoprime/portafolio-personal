@@ -94,9 +94,10 @@ export function HeroCoast() {
               <use href='#marea-swan' transform='translate(-49 16) scale(.82)' />
             </g>
           </g>
-          <HeroBirds />
         </g>
       </svg>
+      {/* The birds the script moves live outside the filtered SVG: inside it, each frame re-painted the whole coast. */}
+      <HeroBirds />
       <svg className='coast-legend' viewBox={viewBox} preserveAspectRatio='none' aria-hidden='true' focusable='false'>
         <defs>
           <linearGradient id='marea-lamplight' x2='.3' y2='1'>

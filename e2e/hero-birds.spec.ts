@@ -4,9 +4,9 @@ import { hud, openHero } from './hero-helpers';
 test.setTimeout(120_000);
 
 // Stage Aves · Vuelo del prototipo (odd/tasks/aves-vuelo-prototipo.md in the resources repo): the birds are drawn by a script
-// (src/components/hero-birds.tsx) in the coast layer. `?aves=<seed>&avesx=<speed>` (dev only) fixes the random seed and speeds the clock up.
+// (src/components/hero-birds.tsx) on a canvas in the coast layer, each with a hidden `data-species` marker. `?aves=<seed>&avesx=<speed>` (dev only) fixes the random seed and speeds the clock up.
 const QUERY = '?hora=dia&clima=despejado&aves=7&avesx=4';
-const GULLS = '#hero .coast [data-species=gaviota]';
+const GULLS = '#hero .coast-birds [data-species=gaviota]';
 
 const slider = (page: Page) => hud(page).getByRole('slider', { name: 'Hora de la escena' });
 
@@ -18,8 +18,8 @@ const running = (page: Page, selector: string): Promise<number> =>
     selector,
   );
 
-/** The `transform` of every bird on screen, in document order. */
-const where = (page: Page): Promise<(string | null)[]> => page.locator(GULLS).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('transform')));
+/** The `data-pose` marker (`translate(x y)` in picture units) of every bird on screen, in document order. */
+const where = (page: Page): Promise<(string | null)[]> => page.locator(GULLS).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-pose')));
 
 const x = (transform: string | null): number => Number(/translate\(([-\d.]+)/.exec(transform ?? '')?.[1] ?? NaN);
 
@@ -46,14 +46,14 @@ test('a gull crossing enters on the right, flies to the left and leaves', async 
   await expect(page.locator(GULLS).first()).toBeAttached({ timeout: 30_000 });
   const first: ElementHandle<Element> | null = await page.locator(GULLS).first().elementHandle();
   expect(first).not.toBeNull();
-  await expect.poll(() => first!.evaluate((node) => node.getAttribute('transform'))).toMatch(/translate\(/);
-  const entry = x(await first!.evaluate((node) => node.getAttribute('transform')));
+  await expect.poll(() => first!.evaluate((node) => node.getAttribute('data-pose'))).toMatch(/translate\(/);
+  const entry = x(await first!.evaluate((node) => node.getAttribute('data-pose')));
   expect(entry).toBeGreaterThan(1700);
   let far = entry;
   await expect
     .poll(
       async () => {
-        const at = x(await first!.evaluate((node) => node.getAttribute('transform')));
+        const at = x(await first!.evaluate((node) => node.getAttribute('data-pose')));
         if (Number.isFinite(at)) far = Math.min(far, at);
         return first!.evaluate((node) => node.isConnected);
       },
