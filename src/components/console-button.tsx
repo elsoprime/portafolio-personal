@@ -1,9 +1,10 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { closeConsole, openConsole, preloadConsole, useConsoleOpen } from '@/components/console-store';
 
-/** Opens the console: the navbar "Consola" and the hero "Abrir consola" pill (the artboard's two buttons). */
-export function ConsoleButton({ className, label }: { className: string; label: string }) {
+/** Opens the console: the hero «Abrir consola» on a desktop and the navbar one on a phone (hero-madera.tsx draws what is inside). */
+export function ConsoleButton({ className, children }: { className: string; children: ReactNode }) {
   const open = useConsoleOpen();
   return (
     <button
@@ -16,7 +17,7 @@ export function ConsoleButton({ className, label }: { className: string; label: 
       onFocus={() => void preloadConsole()}
       onClick={(event) => (open ? closeConsole() : openConsole(event.currentTarget))}
     >
-      <kbd>~</kbd> {label}
+      {children}
     </button>
   );
 }

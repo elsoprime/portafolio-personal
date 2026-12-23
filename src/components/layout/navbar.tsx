@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
-import { ConsoleButton } from '@/components/console-button';
+import { ConsoleMadera } from '@/components/hero-madera';
 import type { NavSection } from '@/lib/sections';
 
 /** Section anchors always point at the home page, so they work from /proyectos too. */
@@ -56,7 +56,8 @@ export function Navbar({ sections }: { sections: NavSection[] }) {
           </Link>
         ))}
       </nav>
-      {pathname === '/' ? <ConsoleButton className='pill nav-console' label='Consola' /> : null}
+      {/* The console's opener on a phone only; on a desktop it is the hero's (hero-madera.css). */}
+      {pathname === '/' ? <ConsoleMadera className='nav-console' /> : null}
     </header>
   );
 }

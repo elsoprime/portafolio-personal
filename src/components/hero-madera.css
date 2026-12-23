@@ -1,0 +1,129 @@
+/*
+ * Hero controls in «madera de palafito», option 04 (stage botones-pala-dalca, P7 · S7, S8), from design/muelle-opcion-04/01-muelle.html.
+ * Light straight-grain timber with an engraved label; on hover, keyboard focus or touch each one fades into its scene (the Caleuche's
+ * crossing, the treasure, the compass) and back to the wood in 320 ms. Only opacity and transforms move (and the sweep's background).
+ * Colours are design/system.md tokens. These controls do not use .cta-primary / .pill, so the generic hovers in globals.css never reach them.
+ */
+.madera {
+  /* The crossing's water, foam and light follow the scene's dusk and night (--o-tarde, --o-night on .hero); day in the navbar. */
+  --water: color-mix(in srgb, color-mix(in srgb, #3d8fb0, #c0392b calc(var(--o-tarde, 0) * 100%)), #0a7a61 calc(var(--o-night, 0) * 100%));
+  --foam: color-mix(in srgb, color-mix(in srgb, #f8fafc, #fff1c2 calc(var(--o-tarde, 0) * 100%)), #06d6a0 calc(var(--o-night, 0) * 100%));
+  --light: color-mix(in srgb, color-mix(in srgb, #ffdfa2, #ffb04f calc(var(--o-tarde, 0) * 100%)), #fff4ae calc(var(--o-night, 0) * 100%));
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  color: #140805;
+  font: 600 15px var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  text-decoration: none;
+  text-shadow: 0 1px 0 #ffedd38c;
+  /* Fine straight grain along the board, a lighter heart and darker edges. */
+  background:
+    repeating-linear-gradient(180deg, transparent 0 3px, #8a5a3529 3px 4px, transparent 4px 7px, #6b3f231a 7px 8px, transparent 8px 11px),
+    linear-gradient(90deg, #ffedd31a, transparent 28%, #6b3f2314 55%, transparent 80%, #ffedd314),
+    linear-gradient(180deg, color-mix(in srgb, #e6d4ae, #b98b57 30%), color-mix(in srgb, #e6d4ae, #b98b57 75%) 45%, color-mix(in srgb, #b98b57, #a06b3f 30%));
+  box-shadow: inset 0 0 0 1px #5b3a22, inset 0 2px 0 -1px #ffedd366, 0 3px 5px #080811a6;
+}
+.madera-cta { width: 197px; border-radius: 12px; }
+.madera-console { width: 160px; border-radius: 8px; }
+.madera-github { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 40% 34%, #f1e4c8, #e6d4ae 38%, #b98b57 80%, #926038); }
+.madera:is(.madera-cta, .madera-console, .madera-github):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.madera-cta:focus-visible { border-radius: 12px; }
+.madera-console:focus-visible { border-radius: 8px; }
+.madera-github:focus-visible { border-radius: 50%; }
+.madera-glyph { font: 700 15px var(--font-mono), ui-monospace, monospace; letter-spacing: -.04em; }
+
+/* Carvings at rest: the two cuts of «Explorar», the inner frame of the console, the ring of the disc. */
+.madera-cta::before, .madera-cta::after { content: ''; position: absolute; top: 8px; bottom: 8px; left: 7px; width: 2px; border-radius: 1px; background: #6b3f23; box-shadow: 1px 0 0 #ffedd38c; }
+.madera-cta::after { left: auto; right: 7px; }
+.madera-console::before { content: ''; position: absolute; inset: 6px; border-radius: 3.4px; border: 1px solid #6b3f23; box-shadow: 0 1px 0 #ffedd36b, inset 0 1px 0 #ffedd36b; }
+.madera-github::before { content: ''; position: absolute; inset: 3px; border-radius: 50%; box-shadow: inset 0 0 0 1px #8a5a35, 0 0 0 1px #ffedd34d; }
+.madera-mark { position: relative; z-index: 2; width: 22px; height: 22px; fill: #433224; filter: drop-shadow(0 1px 0 #ffedd38c); }
+
+/* Console entry point: the hero on a desktop, the navbar on a phone (the opener is never shown twice). */
+@media (min-width: 901px) { .navbar .madera.nav-console { display: none; } }
+@media (max-width: 900px) {
+  .hero .madera.hero-console { display: none; }
+  .navbar .madera.nav-console { width: 148px; height: 44px; font-size: 14px; }
+}
+
+/* ---------- The scenes ---------- */
+.madera-carving { display: none; opacity: 0; pointer-events: none; position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; border-radius: inherit; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.madera:is(:focus-visible, :active) .madera-carving { display: flex; opacity: 1; --fade: .2s var(--ease); }
+@media (hover: hover) { .madera:hover .madera-carving { display: flex; opacity: 1; --fade: .2s var(--ease); } }
+.madera-carving svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.madera-github .madera-carving { overflow: visible; }
+.madera-star { fill: #fff4ae; filter: drop-shadow(0 0 2px #ffb04f); transform-box: fill-box; transform-origin: center; }
+
+/* Explorar · the Caleuche's crossing: a night channel, the label light and lifted to the corner, the ghost ship sailing in. */
+.madera-crossing {
+  align-items: center; justify-content: center; overflow: hidden;
+  background: radial-gradient(ellipse 42% 48% at 83% 68%, #9ccbd8, transparent), linear-gradient(#070b18 8%, #242437 38%, var(--water) 70%, #070b18 96%);
+  box-shadow: inset 0 0 0 2px #8a5a35, inset 0 0 0 3px #e6d4ae;
+}
+.voyage-title { position: relative; color: #fff1c2; text-shadow: 0 1px 2px #070b18; transform-origin: left top; transform: translate(-5px, -6px) scale(.94); }
+.voyage-arrow { visibility: hidden; }
+.madera-caleuche { position: absolute; width: 47px; height: 31px; left: 142px; top: 7px; transform-origin: 50% 100%; background: center bottom / contain no-repeat; filter: drop-shadow(0 0 2px #9ccbd8); }
+.madera-windows { position: absolute; left: 6%; top: 73%; width: 1.6px; height: 1.6px; border-radius: 50%; background: #fff4ae; box-shadow: 2px 0 #ffdfa2, 4px 0 #fff4ae, 0 2px #ffb04f, 3px 2px #ffdfa2, 8px 3px #ffb04f, 14px 4px #ffdfa2, 20px 4px #ffb04f, 27px 4px #ffdfa2; filter: drop-shadow(0 0 1px #ffb04f); }
+
+/* Abrir consola · the treasure: the inlay darkens, the >_, the letters and the inner frame turn gold, a polish sweeps across, three sparkles. */
+.madera-treasure { align-items: center; justify-content: center; box-shadow: inset 0 0 0 1px #ffdfa2, inset 0 0 0 3px #926038; }
+.madera-treasure::before { content: ''; position: absolute; inset: 4px; border-radius: 5px; background: linear-gradient(90deg, #140805, #433224, #140805); opacity: .91; box-shadow: inset 0 0 6px 1px #ffb04f; }
+.madera-gold {
+  position: relative; display: inline-flex; gap: 8px;
+  /* The darkest stop: what the contrast is measured against (and the colour where background-clip: text is missing). */
+  color: #ffb04f; text-shadow: none;
+  background-image: linear-gradient(110deg, transparent 32%, #fff4ae 46%, #ffffff 50%, #fff1c2 54%, transparent 68%), linear-gradient(180deg, #fff4ae 32%, #ffdfa2 50%, #ffb04f 53%, #fff1c2 70%);
+  background-size: 300% 100%, 100% 100%;
+  background-position: 0 0, 0 0;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.madera-gold-frame { filter: drop-shadow(0 0 1.5px #ffb04f); }
+.madera-treasure .madera-star { fill: #ffffff; }
+
+/* GitHub · the compass: a gilt ring and a four-point rose that finds north. */
+.madera-gilt { stroke: var(--light); filter: drop-shadow(0 0 2px #ffb04f); }
+.madera-inlay { stroke: #5b3a22; stroke-width: 1; fill: var(--light); }
+.madera-compass { transform-origin: 22px 22px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* In 200 ms (--fade on the shown state), out in 320 ms, also halfway through; display waits for the fade (allow-discrete). */
+  .madera-carving { transition: opacity var(--fade, .32s ease-in-out), display .32s allow-discrete; }
+  @starting-style { .madera-carving { opacity: 0; } }
+  .voyage-title { transition: transform .36s var(--ease); }
+  @starting-style { .voyage-title { transform: none; } }
+  .madera-caleuche { animation: ghost-passage 1.85s ease-in-out both; }
+  .madera-wake { animation: reveal .9s .15s ease-in-out both; }
+  .madera-glimmer { animation: reveal .6s 1.25s both; }
+  .madera-windows { animation: reveal .5s .2s both; }
+  .madera-gold { animation: polish 1.45s ease-in-out both; }
+  .madera-gold-frame { animation: reveal .5s ease-in-out both; }
+  .madera-treasure .madera-star { animation: treasure-flash .9s var(--delay, 0s) ease-in-out both; }
+  .madera-key-light { --delay: .08s; }
+  .madera-edge-light { --delay: .68s; }
+  .madera-foot-light { --delay: .95s; }
+  .madera-compass { animation: find-north .8s var(--ease) both; }
+  .madera-gilt { animation: reveal .5s ease-in-out both; }
+  :is(.madera-crossing, .madera-github) .madera-star { animation: glint .55s .35s var(--ease) both; }
+}
+@keyframes ghost-passage {
+  0% { opacity: 0; transform: translate(-152px, 0) scale(.35); }
+  15% { opacity: 1; transform: translate(-130px, -1px) scale(.4); }
+  54% { transform: translate(-45px, 1px) scale(.47); }
+  75% { transform: translate(-4px, 0) scale(.65); }
+  91% { transform: translate(0, -1px) scale(.99); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes polish { from { background-position: 100% 0, 0 0; } to { background-position: 0 0, 0 0; } }
+@keyframes treasure-flash { 0% { opacity: 0; transform: scale(.15) rotate(-30deg); } 50% { opacity: 1; transform: scale(1.35) rotate(0); } 100% { opacity: .88; transform: scale(.7) rotate(10deg); } }
+@keyframes find-north { 0% { transform: rotate(-70deg) scale(.78); } 67% { transform: rotate(9deg) scale(1.04); } 100% { transform: none; } }
+@keyframes glint { 0% { transform: scale(.1); } 55% { transform: scale(1.55); } 100% { transform: none; } }
+@keyframes reveal { from { opacity: 0; } }

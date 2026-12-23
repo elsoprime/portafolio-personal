@@ -38,8 +38,11 @@ export function closeConsole(restoreFocus = true): void {
   opener = null;
   set(false);
   if (!restoreFocus) return;
-  const fallback = document.querySelector<HTMLElement>('[data-console-button]');
-  const back = target && target.isConnected && target !== document.body ? target : fallback;
+  // Otherwise the visible console button: each viewport shows one (the hero's on a desktop, the navbar's on a phone).
+  const back =
+    target && target.isConnected && target !== document.body
+      ? target
+      : [...document.querySelectorAll<HTMLElement>('[data-console-button]')].find((button) => button.getClientRects().length > 0);
   back?.focus({ preventScroll: true });
 }
 
