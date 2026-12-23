@@ -1,3 +1,4 @@
+import { HeroBirds } from '@/components/hero-birds';
 import { CoastImage } from '@/components/hero-coast-image';
 import { COAST_BOATS } from '@/lib/hero-image';
 import { HERO_ASSETS } from '@/lib/hero-assets';
@@ -37,7 +38,7 @@ const GREEN = 'translate(1688 554) scale(-1.28 1.28)';
 /**
  * The life on the water, inline SVG in background pixels (it scales with the picture), taken from the owner's lab
  * (hero-lab/assets/coast.svg, S17): two launches moored to the pier that rock in place (they do not sail) with a lamp in each cabin at night,
- * black-necked swans, gulls and a flock by day, and in the last quarter of the cycle (night) the Caleuche at the back of the channel.
+ * black-necked swans by day (the birds that cross the sky are `HeroBirds`, drawn by a script), and in the last quarter of the cycle (night) the Caleuche at the back of the channel.
  * (The lab's old broom brujos are gone: the figures of the night are the `HeroMyth` cast.) Ids are prefixed `marea-` (no clashes) and the
  * animations live in globals.css under `.coast` and `.coast-legend`.
  * Brightness and visibility follow the light of the moment through `--sunlight`, `--life` and `--myth` on `.hero`.
@@ -67,7 +68,6 @@ export function HeroCoast() {
             <path d='M30 1L37 4H30Z' fill='#e74e26' />
             <path d='M4 24L31 24L21 26L26 28L9 26Z' fill='#d8eef3' opacity='.54' />
           </g>
-          <path id='marea-bird' d='M-13 -5Q-7 -7 0 0Q6 -7 13 -5L0 3Z' />
         </defs>
 
         <g className='anchorage'>
@@ -94,30 +94,10 @@ export function HeroCoast() {
               <use href='#marea-swan' transform='translate(-49 16) scale(.82)' />
             </g>
           </g>
-          <g transform='translate(1480 209)'>
-            <g className='gull'>
-              <g className='wing'>
-                <path d='M-38 -6Q-20 -21 0 0Q19 -18 37 -9Q19 -11 0 4Q-17 -12 -38 -6' fill='#fdf9ef' stroke='#466077' />
-                <path d='M-38 -6l13 -6 -3 6M37 -9l-12 -3 3 4' fill='#1d3344' />
-              </g>
-              <path d='M-8 1L7 -2L13 1L0 5Z' fill='white' />
-            </g>
-          </g>
-          <g transform='translate(1320 236) scale(.62)'>
-            <g className='gull trailing'>
-              <path className='wing' d='M-32 -12Q-12 -13 0 0Q13 -14 32 -9Q13 -10 0 5Q-15 -9 -32 -12' fill='#fef9ed' stroke='#536c7a' />
-            </g>
-          </g>
-          <g transform='translate(990 186)' fill='#263e4a'>
-            <g className='flock'>
-              <use href='#marea-bird' />
-              <use href='#marea-bird' x='-28' y='11' />
-              <use href='#marea-bird' x='-51' y='4' />
-              <use href='#marea-bird' x='22' y='13' />
-            </g>
-          </g>
         </g>
       </svg>
+      {/* The birds the script moves live outside the filtered SVG: inside it, each frame re-painted the whole coast. */}
+      <HeroBirds />
       <svg className='coast-legend' viewBox={viewBox} preserveAspectRatio='none' aria-hidden='true' focusable='false'>
         <defs>
           <linearGradient id='marea-lamplight' x2='.3' y2='1'>

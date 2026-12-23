@@ -28,7 +28,7 @@ export const WEATHER_FX = {
   viento: { rain: 0, mist: 0, wind: 1, overcast: 0.15, clouds: 0.7 },
 } as const satisfies Record<WeatherState, WeatherFx>;
 
-export type LayerName = 'rain' | 'mist' | 'overcast' | 'clouds' | 'wind' | 'myth';
+export type LayerName = 'rain' | 'mist' | 'overcast' | 'clouds' | 'wind' | 'myth' | 'daylife';
 
 /** Wind streaks only for a real wind (the other states drift their clouds and mist faster, but draw no streaks). */
 const WIND_STREAKS_FROM = 0.8;
@@ -36,6 +36,7 @@ const WIND_STREAKS_FROM = 0.8;
 /**
  * Layers that are on (and so animated); the others stay hidden and paused, and cost nothing. Space-separated in
  * `data-fx`, for `[data-fx~=...]` selectors. 'myth' is the last quarter of the cycle (t > 0.75): the night cast, the Caleuche and the cabin lamps.
+ * 'daylife' is on while the day birds are still seen (`--life` > 0): in the full night they are invisible and their animations pause.
  */
 export function activeLayers({ weather, t }: { weather: WeatherState; t: number }): LayerName[] {
   const fx = WEATHER_FX[weather];
@@ -45,7 +46,9 @@ export function activeLayers({ weather, t }: { weather: WeatherState; t: number 
   if (fx.overcast > 0) layers.push('overcast');
   if (fx.clouds > 0) layers.push('clouds');
   if (fx.wind >= WIND_STREAKS_FROM) layers.push('wind');
-  if (coastVars(t).myth > 0) layers.push('myth');
+  const coast = coastVars(t);
+  if (coast.myth > 0) layers.push('myth');
+  if (coast.life > 0) layers.push('daylife');
   return layers;
 }
 
