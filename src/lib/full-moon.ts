@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { moonIllumination } from '@/lib/astro';
-import { phaseFraction } from '@/lib/moon-sky';
 
 /**
  * Full moon for the night cast (C6): the Voladora crosses the moon disc only on these nights.
@@ -18,15 +17,9 @@ const LunaSchema = z
   .pipe(z.union([z.literal('llena').transform(() => 0.5), z.string().regex(/^(0(\.\d+)?|1(\.0+)?)$/).transform(Number)]));
 
 /**
- * Development-only `?luna=llena` (or a phase, `?luna=0.3`) to see the full-moon crossing on demand, like `?hora` / `?clima`.
- * Parsed with Zod; undefined without a valid value and outside development.
+ * The phase forced by `?luna` (0 new, 0.5 full; `llena` is 0.5), like `?hora` / `?clima`, development only: the moon layer draws it at the apex
+ * of the arc (B2) and, at least as full as `FULL_MOON_FRACTION`, with the Voladora's crossing (B3). Parsed with Zod; undefined without a valid value.
  */
-export function parseMoonOverride(search: string, isDevelopment: boolean): { full: boolean } | undefined {
-  const phase = parseMoonPhase(search, isDevelopment);
-  return phase === undefined ? undefined : { full: phaseFraction(phase) >= FULL_MOON_FRACTION };
-}
-
-/** The phase forced by `?luna` (0 new, 0.5 full; `llena` is 0.5), development only: the moon layer draws it at the apex of the arc (B2). */
 export function parseMoonPhase(search: string, isDevelopment: boolean): number | undefined {
   if (!isDevelopment) return undefined;
   const parsed = LunaSchema.safeParse(new URLSearchParams(search).get('luna') ?? undefined);

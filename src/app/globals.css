@@ -117,6 +117,18 @@ img { max-width: 100%; }
   mask-image: linear-gradient(90deg, transparent, #000 38%, #000 62%, transparent), repeating-linear-gradient(to bottom, #000 0 2px, transparent 2px 4px, #000 4px 5px, transparent 5px 9px);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 38%, #000 62%, transparent), repeating-linear-gradient(to bottom, #000 0 2px, transparent 2px 4px, #000 4px 5px, transparent 5px 9px);
   mask-composite: intersect; -webkit-mask-composite: source-in; }
+/* With the WebGL water running the reflection is drawn by the shader (the `moon` uniform, stage B3): the still column steps aside. */
+.hero:has(.water-host[data-state='on']) .moon-path { display: none; }
+/*
+ * Full-moon crossing (C6/C11, stage B3): rendered by hero-moon.tsx only on a full moon, inside the disc's glow, so it shares the moon's night
+ * gate, place and clouds and stays off the network otherwise. The silhouette is clipped to the disc, so it reads dark only against the moon.
+ * One 9 s pass (5 % of the cycle) every 3 minutes: rare next to the sky crossings (31-38 s), slow enough to read. Reduced motion hides it
+ * (a frozen silhouette would be a stain on the disc, not a crossing); pause, off-screen and a hidden tab stop it (.stage rules).
+ */
+.moon .moon-crossing { inset: 0; border-radius: 50%; overflow: hidden; }
+.moon .moon-voladora { left: 10%; top: 22%; width: 80%; aspect-ratio: 112 / 64; background: url(/hero/marea/voladora-silueta.svg) center / contain no-repeat; transform: translate(-125%, 30%); animation: moon-pass 180s linear infinite; }
+@keyframes moon-pass { 0% { transform: translate(-125%, 30%); } 5%, 100% { transform: translate(125%, -20%); } }
+@media (prefers-reduced-motion: reduce) { .moon .moon-voladora { display: none; } }
 /* ---------- Scene life and weather (CSS only; --fx-* and --night are set by the server and the HUD) ---------- */
 .fx { position: absolute; z-index: 4; pointer-events: none; }
 .fx i { position: absolute; display: block; }
@@ -259,18 +271,6 @@ img { max-width: 100%; }
 .myth-cast .myth-trauco { background-image: url(/hero/marea/trauco.webp); background-image: image-set(url(/hero/marea/trauco.avif) type('image/avif'), url(/hero/marea/trauco.webp) type('image/webp')); }
 .myth-cast .myth-invunche { background-image: url(/hero/marea/invunche.webp); background-image: image-set(url(/hero/marea/invunche.avif) type('image/avif'), url(/hero/marea/invunche.webp) type('image/webp')); }
 .myth-cast .islet { background-image: url(/hero/marea/islotes.webp); background-image: image-set(url(/hero/marea/islotes.avif) type('image/avif'), url(/hero/marea/islotes.webp) type('image/webp')); }
-/*
- * Full-moon crossing (hero-full-moon.tsx, C6/C11), inside .myth-cast so it keeps its night gate and stays off the network by day. The disc's
- * centre and diameter come as --moon-x / --moon-y / --moon-d (percent of the picture); the silhouette is clipped to the disc, so it reads dark
- * only against the moon. One 9 s pass (5 % of the cycle) every 3 minutes: rare next to the sky crossings (31-38 s), slow enough to read.
- * Reduced motion hides it (a frozen silhouette would be a stain on the disc, not a crossing); pause, off-screen and a hidden tab stop it (.stage rules).
- */
-.myth-cast .full-moon { position: absolute; left: var(--moon-x); top: var(--moon-y); width: var(--moon-d); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; overflow: hidden; }
-/* DEVELOPMENT ONLY (?luna), removed by stage B: a plain pale disc standing in for the moon layer. */
-.myth-cast .full-moon-provisional { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, #f6f3e6 62%, #d8d4c2); }
-.myth-cast .full-moon-voladora { position: absolute; left: 10%; top: 22%; width: 80%; aspect-ratio: 112 / 64; background: url(/hero/marea/voladora-silueta.svg) center / contain no-repeat; transform: translate(-125%, 30%); animation: moon-pass 180s linear infinite; }
-@keyframes moon-pass { 0% { transform: translate(-125%, 30%); } 5%, 100% { transform: translate(125%, -20%); } }
-@media (prefers-reduced-motion: reduce) { .myth-cast .full-moon-voladora { display: none; } }
 .hero-scrim { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(90deg, color-mix(in srgb, var(--bg) 82%, transparent) 0%, color-mix(in srgb, var(--bg) 50%, transparent) 36%, transparent 56%); mask-image: linear-gradient(to bottom, black 0%, black 50%, transparent 62%); -webkit-mask-image: linear-gradient(to bottom, black 0%, black 50%, transparent 62%); }
 /* Above the house hotspots (.labels, z-index 6) where a house box reaches the copy: only the copy's links and buttons take the pointer, the text lets it through to the house. */
 .hero-fade { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
