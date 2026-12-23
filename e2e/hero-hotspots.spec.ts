@@ -72,7 +72,10 @@ test.describe('house hotspots', () => {
     const spot = page.locator('#hero .labels').getByRole('button', { name: /Proyectos/ });
     await spot.focus();
     await expect(spot).toBeFocused();
-    await expect(spot.locator('.house-tag')).toHaveCSS('background-color', 'rgb(6, 214, 160)');
+    // The label is a farol chilote with its sign (botones-pala-dalca, P6/P7 S9): focus rings it and warms the sign's frame, at any hour.
+    await expect(spot.locator('.house-tag')).not.toHaveCSS('outline-style', 'none');
+    await expect(spot.locator('.house-tag')).not.toHaveCSS('outline-width', '0px');
+    await expect(spot.locator('.farol-sign')).toHaveCSS('border-top-color', 'rgb(185, 139, 87)');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/cocina$/, { timeout: 30_000 });
   });

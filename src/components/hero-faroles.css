@@ -1,0 +1,67 @@
+/* Stage botones-pala-dalca, part 1, T2b (P6, P7 S9): each house label is a farol chilote on a post on the pier, with the
+   house's name on a light rounded sign (design/muelle-opcion-04/01-muelle.html). The post (::before) stands on the deck
+   left of the door; the lantern (.farol-svg) hangs from its bracket and lights, with its halo (::after), only at night
+   (--night, set on .hero by heroVars). Hover and keyboard focus raise the sign 1 px and warm its frame and the lantern's
+   contour: in over 280 ms, out over 380 ms; with reduced motion the change is immediate and nothing moves.
+   Selectors start at `.labels .hotspot` so they win over the generic label rules in globals.css (pill, hover colour, popIn). */
+
+.labels .hotspot .house-tag.farol {
+  --h: 88px; --post: 7px; --lamp: 38px; --halo: 48px; --sign-h: 27px;
+  position: absolute; left: 14%; bottom: calc(25% - var(--sign-h) / 2); translate: -50% 0;
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+  width: max-content; height: var(--h); padding: 0; border-radius: 4px;
+  background: none; box-shadow: none; animation: none; transition: none;
+  font: 600 12px var(--font-body), ui-sans-serif, system-ui, sans-serif; color: #140805; white-space: nowrap;
+}
+.labels .hotspot .house-tag.farol::before {
+  content: ''; position: absolute; top: 1px; bottom: 2px; left: 50%; width: var(--post); translate: -50% 0; box-sizing: border-box;
+  background: linear-gradient(90deg, #5b3a22, #b98b57 33%, #926038 54%, #6b3f23); border: 1px solid #433224; border-radius: 4px;
+}
+.labels .hotspot .house-tag.farol::after {
+  content: ''; position: absolute; width: var(--halo); aspect-ratio: 1; pointer-events: none;
+  top: calc(var(--lamp) * 50 / 38 * .69); left: calc(50% - var(--post) / 2 + var(--lamp) * .63); translate: -50% -50%;
+  background: radial-gradient(closest-side, #fff1c2 0%, #ffda9788 30%, transparent 100%); mix-blend-mode: screen;
+  opacity: var(--night, 0);
+}
+.labels .hotspot .farol-svg {
+  position: absolute; top: 0; left: calc(50% - var(--post) / 2); width: var(--lamp); height: calc(var(--lamp) * 50 / 38); overflow: visible;
+  filter: drop-shadow(0 1px 1px #080811a6);
+}
+.labels .hotspot .farol-svg .farol-luz { opacity: var(--night, 0); }
+
+.labels .hotspot .farol-sign {
+  position: relative; display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: var(--sign-h); padding: 0 13px;
+  color: #140805; background: linear-gradient(#eadfc6, #ffedd3 48%, #e6d4ae);
+  border: 2px solid #8a5a35; border-radius: 999px;
+  box-shadow: 0 0 0 1px #433224, inset 0 0 0 1px #b98b57, 0 3px 5px #080811a6;
+}
+.labels .hotspot .farol-sign::before, .labels .hotspot .farol-sign::after {
+  content: ''; position: absolute; top: 50%; left: 4px; width: 5px; height: 5px; translate: 0 -50%; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #f6dfa4, #b98b57 55%, #5b3a22);
+}
+.labels .hotspot .farol-sign::after { left: auto; right: 4px; }
+.labels .hotspot .farol-sign .n { color: #6b3f23; opacity: 1; }
+
+.labels .hotspot:is(:hover, :focus-visible) .farol-sign {
+  border-color: #b98b57;
+  box-shadow: 0 0 0 1px #ffdfa2, inset 0 0 0 1px #fff4ae, 0 4px 6px #080811a6, 0 0 9px 1px #ffda9788;
+}
+.labels .hotspot:is(:hover, :focus-visible) .farol-svg { filter: drop-shadow(0 1px 1px #080811a6) drop-shadow(0 0 1px #ffdfa2); }
+.labels .hotspot:focus-visible { outline: none; }
+.labels .hotspot:focus-visible .house-tag.farol { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .labels .hotspot { --settle: .38s ease-in-out; }
+  .labels .hotspot:is(:hover, :focus-visible) { --settle: .28s cubic-bezier(.2, .75, .2, 1); }
+  .labels .hotspot .farol-sign { transition: border-color var(--settle), box-shadow var(--settle), translate var(--settle); }
+  .labels .hotspot .farol-svg { transition: filter var(--settle); }
+  .labels .hotspot:is(:hover, :focus-visible) .farol-sign { translate: 0 -1px; }
+}
+
+@media (max-width: 900px) {
+  .labels .hotspot .house-tag.farol { --h: 48px; --post: 4px; --lamp: 21px; --halo: 25px; --sign-h: 20px; font-size: 10px; }
+  .labels .hotspot .farol-sign { padding: 0 7px; border-width: 1px; }
+  .labels .hotspot .farol-sign::before, .labels .hotspot .farol-sign::after { width: 3px; height: 3px; left: 2px; }
+  .labels .hotspot .farol-sign::after { left: auto; right: 2px; }
+  .labels .hotspot .farol-sign .n { display: none; }
+}
