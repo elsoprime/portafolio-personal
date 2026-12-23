@@ -12,6 +12,7 @@ import { env } from '@/lib/env';
 import { activeLayers, heroVars } from '@/lib/hero-fx';
 import { dominantPhase } from '@/lib/hero-phase';
 import { computeSceneInputs } from '@/lib/scene-inputs';
+import { sunDimVar } from '@/lib/sun-light';
 import { WEATHER_LABELS, type Weather } from '@/lib/weather';
 
 /** The picture is the render of the current time of day (the one a no-JS visitor sees); the HUD then drives the blend, so snap to it. */
@@ -36,7 +37,8 @@ export function Hero({ profile, weather }: { profile: Profile; weather: Weather 
       data-fx={activeLayers({ weather: inputs.weather, t: SNAPPED_T[phase] }).join(' ')}
       data-weather={inputs.weather}
       data-motion='running'
-      style={heroVars({ t: SNAPPED_T[phase], weather: inputs.weather })}
+      // The low-sun veil (stage C) uses the real scene time, not the snapped one: the HUD computes it the same way, so it does not move after hydration.
+      style={{ ...heroVars({ t: SNAPPED_T[phase], weather: inputs.weather }), ...cssVars({ '--sun-dim': sunDimVar(now, inputs.time.t) }) }}
     >
       <HeroArt phase={phase} />
 
