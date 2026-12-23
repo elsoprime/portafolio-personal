@@ -237,6 +237,8 @@ html[data-hero-tone='light'] .navbar:not(.solid) :is(.brand, .brand-icon) { colo
 .coast .daylife { opacity: var(--life, 1); }
 .coast .swan { animation: swim 26s ease-in-out infinite alternate; }
 .coast .gull, .coast .flock { animation: soar 20s ease-in-out infinite alternate; }
+/* The gulls fly their own route, shifted left: the big one (x 1480) ran off the right edge of every hero that crops the picture (H5). */
+.coast .gull { animation-name: soar-gull; }
 .coast .trailing { animation-duration: 23s; animation-delay: -4s; }
 .coast .flock { animation-duration: 34s; animation-direction: alternate-reverse; }
 /* Gull flight (Aves A1): a burst of three beats (the downstroke 40 % of the beat, the upstroke 60 %) and a glide; the body rises a little on
@@ -248,6 +250,8 @@ html[data-hero-tone='light'] .navbar:not(.solid) :is(.brand, .brand-icon) { colo
 .hero:not([data-fx~='daylife']) .coast .daylife * { animation-play-state: paused; }
 @keyframes swim { from { transform: translate(-75px, 12px); } to { transform: translate(133px, -8px); } }
 @keyframes soar { 0% { transform: translate(-350px, 23px); } 48% { transform: translate(-80px, -42px); } 100% { transform: translate(260px, 8px); } }
+/* Wide heroes see at least x 504-1589 of the picture (aspect 4:3); this route keeps both gulls inside it. */
+@keyframes soar-gull { 0% { transform: translate(-560px, 23px); } 48% { transform: translate(-290px, -42px); } 100% { transform: translate(60px, 8px); } }
 @keyframes flap { 0%, 12.35%, 24.7%, 37.06%, 100% { transform: scaleY(1); } 4.94%, 17.29%, 29.64% { transform: scaleY(-.56); } }
 @keyframes bob { 0%, 12.35%, 24.7%, 37.06%, 100% { transform: translateY(0); } 4.94%, 17.29%, 29.64% { transform: translateY(-2px); } }
 .coast-legend .legend, .coast-legend .cabin-light { opacity: var(--myth, 0); }

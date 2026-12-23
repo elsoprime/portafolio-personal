@@ -103,21 +103,30 @@ test('the gulls flap in bursts of 2 to 4 beats with a glide of 1.5 to 3 s, the d
   }
 });
 
-test('on a phone the gulls stay inside the visible part of the hero all along their flight (H5)', async ({ page }) => {
-  test.skip((page.viewportSize()?.width ?? 0) > 600, 'phone only');
-  await openHero(page, '?hora=dia&clima=despejado');
+// The hero crops the picture differently at each aspect: 1.33 (4:3) is the narrowest that still takes the wide route, and a desktop window
+// of 1157 × 710 cut the big gull at the right edge (owner, 2026-12-23).
+const SIZES: Record<string, { width: number; height: number }[]> = {
+  desktop: [{ width: 1440, height: 900 }, { width: 1157, height: 710 }, { width: 1024, height: 768 }, { width: 1920, height: 1080 }],
+  mobile: [{ width: 390, height: 844 }, { width: 768, height: 1024 }],
+};
+
+test('the gulls stay inside the visible part of the hero all along their flight, at every window size (H5)', async ({ page }, testInfo) => {
   const outside: string[] = [];
-  for (const f of FRACTIONS) {
-    await seek(page, '#hero .coast .gull', f);
-    const misses = await page.evaluate(() => {
-      const hero = document.querySelector('#hero')!.getBoundingClientRect();
-      const frame = { left: Math.max(hero.left, 0), right: Math.min(hero.right, window.innerWidth) };
-      return [...document.querySelectorAll('#hero .coast .gull')].flatMap((gull, index) => {
-        const box = gull.getBoundingClientRect();
-        return box.left < frame.left || box.right > frame.right ? [`gull ${index}: ${Math.round(box.left)}..${Math.round(box.right)} outside ${Math.round(frame.left)}..${Math.round(frame.right)}`] : [];
+  for (const size of SIZES[testInfo.project.name] ?? []) {
+    await page.setViewportSize(size);
+    await openHero(page, '?hora=dia&clima=despejado');
+    for (const f of FRACTIONS) {
+      await seek(page, '#hero .coast .gull', f);
+      const misses = await page.evaluate(() => {
+        const hero = document.querySelector('#hero')!.getBoundingClientRect();
+        const frame = { left: Math.max(hero.left, 0), right: Math.min(hero.right, window.innerWidth) };
+        return [...document.querySelectorAll('#hero .coast .gull')].flatMap((gull, index) => {
+          const box = gull.getBoundingClientRect();
+          return box.left < frame.left || box.right > frame.right ? [`gull ${index}: ${Math.round(box.left)}..${Math.round(box.right)} outside ${Math.round(frame.left)}..${Math.round(frame.right)}`] : [];
+        });
       });
-    });
-    outside.push(...misses.map((miss) => `at ${f}: ${miss}`));
+      outside.push(...misses.map((miss) => `${size.width}×${size.height} at ${f}: ${miss}`));
+    }
   }
   expect(outside).toEqual([]);
 });
