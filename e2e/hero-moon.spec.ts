@@ -41,7 +41,7 @@ async function discInPicture(page: Page) {
 
 /**
  * Brightness of the left half of the disc on screen over the right half's. The night cast and the weather layers are hidden over it (the
- * development-only provisional disc of stage E sits in the cast and would cover the moon).
+ * Brujo and the Voladora of the cast fly across the sky and the clouds drift over the disc), so only the moon itself is measured.
  */
 async function leftOverRight(page: Page): Promise<number> {
   const box = await disc(page).boundingBox();

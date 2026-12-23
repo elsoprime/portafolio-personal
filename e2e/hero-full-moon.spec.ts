@@ -3,12 +3,15 @@ import { hud, openHero } from './hero-helpers';
 
 test.setTimeout(120_000);
 
-// C6/C11 (stage E): on full-moon nights the Voladora's silhouette crosses the moon disc. Until stage B there is no moon disc on the site,
-// so only the development override `?luna` shows it, over a provisional disc.
+// C6/C11 (stage E) on the real moon (stage B3, odd/tasks/b-luna-real.md): on full-moon nights the Voladora's silhouette crosses the moon
+// disc inside the moon layer. A real full moon is `isFullMoon(now)` (the page's clock is fixed); in development `?luna` forces the phase.
 
 const SILHOUETTE = /\/hero\/marea\/voladora-silueta\.svg/;
-const disc = (page: Page) => page.locator('#escena .myth-cast .full-moon');
-const silhouette = (page: Page) => page.locator('#escena .myth-cast .full-moon-voladora');
+/** 2026-12-24 05:00 UTC: full moon (99.9 % lit) near the apex of its arc over Ancud. 2026-12-22 06:00 UTC: up but 95 % lit, not full. */
+const FULL_MOON_UP = new Date('2026-12-24T05:00:00Z');
+const GIBBOUS_UP = new Date('2026-12-22T06:00:00Z');
+
+const silhouette = (page: Page) => page.locator('#escena .moon .moon-voladora');
 
 function silhouetteRequests(page: Page): string[] {
   const requested: string[] = [];
@@ -18,7 +21,7 @@ function silhouetteRequests(page: Page): string[] {
   return requested;
 }
 
-/** Holds the pass at `ms` into its 180 s cycle and returns the silhouette's centre and the disc's box. */
+/** Holds the pass at `ms` into its 180 s cycle and returns the silhouette's centre and the moon disc's box. */
 async function passAt(page: Page, ms: number) {
   return silhouette(page).evaluate((el, at) => {
     const [animation] = el.getAnimations();
@@ -26,16 +29,13 @@ async function passAt(page: Page, ms: number) {
     animation.pause();
     animation.currentTime = at;
     const box = el.getBoundingClientRect();
-    const moon = el.parentElement?.getBoundingClientRect();
+    const moon = el.closest('.moon-glow')?.getBoundingClientRect();
     if (!moon) return null;
     return { x: box.x + box.width / 2, y: box.y + box.height / 2, left: moon.left, right: moon.right, top: moon.top, bottom: moon.bottom };
   }, ms);
 }
 
-test('with ?luna=llena at night the silhouette crosses the provisional disc, and its image is requested', async ({ page }) => {
-  const requested = silhouetteRequests(page);
-  await openHero(page, '?hora=noche&clima=despejado&luna=llena');
-  await expect(page.locator('#escena .full-moon-provisional')).toBeVisible();
+async function expectCrossing(page: Page): Promise<void> {
   await expect(silhouette(page)).toHaveCount(1);
   const before = await passAt(page, 0);
   const middle = await passAt(page, 4500);
@@ -50,37 +50,61 @@ test('with ?luna=llena at night the silhouette crosses the provisional disc, and
   expect(middle.y).toBeLessThan(middle.bottom);
   expect(after.x, 'ends right of the disc').toBeGreaterThan(after.right);
   expect(later.x, 'waits off the disc until the next pass').toBeGreaterThan(later.right);
+}
+
+test('on a real full-moon night the silhouette crosses the real disc inside the moon layer, and its image is requested then', async ({ page }) => {
+  const requested = silhouetteRequests(page);
+  await page.clock.setFixedTime(FULL_MOON_UP);
+  await openHero(page, '?hora=noche&clima=despejado');
+  await expectCrossing(page);
+  await expect(page.locator('#escena .myth-cast .moon-voladora, #escena .full-moon')).toHaveCount(0);
   await expect.poll(() => requested.length).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(async (src) => (await fetch(src)).ok, '/hero/marea/voladora-silueta.svg')).toBe(true);
 });
 
-test('with a phase that is not full (?luna=0.3) the disc is there but no silhouette, and it is not requested', async ({ page }) => {
+test('with ?luna=llena (development) the silhouette crosses the real disc at the apex', async ({ page }) => {
+  await openHero(page, '?hora=noche&clima=despejado&luna=llena');
+  await expectCrossing(page);
+});
+
+test('it dims with the clouds like the moon (nublado)', async ({ page }) => {
+  await openHero(page, '?hora=noche&clima=nublado&luna=llena');
+  await expect(silhouette(page)).toHaveCount(1);
+  await expect(page.locator('#escena .moon-glow')).toHaveCSS('opacity', '0.4');
+  expect(await silhouette(page).evaluate((el) => el.closest('.moon-glow') !== null)).toBe(true);
+});
+
+test('outside a full moon there is no silhouette and it is not requested: ?luna=0.3 and a real 95 % moon', async ({ page }) => {
   const requested = silhouetteRequests(page);
   await openHero(page, '?hora=noche&clima=despejado&luna=0.3');
-  await expect(page.locator('#escena .full-moon-provisional')).toBeVisible();
+  await expect(page.locator('#escena .moon-glow')).toBeVisible();
+  await page.waitForTimeout(1500);
   await expect(silhouette(page)).toHaveCount(0);
+  await page.clock.setFixedTime(GIBBOUS_UP);
+  await openHero(page, '?hora=noche&clima=despejado');
+  await expect(page.locator('#escena .moon-glow')).toBeVisible();
   await page.waitForTimeout(1500);
+  await expect(silhouette(page)).toHaveCount(0);
   expect(requested).toEqual([]);
 });
 
-test('by day the crossing is out of the layout and the silhouette is not requested, even with ?luna=llena', async ({ page }) => {
+test('by day nothing of the crossing is rendered or requested, even on a real full moon with ?luna=llena', async ({ page }) => {
   const requested = silhouetteRequests(page);
+  await page.clock.setFixedTime(FULL_MOON_UP);
   await openHero(page, '?hora=dia&clima=despejado&luna=llena');
-  await expect(disc(page)).toHaveCount(1);
-  await expect(disc(page)).toBeHidden();
   await hud(page).getByRole('slider', { name: 'Hora de la escena' }).fill('70');
-  await expect(disc(page)).toBeHidden();
   await page.waitForTimeout(1500);
+  await expect(silhouette(page)).toHaveCount(0);
   expect(requested).toEqual([]);
 });
 
-test('with reduced motion the silhouette is hidden and nothing of the crossing animates', async ({ page }) => {
+test('with reduced motion the silhouette is hidden, nothing of the moon animates and the image is not requested', async ({ page }) => {
   const requested = silhouetteRequests(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openHero(page, '?hora=noche&clima=despejado&luna=llena');
-  await expect(page.locator('#escena .full-moon-provisional')).toBeVisible();
+  await expect(page.locator('#escena .moon-glow')).toBeVisible();
   await expect(silhouette(page)).toHaveCSS('display', 'none');
-  const animating = await disc(page).evaluate((el) => [el, ...el.querySelectorAll('*')].flatMap((node) => node.getAnimations()).length);
+  const animating = await page.locator('#escena .moon').evaluate((el) => [el, ...el.querySelectorAll('*')].flatMap((node) => node.getAnimations()).length);
   expect(animating).toBe(0);
   await page.waitForTimeout(1500);
   expect(requested).toEqual([]);
@@ -100,13 +124,4 @@ test('the pause of the scene and a hidden tab stop the crossing', async ({ page 
     el.dataset.hidden = 'true';
   });
   await expect.poll(state).toBe('paused');
-});
-
-test('without a moon disc (no override, as in production until stage B) nothing new is rendered or requested at night', async ({ page }) => {
-  const requested = silhouetteRequests(page);
-  await openHero(page, '?hora=noche&clima=despejado');
-  await expect(page.locator('#escena .myth-cast')).toBeVisible();
-  await page.waitForTimeout(1500);
-  await expect(disc(page)).toHaveCount(0);
-  expect(requested).toEqual([]);
 });
