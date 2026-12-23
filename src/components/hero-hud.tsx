@@ -104,6 +104,25 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
     hero.dataset.weather = weatherState;
   }, [overrideLoaded, timeKnown, time.t, weatherState]);
 
+  // The low-sun veil (stage C): in «Hora real» the real height of the sun, on the minute tick, the same value the server rendered; by hand
+  // (the slider or ?hora) neutral. The ephemeris stays out of the initial JavaScript (dynamic import, like hero-moon.tsx).
+  const liveT = timeMode.kind === 'live' ? liveTime?.t : undefined;
+  useLayoutEffect(() => {
+    const hero = hudRef.current?.closest<HTMLElement>('.hero');
+    if (!hero || !overrideLoaded || !timeKnown) return;
+    if (liveT === undefined || !now) {
+      hero.style.setProperty('--sun-dim', '0');
+      return;
+    }
+    let cancelled = false;
+    void import('@/lib/sun-light').then(({ sunDimVar }) => {
+      if (!cancelled) hero.style.setProperty('--sun-dim', sunDimVar(now, liveT));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [overrideLoaded, timeKnown, liveT, now]);
+
   // The hero (and the navbar over it) take the light or the dark palette to stay readable over the sky of the moment.
   useLayoutEffect(() => {
     if (!timeKnown) return;

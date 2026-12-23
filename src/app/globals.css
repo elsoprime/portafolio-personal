@@ -102,6 +102,14 @@ img { max-width: 100%; }
 /* Darkens the middle of a crossfade (blendDip in hero-phase.ts) so the two half-suns and the muddy mix are hard to read; invisible at rest. */
 .blend-dip { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: #070b18; opacity: var(--dip, 0); transition: opacity .8s var(--ease); }
 /*
+ * A little darker while the sun is low (stage C: sunDim in sun-light.ts; --sun-dim from the server and from the HUD in «Hora real», 0 by hand).
+ * After the WebGL water and the Corcovado, so the picture and the water dim alike; the sky-fill takes the same veil, so no edge shows.
+ * The sky-fill's veil has no z-index: it stays under the picture box, which has its own.
+ */
+.sun-dim, .sky-fill::after { position: absolute; inset: 0; pointer-events: none; background: #070b18; opacity: var(--sun-dim, 0); transition: opacity .8s var(--ease); }
+.sun-dim { z-index: 3; }
+.sky-fill::after { content: ''; }
+/*
  * The real moon (hero-moon.tsx, stage B2): above the water, behind the Corcovado and the clouds. Rendered only at night with the moon up, so
  * its picture is never requested by day. --moon-x/-y/-d are its centre and diameter in the picture (moonSky), --moon-sight the clouds'
  * factor (moonVisibility) and --moon-lit the lit fraction times it. The disc is the full-moon photo under the phase mask (an inline SVG
