@@ -129,6 +129,21 @@ img { max-width: 100%; }
 .moon .moon-voladora { left: 10%; top: 22%; width: 80%; aspect-ratio: 112 / 64; background: url(/hero/marea/voladora-silueta.svg) center / contain no-repeat; transform: translate(-125%, 30%); animation: moon-pass 180s linear infinite; }
 @keyframes moon-pass { 0% { transform: translate(-125%, 30%); } 5%, 100% { transform: translate(125%, -20%); } }
 @media (prefers-reduced-motion: reduce) { .moon .moon-voladora { display: none; } }
+/*
+ * Shooting stars (hero-art.tsx, stage D): at night (data-fx~='myth') with a clear or windy sky, in front of the Corcovado and behind the clouds.
+ * Shown with display, so the 420 s cycle starts from zero when the night shows: the first streak crosses at 30 s, the second 3 minutes later,
+ * then one every 4 and 3 minutes in turn, 1.2 s each. --x is a position in the hero (cqw, minus the picture's left edge), --y in the picture,
+ * --a the direction, --l the length; the head leads. Reduced motion leaves them out; pause, off-screen and a hidden tab stop them (.stage rules).
+ */
+.meteors { position: absolute; inset: 6px; z-index: 3; display: none; pointer-events: none; opacity: var(--myth, 0); }
+@media (prefers-reduced-motion: no-preference) {
+  .hero[data-fx~='myth']:is([data-weather='despejado'], [data-weather='viento']) .meteors { display: block; }
+}
+.meteors i { position: absolute; display: block; left: calc(var(--x) - var(--left)); top: var(--y); width: var(--l); height: 1.5px; border-radius: 1px; opacity: 0; transform-origin: 0 50%;
+  background: linear-gradient(90deg, transparent, rgb(190 212 255) 85%, #fff); animation: meteor 420s linear 30s infinite; }
+.meteors i:nth-child(1) { --x: 92cqw; --y: 14%; --a: 145deg; --l: 7cqw; }
+.meteors i:nth-child(2) { --x: 77cqw; --y: 12%; --a: 35deg; --l: 6cqw; animation-delay: 210s; }
+@keyframes meteor { 0% { opacity: 0; transform: rotate(var(--a)) translateX(0); } .04% { opacity: 1; } .29%, 100% { opacity: 0; transform: rotate(var(--a)) translateX(200%); } }
 /* ---------- Scene life and weather (CSS only; --fx-* and --night are set by the server and the HUD) ---------- */
 .fx { position: absolute; z-index: 4; pointer-events: none; }
 .fx i { position: absolute; display: block; }
@@ -497,6 +512,9 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .art-box { --focus: var(--fx-narrow); --inset: var(--inset-narrow); }
   /* The moon's arc keeps its rise and set on the horizon (y 42 %, ARC in moon-sky.ts) but climbs to 55 % of its height, so at the apex it sits under the copy, not on it. */
   .moon-glow { top: calc(42% - (42% - var(--moon-y)) * .55); }
+  /* Here the sky left by the copy and the moon is a corner on the right, between the faded top of the picture (16 %) and the horizon. */
+  .meteors i:nth-child(1) { --x: 97.5cqw; --y: 18%; --a: 141deg; --l: 10cqw; }
+  .meteors i:nth-child(2) { --x: 95cqw; --y: 17.5%; --a: 125deg; --l: 8cqw; }
   /* Blend the sky into its fill, but keep the sea reflections opaque down to the water's edge. */
   .layers { mask-image: linear-gradient(to bottom, transparent 0, #000 16%); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16%); }
   /* The scrim ends above the horizon (about 56% of the hero here), so it does not add a band of its own to it. */

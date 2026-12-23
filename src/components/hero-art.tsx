@@ -23,7 +23,7 @@ const others = (phase: HeroPhase): HeroPhase[] => HERO_PHASES.filter((p) => p !=
  * The picture of the hero: the three MAREA backgrounds (day, tarde, night: the same camera, 1921 x 819) stacked and
  * crossfaded with CSS opacity (`--o-tarde`, `--o-night`, set by the server for `phase` and by the HUD later). Over them sit the
  * WebGL water (when the device and the visitor allow it: it draws the same picture with the sea moving and takes over the shimmer
- * and the mist), the real moon (night only, stage B2), the Corcovado painting (behind the houses), the clouds and the CSS water shimmer, then the
+ * and the mist), the real moon (night only, stage B2), the Corcovado painting (behind the houses), the shooting stars (stage D, CSS only), the clouds and the CSS water shimmer, then the
  * coast layer (the owner's launches, swans, gulls and the Caleuche), the night cast (brujo, voladora, pincoya, trauco, invunche) and the mist;
  * over everything the rain and the wind streaks. The overcast is a grey cast over the sky only (it never covers the houses or the sea: S16/L38). Which of them show is up to `data-fx` and the `--fx-*` variables of the hero.
  * Only `phase` (the current one, the LCP) is in the HTML; the others arrive after first paint.
@@ -48,6 +48,10 @@ export function HeroArt({ phase }: { phase: HeroPhase }) {
             <HeroWaterLoader />
             <HeroMoon />
             <HeroCorcovado />
+            <div className='meteors' aria-hidden='true'>
+              <i />
+              <i />
+            </div>
             <div className='blend-dip' />
             <div className='fx fx-clouds'>
               <i />
