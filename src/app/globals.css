@@ -42,9 +42,11 @@ img { max-width: 100%; }
 /* ---------- Navbar ---------- */
 .navbar { position: fixed; inset: 0 0 auto 0; z-index: 40; display: flex; align-items: center; gap: 28px; padding: 18px 40px; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 70%, transparent), transparent); transition: background-color .3s, box-shadow .3s; }
 .navbar.solid { background: color-mix(in srgb, var(--bg) 84%, transparent); backdrop-filter: blur(14px); box-shadow: 0 1px 0 var(--glass-line); }
-/* Brand (marca-palafito): the palafito icon + `<elsoprime>`; `<`, `elso` and `>` white, `prime` in the icon's window color. */
+/* Brand (marca-palafito): the palafito icon + `<elsoprime>`; `<`, `elso` and `>` white, `prime` in the icon's window color.
+   On a light sky (the light tone of the navbar, as its links) the strokes and the alias take the menu's dark text (D2); prime and the window stay. */
 .brand { --brand-prime: #f69b4a; display: inline-flex; align-items: center; gap: 8px; font: 700 20px var(--font-display), ui-sans-serif, sans-serif; color: #fff; text-decoration: none; letter-spacing: -.02em; }
-.brand-icon { width: auto; height: 28px; }
+.brand-icon { width: 30px; height: 28px; color: #f6f0e4; }
+html[data-hero-tone='light'] .navbar:not(.solid) :is(.brand, .brand-icon) { color: var(--text); }
 .brand-prime { color: var(--brand-prime); }
 .nav-links { display: flex; gap: 22px; margin-left: auto; font: 14px var(--font-mono), ui-monospace, monospace; }
 .nav-links a { color: var(--text); text-decoration: none; }

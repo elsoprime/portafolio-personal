@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
@@ -26,8 +25,25 @@ export function Navbar({ sections }: { sections: NavSection[] }) {
   return (
     <header className='navbar' ref={navbarRef}>
       <Link className='brand' href='/'>
-        {/* The palafito (app/icon.svg, also the favicon) is decorative: the link is named by the alias next to it. */}
-        <Image className='brand-icon' src='/icon.svg' alt='' width={30} height={28} />
+        {/* The palafito of app/icon.svg (the favicon), inline so its strokes take the header's tone (currentColor, D2); the window stays orange.
+            Decorative: the link is named by the alias next to it. */}
+        <svg className='brand-icon' viewBox='0 0 388 360' aria-hidden='true' focusable='false'>
+          <defs>
+            <radialGradient id='brand-luz'>
+              <stop offset='.28' stopColor='#ff9b45' stopOpacity='.36' />
+              <stop offset='1' stopColor='#ff9b45' stopOpacity='0' />
+            </radialGradient>
+          </defs>
+          <g fill='currentColor'>
+            <path d='M8 107 194 7 380 107 370 126 194 32 18 126Z' />
+            <path d='M46 134 68 122V270H46ZM321 122l21 12v112h-44v-22h23Z' />
+            <path d='M90 125h129v99h60v22h-82v-99h-85v28h57v22h-57v27h66v22H90Z' />
+            <path d='M29 269h332v22H29zM64 289h21v56H64zm120 0h21v56h-21zm120 0h21v56h-21z' />
+            <path d='M5 348q189-12 378 0-189 12-378 0Z' />
+          </g>
+          <circle cx='270' cy='149' r='49' fill='url(#brand-luz)' />
+          <path fill='#f69b4a' d='M246 125h48v48h-48Z' />
+        </svg>
         <span className='brand-name'>
           {'<'}elso<span className='brand-prime'>prime</span>{'>'}
         </span>
