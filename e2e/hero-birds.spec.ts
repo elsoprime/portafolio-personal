@@ -5,8 +5,10 @@ test.setTimeout(120_000);
 
 // Stage Aves · Vuelo del prototipo (odd/tasks/aves-vuelo-prototipo.md in the resources repo): the birds are drawn by a script
 // (src/components/hero-birds.tsx) on a canvas in the coast layer, each with a hidden `data-species` marker. `?aves=<seed>&avesx=<speed>` (dev only) fixes the random seed and speeds the clock up.
-const QUERY = '?hora=dia&clima=despejado&aves=7&avesx=4';
-const GULLS = '#hero .coast-birds [data-species=gaviota]';
+// `avesk=<species>` offers that species only. Markers carry `data-event` (the species key of the appearance), `data-species` (the bird's kind), `data-pose` and, afloat, `data-state="float"`.
+const query = (key: string, speed = 8): string => `?hora=dia&clima=despejado&aves=7&avesx=${speed}&avesk=${key}`;
+const BIRDS = '#hero .coast-birds [data-species]';
+const GULLS = '#hero .coast-birds [data-event=gaviota]';
 
 const slider = (page: Page) => hud(page).getByRole('slider', { name: 'Hora de la escena' });
 
@@ -19,13 +21,15 @@ const running = (page: Page, selector: string): Promise<number> =>
   );
 
 /** The `data-pose` marker (`translate(x y)` in picture units) of every bird on screen, in document order. */
-const where = (page: Page): Promise<(string | null)[]> => page.locator(GULLS).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-pose')));
+const where = (page: Page): Promise<(string | null)[]> => page.locator(BIRDS).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-pose')));
 
 const x = (transform: string | null): number => Number(/translate\(([-\d.]+)/.exec(transform ?? '')?.[1] ?? NaN);
 
-/** Waits for a gull that is already moving. */
-async function gullFlying(page: Page): Promise<void> {
-  await expect.poll(async () => (await where(page)).filter((t) => t !== null && x(t) < 1990).length, { timeout: 30_000 }).toBeGreaterThan(0);
+/** Waits for a bird of the species `key` that is already on screen and moving. */
+async function birdMoving(page: Page, key: string): Promise<void> {
+  await expect
+    .poll(async () => (await page.locator(`#hero .coast-birds [data-event=${key}]`).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-pose')))).filter((t) => t !== null && x(t) < 1990).length, { timeout: 30_000 })
+    .toBeGreaterThan(0);
 }
 
 test('the swans animate by day and at dusk, and pause in the full night (H3)', async ({ page }) => {
@@ -42,7 +46,7 @@ test('the swans animate by day and at dusk, and pause in the full night (H3)', a
 });
 
 test('a gull crossing enters on the right, flies to the left and leaves', async ({ page }) => {
-  await openHero(page, QUERY);
+  await openHero(page, query('gaviota', 4));
   await expect(page.locator(GULLS).first()).toBeAttached({ timeout: 30_000 });
   const first: ElementHandle<Element> | null = await page.locator(GULLS).first().elementHandle();
   expect(first).not.toBeNull();
@@ -82,23 +86,25 @@ const STOPS: Record<string, (page: Page) => Promise<void>> = {
   },
 };
 
-for (const [name, stop] of Object.entries(STOPS)) {
-  test(`${name} stops the birds where they are`, async ({ page }) => {
-    await openHero(page, QUERY);
-    await gullFlying(page);
-    await stop(page);
-    // Let the frame in flight finish, then two samples apart must be identical.
-    await page.waitForTimeout(300);
-    const before = await where(page);
-    expect(before.length).toBeGreaterThan(0);
-    await page.waitForTimeout(700);
-    expect(await where(page)).toEqual(before);
-  });
+for (const key of ['gaviota', 'yeco']) {
+  for (const [name, stop] of Object.entries(STOPS)) {
+    test(`${name} stops the ${key} where it is`, async ({ page }) => {
+      await openHero(page, query(key, 4));
+      await birdMoving(page, key);
+      await stop(page);
+      // Let the frame in flight finish, then two samples apart must be identical (a floating bird bobs, so a moving loop would show).
+      await page.waitForTimeout(300);
+      const before = await where(page);
+      expect(before.length).toBeGreaterThan(0);
+      await page.waitForTimeout(700);
+      expect(await where(page)).toEqual(before);
+    });
+  }
 }
 
 test('Reanudar sends the birds on again', async ({ page }) => {
-  await openHero(page, QUERY);
-  await gullFlying(page);
+  await openHero(page, query('gaviota', 4));
+  await birdMoving(page, 'gaviota');
   const pause = hud(page).getByRole('button', { name: /^(Pausar|Reanudar)$/ });
   await pause.click();
   await expect(pause).toHaveText('Reanudar');
@@ -114,4 +120,153 @@ test('with reduced motion there are no birds and nothing moves', async ({ page }
   await page.waitForTimeout(3000);
   await expect(page.locator('#hero [data-species]')).toHaveCount(0);
   await expect.poll(() => running(page, '#hero .coast')).toBe(0);
+});
+
+type Sample = { state: string | undefined; species: string | undefined; pose: string | undefined };
+
+/** Every marker of the appearance `key` right now. */
+const markers = (page: Page, key: string): Promise<Sample[]> =>
+  page.locator(`#hero .coast-birds [data-event=${key}]`).evaluateAll((nodes) =>
+    nodes.map((node) => (node instanceof HTMLElement ? { state: node.dataset.state, species: node.dataset.species, pose: node.dataset.pose } : { state: undefined, species: undefined, pose: undefined })),
+  );
+
+const px = (pose: string | undefined): number => Number(/translate\(([-\d.]+) /.exec(pose ?? '')?.[1] ?? NaN);
+const py = (pose: string | undefined): number => Number(/translate\([-\d.]+ ([-\d.]+)\)/.exec(pose ?? '')?.[1] ?? NaN);
+
+/** What each species puts on screen: its markers' kind, the most at once (the yeco and the gull that landed overlap for 0.35 s of scene time as the one afloat fades and the one flying starts, which a poll can miss), and whether some are afloat. */
+const SHOWS: Record<string, { species: string; least: number; most: number; float: boolean }> = {
+  gaviota: { species: 'gaviota', least: 2, most: 2, float: false },
+  yeco: { species: 'yeco', least: 1, most: 2, float: true },
+  posarse: { species: 'gaviota', least: 1, most: 2, float: true },
+  imperial: { species: 'imperial', least: 5, most: 5, float: false },
+  zarapitos: { species: 'zarapito', least: 9, most: 9, float: false },
+};
+
+for (const [key, shows] of Object.entries(SHOWS)) {
+  test(`${key} appears, does its route and leaves`, async ({ page }) => {
+    await openHero(page, query(key));
+    await expect.poll(async () => (await markers(page, key)).length, { timeout: 30_000 }).toBeGreaterThan(0);
+    let most = 0;
+    let afloat = false;
+    let climbed = false;
+    const kinds = new Set<string>();
+    await expect
+      .poll(
+        async () => {
+          const now = await markers(page, key);
+          most = Math.max(most, now.length);
+          for (const marker of now) {
+            if (marker.species) kinds.add(marker.species);
+            if (marker.state === 'float') afloat = true;
+            else if (afloat && py(marker.pose) < 500) climbed = true;
+          }
+          return now.length;
+        },
+        { timeout: 90_000, intervals: [40] },
+      )
+      .toBe(0);
+    expect([...kinds]).toEqual([shows.species]);
+    expect(most).toBeGreaterThanOrEqual(shows.least);
+    expect(most).toBeLessThanOrEqual(shows.most);
+    expect(afloat).toBe(shows.float);
+    // Afloat first, then up in the sky: the yeco climbs away and the gull that landed flies off high.
+    expect(climbed).toBe(shows.float);
+  });
+}
+
+const SIZES = [
+  { name: '1440 x 900', width: 1440, height: 900 },
+  { name: '1024 x 768', width: 1024, height: 768 },
+  { name: '390 x 844', width: 390, height: 844 },
+];
+
+for (const size of SIZES) {
+  for (const key of ['yeco', 'posarse']) {
+    test(`the floating ${key} stays in the visible hero at ${size.name}, clear of the controls`, async ({ page }, info) => {
+      test.skip(info.project.name === 'mobile', 'sets its own sizes: runs once, in the desktop project');
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await openHero(page, query(key, 4));
+      await expect.poll(async () => (await markers(page, key)).length, { timeout: 30_000 }).toBeGreaterThan(0);
+      let afloat = 0;
+      await expect
+        .poll(
+          async () => {
+            const frame = await page.evaluate(() => {
+              const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
+              const hero = box('#hero');
+              const layer = box('#hero .coast-birds');
+              const bar = box('[role=group][aria-label="Controles de la escena"]');
+              return hero && layer && bar
+                ? { hero: { x: hero.x, y: hero.y, width: hero.width, height: hero.height }, layer: { x: layer.x, y: layer.y, width: layer.width, height: layer.height }, bar: { x: bar.x, y: bar.y, width: bar.width, height: bar.height } }
+                : null;
+            });
+            const now = await markers(page, key);
+            if (!frame) return -1;
+            // Picture units to pixels: the layer is the picture (1921 x 819) stretched over the hero. A bird with its ripples is about 35 units around its anchor.
+            for (const marker of now.filter((m) => m.state === 'float' && m.pose)) {
+              const sx = frame.layer.width / 1921;
+              const sy = frame.layer.height / 819;
+              const cx = frame.layer.x + px(marker.pose) * sx;
+              const cy = frame.layer.y + py(marker.pose) * sy;
+              const at = { left: cx - 35 * sx, right: cx + 35 * sx, top: cy - 35 * sy, bottom: cy + 8 * sy };
+              afloat++;
+              expect(at.left, 'left of the visible hero').toBeGreaterThanOrEqual(frame.hero.x);
+              expect(at.right, 'right of the visible hero').toBeLessThanOrEqual(frame.hero.x + frame.hero.width);
+              expect(at.top, 'top of the visible hero').toBeGreaterThanOrEqual(frame.hero.y);
+              expect(at.bottom, 'bottom of the visible hero').toBeLessThanOrEqual(frame.hero.y + frame.hero.height);
+              const overBar = at.right > frame.bar.x && at.left < frame.bar.x + frame.bar.width && at.bottom > frame.bar.y && at.top < frame.bar.y + frame.bar.height;
+              expect(overBar, 'over the scene controls').toBe(false);
+            }
+            return now.length;
+          },
+          { timeout: 90_000, intervals: [40] },
+        )
+        .toBe(0);
+      expect(afloat, 'it was seen afloat').toBeGreaterThan(10);
+    });
+  }
+}
+
+test('the whimbrels come only in austral summer, by the month of Ancud', async ({ page }) => {
+  // Winter: six real seconds at x30 (three minutes of scene time) and not one whimbrel, with the scheduler offering only them.
+  await page.clock.setFixedTime(new Date('2026-07-15T15:00:00Z'));
+  await openHero(page, query('zarapitos', 30));
+  await page.waitForTimeout(6000);
+  await expect(page.locator('#hero [data-species=zarapito]')).toHaveCount(0);
+
+  // 22:00 of 28 February in Ancud is already 1 March in UTC: still summer there.
+  await page.clock.setFixedTime(new Date('2027-03-01T01:00:00Z'));
+  await openHero(page, query('zarapitos', 30));
+  await expect(page.locator('#hero [data-species=zarapito]')).toHaveCount(9, { timeout: 30_000 });
+
+  await page.clock.setFixedTime(new Date('2026-12-15T15:00:00Z'));
+  await openHero(page, query('zarapitos', 30));
+  await expect(page.locator('#hero [data-species=zarapito]')).toHaveCount(9, { timeout: 30_000 });
+});
+
+test('the whimbrels cross the free sky and never over the hero copy (owner, 2026-12-23)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'sets its own sizes');
+  for (const size of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }]) {
+    await page.setViewportSize(size);
+    await openHero(page, query('zarapitos', 4));
+    await expect(page.locator('#hero [data-species=zarapito]')).toHaveCount(9, { timeout: 30_000 });
+    const over: string[] = [];
+    for (let i = 0; i < 40 && (await page.locator('#hero [data-species=zarapito]').count()) > 0; i++) {
+      over.push(
+        ...(await page.evaluate(() => {
+          const box = document.querySelector('#hero .coast-birds')!.getBoundingClientRect();
+          const copy = [...document.querySelectorAll('.hero-copy > *')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
+          return [...document.querySelectorAll('#hero [data-species=zarapito]')].flatMap((bird) => {
+            const m = /translate\(\s*(-?[\d.]+)[ ,]+(-?[\d.]+)\s*\)/.exec(bird.getAttribute('data-pose') ?? '');
+            if (!m) return [];
+            const x = box.left + (Number(m[1]) / 1921) * box.width;
+            const y = box.top + (Number(m[2]) / 819) * box.height;
+            return copy.some((r) => x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8) ? [`${Math.round(x)},${Math.round(y)}`] : [];
+          });
+        })),
+      );
+      await page.waitForTimeout(250);
+    }
+    expect(over, `whimbrels over the copy at ${size.width}x${size.height}`).toEqual([]);
+  }
 });

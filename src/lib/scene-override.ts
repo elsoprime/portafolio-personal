@@ -2,9 +2,11 @@ import { z } from 'zod';
 import type { SceneTime } from '@/lib/ancud-time';
 import { WeatherStateSchema, type WeatherState } from '@/lib/weather';
 
+const BIRD_KEYS = ['gaviota', 'yeco', 'posarse', 'imperial', 'zarapitos'] as const;
+
 /**
  * Development-only way to force the scene's time of day and weather (`?hora=noche&clima=lluvia`),
- * used by the e2e screenshots, and the birds' random seed and speed (`?aves=<seed>&avesx=<speed>`). Parsed with Zod; production builds ignore it.
+ * used by the e2e screenshots, and the birds' random seed and speed (`?aves=<seed>&avesx=<speed>`, plus `&avesk=<species>` to offer only that one). Parsed with Zod; production builds ignore it.
  */
 
 const TIMES = {
@@ -21,9 +23,10 @@ const OverrideSchema = z.object({
   clima: normalized.pipe(WeatherStateSchema).optional().catch(undefined),
   aves: z.coerce.number().int().min(0).optional().catch(undefined),
   avesx: z.coerce.number().min(1).max(30).optional().catch(1),
+  avesk: z.enum(BIRD_KEYS).optional().catch(undefined),
 });
 
-export type SceneOverride = { time?: SceneTime; weather?: WeatherState; aves?: { seed: number; speed: number } };
+export type SceneOverride = { time?: SceneTime; weather?: WeatherState; aves?: { seed: number; speed: number; only?: (typeof BIRD_KEYS)[number] } };
 
 export function parseSceneOverride(search: string, isDevelopment: boolean): SceneOverride {
   if (!isDevelopment) return {};
@@ -32,6 +35,6 @@ export function parseSceneOverride(search: string, isDevelopment: boolean): Scen
   const override: SceneOverride = {};
   if (parsed.data.hora) override.time = { ...TIMES[parsed.data.hora] };
   if (parsed.data.clima) override.weather = parsed.data.clima;
-  if (parsed.data.aves !== undefined) override.aves = { seed: parsed.data.aves, speed: parsed.data.avesx ?? 1 };
+  if (parsed.data.aves !== undefined) override.aves = { seed: parsed.data.aves, speed: parsed.data.avesx ?? 1, ...(parsed.data.avesk ? { only: parsed.data.avesk } : {}) };
   return override;
 }
