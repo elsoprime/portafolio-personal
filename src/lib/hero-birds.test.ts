@@ -362,7 +362,9 @@ describe('whimbrels (prototype values)', () => {
     });
     expect(specs.map((s) => Math.sign(s.offset[1]))).toEqual([0, -1, 1, -1, 1, -1, 1, -1, 1]);
     const line = makeRoute(specs[0]!.route);
-    expect(line.at(0).x).toBeLessThan(-100);
+    // Owner (2026-12-23): in over the top of the frame, right of the copy, and out by the right edge.
+    expect(line.at(0).y).toBeLessThan(-50);
+    expect(line.at(0).x).toBeGreaterThan(700);
     expect(line.at(1).x).toBeGreaterThan(2000);
     for (let u = 0; u <= 1; u += 0.05) expect(line.at(u).y).toBeLessThan(200);
   });

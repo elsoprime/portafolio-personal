@@ -621,9 +621,12 @@ function spawnImperial(rng: Rng): FlightSpec[] {
   }));
 }
 
-/** Nine whimbrels in a V (one leader, four ranks of two), high across the sky. */
+/**
+ * Nine whimbrels in a V (one leader, four ranks of two), high across the sky. The prototype's route crossed the hero copy on the left;
+ * the owner chose (2026-12-23) to keep them in the free sky: they come in over the top, above the copy, and cross the Corcovado to the right edge.
+ */
 function spawnWhimbrels(rng: Rng): FlightSpec[] {
-  const route = 'M-130 160 C400 100 1100 170 2060 96';
+  const route = 'M820 -70 C1100 70 1500 150 2060 110';
   const ranks = [[0, 0], [1, -1], [1, 1], [2, -1], [2, 1], [3, -1], [3, 1], [4, -1], [4, 1]] as const;
   return ranks.map(([rank, side]) => ({
     kind: 'zarapito',

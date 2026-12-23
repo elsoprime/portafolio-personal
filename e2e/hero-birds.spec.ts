@@ -243,3 +243,30 @@ test('the whimbrels come only in austral summer, by the month of Ancud', async (
   await openHero(page, query('zarapitos', 30));
   await expect(page.locator('#hero [data-species=zarapito]')).toHaveCount(9, { timeout: 30_000 });
 });
+
+test('the whimbrels cross the free sky and never over the hero copy (owner, 2026-12-23)', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'sets its own sizes');
+  for (const size of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }]) {
+    await page.setViewportSize(size);
+    await openHero(page, query('zarapitos', 4));
+    await expect(page.locator('#hero [data-species=zarapito]')).toHaveCount(9, { timeout: 30_000 });
+    const over: string[] = [];
+    for (let i = 0; i < 40 && (await page.locator('#hero [data-species=zarapito]').count()) > 0; i++) {
+      over.push(
+        ...(await page.evaluate(() => {
+          const box = document.querySelector('#hero .coast-birds')!.getBoundingClientRect();
+          const copy = [...document.querySelectorAll('.hero-copy > *')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
+          return [...document.querySelectorAll('#hero [data-species=zarapito]')].flatMap((bird) => {
+            const m = /translate\(\s*(-?[\d.]+)[ ,]+(-?[\d.]+)\s*\)/.exec(bird.getAttribute('data-pose') ?? '');
+            if (!m) return [];
+            const x = box.left + (Number(m[1]) / 1921) * box.width;
+            const y = box.top + (Number(m[2]) / 819) * box.height;
+            return copy.some((r) => x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8) ? [`${Math.round(x)},${Math.round(y)}`] : [];
+          });
+        })),
+      );
+      await page.waitForTimeout(250);
+    }
+    expect(over, `whimbrels over the copy at ${size.width}x${size.height}`).toEqual([]);
+  }
+});
