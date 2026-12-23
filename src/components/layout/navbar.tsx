@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
@@ -25,8 +26,11 @@ export function Navbar({ sections }: { sections: NavSection[] }) {
   return (
     <header className='navbar' ref={navbarRef}>
       <Link className='brand' href='/'>
-        <span className='br'>{'<'}</span>elso<span className='brand-muted'>prime</span>
-        <span className='br'>{'/>'}</span>
+        {/* The palafito (app/icon.svg, also the favicon) is decorative: the link is named by the alias next to it. */}
+        <Image className='brand-icon' src='/icon.svg' alt='' width={30} height={28} />
+        <span className='brand-name'>
+          {'<'}elso<span className='brand-prime'>prime</span>{'>'}
+        </span>
       </Link>
       <nav className='nav-links' aria-label='Principal'>
         {sections.map((section) => (
