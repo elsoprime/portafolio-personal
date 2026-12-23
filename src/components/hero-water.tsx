@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { WEATHER_FX } from '@/lib/hero-fx';
 import { phaseWeights } from '@/lib/hero-phase';
-import { getHeroScene, sceneInteracted, subscribeHeroScene, type HeroSceneState } from '@/lib/hero-scene-store';
+import { getHeroMoon, getHeroScene, sceneInteracted, subscribeHeroMoon, subscribeHeroScene, type HeroSceneState } from '@/lib/hero-scene-store';
 import { WATER_FRAGMENT, WATER_LIMITS, WATER_PHASES, WATER_VERTEX, guardDecision, heroSrcParts, pointerUv, waterCanvasSize, waterTextureUrl, waterTextureWidth, waterMist, waveEnergy, type GuardDecision } from '@/lib/hero-water';
 
 /** What the host reports in `data-state` (the stylesheet shows the canvas only while it is `on`). */
@@ -23,6 +23,7 @@ type Pipeline = {
   age: WebGLUniformLocation | null;
   hit: WebGLUniformLocation | null;
   cursor: WebGLUniformLocation | null;
+  moon: WebGLUniformLocation | null;
 };
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader | null {
@@ -87,7 +88,7 @@ function createPipeline(gl: WebGL2RenderingContext, images: readonly (HTMLImageE
     gl.uniform1i(gl.getUniformLocation(program, `tex${index}`), index);
   }
   const at = (name: string): WebGLUniformLocation | null => gl.getUniformLocation(program, name);
-  return { gl, program, textures, weights: at('weights'), solar: at('solar'), time: at('time'), mist: at('mist'), energy: at('energy'), age: at('age'), hit: at('hit'), cursor: at('cursor') };
+  return { gl, program, textures, weights: at('weights'), solar: at('solar'), time: at('time'), mist: at('mist'), energy: at('energy'), age: at('age'), hit: at('hit'), cursor: at('cursor'), moon: at('moon') };
 }
 
 /** The lab's pointer state (hero-lab/engine.ts `prepare`): the press position, the age of the press in shader time, and the wake cursor. `hit` and `cursor` start off-picture, like the lab's `pointerleave` value. */
@@ -108,6 +109,8 @@ function draw(pipeline: Pipeline, size: { width: number; height: number }, scene
   gl.uniform1f(pipeline.age, elapsed - ripple.pressed);
   gl.uniform2f(pipeline.hit, ripple.hit.x, ripple.hit.y);
   gl.uniform2f(pipeline.cursor, ripple.cursor.x, ripple.cursor.y);
+  const moon = getHeroMoon();
+  gl.uniform3f(pipeline.moon, moon?.x ?? 0, moon?.lit ?? 0, moon?.width ?? 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
@@ -276,6 +279,11 @@ export function HeroWater() {
       sync();
     };
 
+    // The moon layer moved or changed its light (stage B3): paused, the still water repaints its reflection once, like a new scene.
+    const onMoon = (): void => {
+      if (raf === 0 && !disposed && !finished && !lost && decision === 'run') drawNow();
+    };
+
     const onLost = (event: Event): void => {
       event.preventDefault();
       lost = true;
@@ -335,6 +343,7 @@ export function HeroWater() {
     });
     resizing.observe(host);
     const unsubscribe = subscribeHeroScene(onScene);
+    const unsubscribeMoon = subscribeHeroMoon(onMoon);
 
     void Promise.all(wanted().map(fetchPhase))
       .then(() => {
@@ -360,6 +369,7 @@ export function HeroWater() {
       intersection.disconnect();
       resizing.disconnect();
       unsubscribe();
+      unsubscribeMoon();
       document.removeEventListener('visibilitychange', sync);
       canvas.removeEventListener('webglcontextlost', onLost);
       canvas.removeEventListener('webglcontextrestored', onRestored);

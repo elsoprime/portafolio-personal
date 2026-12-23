@@ -31,15 +31,17 @@ async function simulateDevice(page: Page, device: keyof typeof STEP): Promise<vo
 const draws = (page: Page): Promise<number> => page.evaluate(() => Number(Reflect.get(window, '__draws')));
 const host = (page: Page) => page.locator('#escena .water-host');
 
-/** Records the water's `hit` and `cursor` uniforms (`uniform2f`, named through the wrapped `getUniformLocation`), so a test can see where a pointer landed in the shader's uv. */
+/** Records the water's `hit` and `cursor` uniforms (`uniform2f`) and its `moon` (`uniform3f`), named through the wrapped `getUniformLocation`, so a test can see where a pointer landed in the shader's uv and where the moon is reflected. */
 async function spyWaterUniforms(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const proto = WebGL2RenderingContext.prototype as unknown as {
       getUniformLocation: (this: WebGL2RenderingContext, program: WebGLProgram, name: string) => WebGLUniformLocation | null;
       uniform2f: (this: WebGL2RenderingContext, location: WebGLUniformLocation, x: number, y: number) => void;
+      uniform3f: (this: WebGL2RenderingContext, location: WebGLUniformLocation, x: number, y: number, z: number) => void;
     };
     const getUniformLocation = proto.getUniformLocation;
     const uniform2f = proto.uniform2f;
+    const uniform3f = proto.uniform3f;
     const names = new WeakMap<object, string>();
     proto.getUniformLocation = function (program, name) {
       const location = getUniformLocation.call(this, program, name);
@@ -50,6 +52,10 @@ async function spyWaterUniforms(page: Page): Promise<void> {
       const name = names.get(location);
       if (name === 'hit' || name === 'cursor') Reflect.set(window, `__water_${name}`, { x, y });
       uniform2f.call(this, location, x, y);
+    };
+    proto.uniform3f = function (location, x, y, z) {
+      if (names.get(location) === 'moon') Reflect.set(window, '__water_moon', { x, lit: y, width: z });
+      uniform3f.call(this, location, x, y, z);
     };
   });
 }
@@ -62,6 +68,30 @@ const waterUniform = (page: Page, name: 'hit' | 'cursor'): Promise<{ x: number; 
     const at = value as { x: unknown; y: unknown };
     return { x: Number(at.x), y: Number(at.y) };
   }, name);
+
+/** The last value the water set for its `moon` uniform (x, brightness, width in fractions of the picture), or null before the first draw. */
+const moonUniform = (page: Page): Promise<{ x: number; lit: number; width: number } | null> =>
+  page.evaluate(() => {
+    const value: unknown = Reflect.get(window, '__water_moon');
+    if (typeof value !== 'object' || value === null) return null;
+    const at = value as { x: unknown; lit: unknown; width: unknown };
+    return { x: Number(at.x), lit: Number(at.lit), width: Number(at.width) };
+  });
+
+/** Opens the hero with the water running (a fast device, set up by the caller) and returns the moon uniform once the water has drawn it. */
+async function moonOnWater(page: Page, query: string): Promise<{ x: number; lit: number; width: number }> {
+  await openHero(page, query);
+  await expect(host(page)).toHaveAttribute('data-state', 'on', { timeout: 90_000 });
+  await expect.poll(() => moonUniform(page)).not.toBeNull();
+  // The moon layer publishes after its lazy chunks: give it the time to reach the water before reading.
+  await page.waitForTimeout(1500);
+  const value = await moonUniform(page);
+  if (!value) throw new Error('no moon uniform');
+  return value;
+}
+
+/** 2026-12-22 18:00 UTC: the moon is below the horizon over Ancud (hero-moon.spec.ts). */
+const MOON_DOWN = new Date('2026-12-22T18:00:00Z');
 
 /** True when the recorded uniform sits within a hundredth of a uv of `expected` (Playwright's boundingBox and the page's own rect agree to sub-pixel). */
 async function expectUniformAt(page: Page, name: 'hit' | 'cursor', expected: { x: number; y: number }): Promise<void> {
@@ -232,7 +262,58 @@ test.describe('water on a device that can', () => {
   });
 });
 
+test.describe('the moon on the water (B3)', () => {
+  test.beforeEach(async ({ page }) => {
+    await simulateDevice(page, 'fast');
+    await spyWaterUniforms(page);
+  });
+
+  test('at night with ?luna=llena the reflection is under the moon, as wide as the static one, and the static column steps aside; by day it goes out', async ({ page }) => {
+    const moon = await moonOnWater(page, '?hora=noche&clima=despejado&luna=llena');
+    const moonX = await page.locator('#escena .moon').evaluate((el) => parseFloat(el.style.getPropertyValue('--moon-x')) / 100);
+    expect(moon.x).toBeCloseTo(moonX, 3);
+    expect(moon.lit).toBeGreaterThan(0);
+    expect(moon.width).toBeCloseTo(0.026 * 2.6, 3);
+    await expect(page.locator('#escena .moon-path')).toBeHidden();
+    await hud(page).getByRole('slider', { name: 'Hora de la escena' }).fill('70');
+    // The slider's focus notifies the night just before the new time: the moon layer must not draw that stale night back.
+    await expect(page.locator('#escena .moon')).toHaveCount(0);
+    // The water keeps its last frame until the tarde background it now needs has downloaded.
+    await expect.poll(async () => (await moonUniform(page))?.lit, { timeout: 30_000 }).toBe(0);
+  });
+
+  test('by day, on a moonless night and with rain or fog the reflection is off', async ({ page }) => {
+    expect((await moonOnWater(page, '?hora=dia&clima=despejado&luna=llena')).lit).toBe(0);
+    await page.clock.setFixedTime(MOON_DOWN);
+    expect((await moonOnWater(page, '?hora=noche&clima=despejado')).lit).toBe(0);
+    expect((await moonOnWater(page, '?hora=noche&clima=lluvia&luna=llena')).lit).toBe(0);
+    expect((await moonOnWater(page, '?hora=noche&clima=niebla&luna=llena')).lit).toBe(0);
+  });
+
+  test('clouds dim the reflection: nublado is fainter than clear', async ({ page }) => {
+    const clear = await moonOnWater(page, '?hora=noche&clima=despejado&luna=llena');
+    const cloudy = await moonOnWater(page, '?hora=noche&clima=nublado&luna=llena');
+    expect(cloudy.lit).toBeGreaterThan(0);
+    expect(cloudy.lit).toBeLessThan(clear.lit);
+  });
+});
+
 test.describe('water falls back to the static picture', () => {
+  const fallbacks = {
+    'a device too slow': { setup: (page: Page) => simulateDevice(page, 'slow'), state: 'fallback' },
+    'no WebGL2': { setup: withoutWebgl2, state: 'unsupported' },
+    'reduced motion': { setup: (page: Page) => page.emulateMedia({ reducedMotion: 'reduce' }), state: null },
+  } as const;
+  for (const [name, { setup, state }] of Object.entries(fallbacks)) {
+    test(`with ${name} the static column of moonlight stays on the water (B2)`, async ({ page }) => {
+      await setup(page);
+      await openHero(page, '?hora=noche&clima=despejado&luna=llena');
+      if (state) await expect(host(page)).toHaveAttribute('data-state', state, { timeout: 90_000 });
+      else await expect(host(page)).toHaveCount(0);
+      await expect(page.locator('#escena .moon-path')).toBeVisible();
+    });
+  }
+
   test('on a device too slow for the water (the guard measures the first frames)', async ({ page }) => {
     await simulateDevice(page, 'slow');
     await openHero(page, '?hora=dia&clima=niebla');

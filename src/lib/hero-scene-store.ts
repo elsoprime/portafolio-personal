@@ -37,3 +37,29 @@ export function subscribeHeroScene(listener: () => void): () => void {
     listeners.delete(listener);
   };
 }
+
+/**
+ * The moon the moon layer is drawing, for the reflection on the WebGL water (stage B3): `x` its centre and `width` the reflection's
+ * width (2.6 diameters, like `.moon-path`) in fractions of the picture width, `lit` its brightness (lit fraction × clouds × night).
+ * `null` when no moon is drawn. One-way, like the scene: the moon layer publishes, the water reads.
+ */
+export type HeroMoonLight = { x: number; lit: number; width: number };
+
+let moon: HeroMoonLight | null = null;
+const moonListeners = new Set<() => void>();
+
+export const getHeroMoon = (): HeroMoonLight | null => moon;
+
+export function publishHeroMoon(next: HeroMoonLight | null): void {
+  if (moon === next || (moon && next && moon.x === next.x && moon.lit === next.lit && moon.width === next.width)) return;
+  moon = next;
+  for (const listener of [...moonListeners]) listener();
+}
+
+/** Calls `listener` after every change of the moon; returns the function that stops it. */
+export function subscribeHeroMoon(listener: () => void): () => void {
+  moonListeners.add(listener);
+  return () => {
+    moonListeners.delete(listener);
+  };
+}

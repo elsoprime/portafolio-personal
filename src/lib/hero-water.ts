@@ -26,6 +26,7 @@ uniform sampler2D tex0, tex1, tex2;
 uniform vec3 weights;
 uniform float solar, time, mist, energy, age;
 uniform vec2 hit, cursor;
+uniform vec3 moon;
 in vec2 uv;
 out vec4 pixel;
 float hash(vec2 p){
@@ -47,7 +48,7 @@ void main(){
  float houses=smoothstep(.385,.405,p.x)*(1.-smoothstep(.81,.83,p.x));
  float shore=mix(.664,.742,smoothstep(.29,.5,abs(p.x-.5)));
  float depth=max(0.,p.y-mix(shore,.757,houses));
- float gloss=0.;
+ float gloss=0., moonlight=0.;
  if(depth>0.){
   float d=smoothstep(0.,.05,depth);
   float t=time*.68;
@@ -64,12 +65,19 @@ void main(){
   p+=d*(energy*vec2(.006*wave+.003*crest,.003*wave+.0015*crest)
       +vec2(.004,.009)*(ring+wake*.4));
   gloss=d*(energy*.16*smoothstep(.47,.75,wave+crest)+.15*ring+.035*wake);
+  // The moon's path (stage B3): a column under the moon (the uniform: x, brightness, width) on the open water only, its edges shaken and
+  // its streaks cut by the same waves and wake, faded toward the horizon. Brightness 0 never enters, so the water stays as it was.
+  if(moon.y>0.){
+   float off=(p.x-moon.x+moon.z*(.3*energy*(wave+crest)+.25*(ring+wake)))/moon.z;
+   moonlight=moon.y*smoothstep(0.,.06,depth)*exp(-off*off*14.)*(.25+.75*smoothstep(-.2,.3,wave-crest));
+  }
  }
  vec3 col=vec3(0.);
  if(weights.x>0.)col+=weights.x*texture(tex0,p).rgb;
  if(weights.y>0.)col+=weights.y*texture(tex1,p).rgb;
  if(weights.z>0.)col+=weights.z*texture(tex2,p).rgb;
  col+=gloss*(1.-.64*solar);
+ col+=moonlight*vec3(.8,.9,1.05);
  if(uv.y>.38 && uv.y<.74 && mist>0.){
   vec2 b=uv*vec2(6.,21.)-vec2(time*.037,0.);
   float f=cloud(b+noise(b*.7+time*.03));

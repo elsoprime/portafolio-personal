@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HERO_ASSETS } from '@/lib/hero-assets';
 import { WEATHER_FX } from '@/lib/hero-fx';
-import { getHeroScene, publishHeroScene, subscribeHeroScene } from '@/lib/hero-scene-store';
+import { getHeroMoon, getHeroScene, publishHeroMoon, publishHeroScene, subscribeHeroMoon, subscribeHeroScene } from '@/lib/hero-scene-store';
 import {
   WATER_FRAGMENT,
   WATER_GUARD,
@@ -88,10 +88,27 @@ describe('textures', () => {
 });
 
 describe('shaders', () => {
-  it('are GLSL ES 3.00, take the three textures, the scene uniforms and the lab pointer uniforms', () => {
+  it('are GLSL ES 3.00, take the three textures, the scene uniforms, the lab pointer uniforms and the moon', () => {
     for (const source of [WATER_VERTEX, WATER_FRAGMENT]) expect(source.startsWith('#version 300 es')).toBe(true);
-    for (const name of ['tex0', 'tex1', 'tex2', 'weights', 'solar', 'time', 'mist', 'energy', 'age', 'hit', 'cursor'])
+    for (const name of ['tex0', 'tex1', 'tex2', 'weights', 'solar', 'time', 'mist', 'energy', 'age', 'hit', 'cursor', 'moon'])
       expect(WATER_FRAGMENT).toContain(name);
+    expect(WATER_FRAGMENT).toContain('uniform vec3 moon;');
+  });
+
+  it('reflects the moon (B3) only in the visible water, gated by its brightness, broken by the waves and the wake and faded toward the horizon', () => {
+    const main = WATER_FRAGMENT.slice(WATER_FRAGMENT.indexOf('void main()'));
+    const water = main.indexOf('if(depth>0.){');
+    const gate = main.indexOf('if(moon.y>0.){');
+    expect(gate).toBeGreaterThan(water);
+    let open = 0;
+    for (const character of main.slice(water, gate)) open += character === '{' ? 1 : character === '}' ? -1 : 0;
+    expect(open, 'the moon gate sits inside the depth>0 block').toBeGreaterThan(0);
+    const end = main.indexOf('}', gate);
+    const block = main.slice(gate, end);
+    for (const term of ['wave', 'crest', 'ring', 'wake', 'smoothstep(0.,.06,depth)', 'moon.x', 'moon.z']) expect(block, term).toContain(term);
+    // Outside its gate the moon is never read, so brightness 0 leaves the water as it was.
+    expect(main.slice(0, gate) + main.slice(end)).not.toMatch(/moon\./);
+    expect(main).toContain('col+=moonlight*');
   });
 
   it('carries the lab ripples (hero-lab/engine.ts): a ring expands from the press and a wake follows the cursor', () => {
@@ -228,5 +245,26 @@ describe('hero scene store (how the HUD tells the water the time)', () => {
     publishHeroScene({ t: 1, weather: 'lluvia', paused: true });
     expect(calls).toBe(2);
     expect(getHeroScene()?.t).toBe(1);
+  });
+});
+
+describe('hero moon store (how the moon layer tells the water where its reflection goes)', () => {
+  it('starts empty, notifies on change only, clears with null and stops after unsubscribe', () => {
+    expect(getHeroMoon()).toBeNull();
+    let calls = 0;
+    const stop = subscribeHeroMoon(() => {
+      calls += 1;
+    });
+    publishHeroMoon({ x: 0.65, lit: 1, width: 0.0676 });
+    publishHeroMoon({ x: 0.65, lit: 1, width: 0.0676 });
+    expect(calls).toBe(1);
+    expect(getHeroMoon()).toEqual({ x: 0.65, lit: 1, width: 0.0676 });
+    publishHeroMoon(null);
+    publishHeroMoon(null);
+    expect(calls).toBe(2);
+    expect(getHeroMoon()).toBeNull();
+    stop();
+    publishHeroMoon({ x: 0.7, lit: 0.4, width: 0.0676 });
+    expect(calls).toBe(2);
   });
 });

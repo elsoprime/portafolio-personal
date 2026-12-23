@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react';
 import { coastVars } from '@/lib/hero-fx';
 import { cssVars } from '@/lib/css-vars';
-import { getHeroScene, subscribeHeroScene } from '@/lib/hero-scene-store';
+import { getHeroScene, publishHeroMoon, subscribeHeroScene } from '@/lib/hero-scene-store';
 import type { MoonSky } from '@/lib/moon-sky';
 
-type Shown = { sky: MoonSky; visibility: number; mask: string };
+type Shown = { sky: MoonSky; visibility: number; mask: string; full: boolean };
 
 const MINUTE = 6e4;
 const percent = (fraction: number): string => `${(fraction * 100).toFixed(2)}%`;
@@ -17,6 +17,8 @@ const percent = (fraction: number): string => `${(fraction * 100).toFixed(2)}%`;
  * the night cast) with the moon above the horizon and the weather letting it through (`moonVisibility`); otherwise nothing is rendered,
  * so its image is never requested by day or on a moonless night, and without JavaScript nothing appears. It follows the clock once a
  * minute, with no animation. In development `?luna=<phase>` (or `llena`) forces it at the apex of the arc with that phase.
+ * Stage B3: it publishes where it is and how bright (`publishHeroMoon`) for the reflection on the WebGL water, and on a full moon
+ * (`isFullMoon`, or a forced phase at least as full) the Voladora crosses its disc (C6/C11, `.moon-voladora` in globals.css).
  */
 export function HeroMoon() {
   const [shown, setShown] = useState<Shown | null>(null);
@@ -24,22 +26,38 @@ export function HeroMoon() {
   useEffect(() => {
     const development = process.env.NODE_ENV === 'development';
     let cancelled = false;
+    // Only the latest update may draw: an earlier one still waiting for its chunks (a slider focus notifies just before the new time) must not
+    // put back the moon of the time it started with.
+    let latest = 0;
 
     const update = async (): Promise<void> => {
+      const run = ++latest;
       const scene = getHeroScene();
-      if (!scene || coastVars(scene.t).myth <= 0) {
+      const myth = scene ? coastVars(scene.t).myth : 0;
+      if (!scene || myth <= 0) {
         setShown(null);
+        publishHeroMoon(null);
         return;
       }
-      const [{ moonAtApex, moonSky, moonVisibility }, { phaseMaskUrl }, phase] = await Promise.all([
+      const [{ moonAtApex, moonSky, moonVisibility }, { phaseMaskUrl }, { FULL_MOON_FRACTION, isFullMoon, parseMoonPhase }] = await Promise.all([
         import('@/lib/moon-sky'),
         import('@/lib/moon-phase-mask'),
-        development ? import('@/lib/full-moon').then(({ parseMoonPhase }) => parseMoonPhase(window.location.search, true)) : undefined,
+        import('@/lib/full-moon'),
       ]);
-      if (cancelled) return;
-      const sky = phase === undefined ? moonSky(new Date()) : moonAtApex(phase);
+      if (cancelled || run !== latest) return;
+      const now = new Date();
+      const phase = parseMoonPhase(window.location.search, development);
+      const sky = phase === undefined ? moonSky(now) : moonAtApex(phase);
       const visibility = moonVisibility(scene.weather);
-      setShown(sky.above && visibility > 0 && sky.fraction > 0 ? { sky, visibility, mask: phaseMaskUrl(sky.fraction, sky.limbRotationDeg) } : null);
+      if (!sky.above || visibility <= 0 || sky.fraction <= 0) {
+        setShown(null);
+        publishHeroMoon(null);
+        return;
+      }
+      const full = phase === undefined ? isFullMoon(now) : sky.fraction >= FULL_MOON_FRACTION;
+      setShown({ sky, visibility, mask: phaseMaskUrl(sky.fraction, sky.limbRotationDeg), full });
+      // The same light as the static column (`--moon-lit` under the `--myth` of `.moon`), as wide as it: 2.6 diameters.
+      publishHeroMoon({ x: sky.x, lit: sky.fraction * visibility * myth, width: sky.diameter * 2.6 });
     };
 
     const unsubscribe = subscribeHeroScene(() => void update());
@@ -47,13 +65,14 @@ export function HeroMoon() {
     const timer = window.setInterval(() => void update(), MINUTE);
     return () => {
       cancelled = true;
+      publishHeroMoon(null);
       unsubscribe();
       window.clearInterval(timer);
     };
   }, []);
 
   if (!shown) return null;
-  const { sky, visibility, mask } = shown;
+  const { sky, visibility, mask, full } = shown;
   return (
     <div
       className='moon'
@@ -67,6 +86,11 @@ export function HeroMoon() {
     >
       <i className='moon-glow'>
         <i className='moon-disc' style={{ maskImage: `url("${mask}")`, WebkitMaskImage: `url("${mask}")` }} />
+        {full ? (
+          <i className='moon-crossing'>
+            <i className='moon-voladora' />
+          </i>
+        ) : null}
       </i>
       <i className='moon-path' />
     </div>
