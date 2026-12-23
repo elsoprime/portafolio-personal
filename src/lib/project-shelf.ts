@@ -70,7 +70,9 @@ export function shelfSelection(objects: readonly ProjectObject[]): ProjectObject
  */
 export function shelfForPanel(objects: readonly ProjectObject[], assignments: readonly ShelfAssignment[] = []): ProjectObject[] {
   if (assignments.length === 0) return shelfSelection(objects);
-  const assigned = new Map(assignments.map((assignment) => [assignment.slug, assignment]));
+  // A carving a real project already holds is not offered again: dressing an earlier project with it would take the plaza from the real one.
+  const held = new Set(shelfSelection(objects).map((object) => object.carving));
+  const assigned = new Map(assignments.filter((assignment) => !held.has(assignment.carving)).map((assignment) => [assignment.slug, assignment]));
   const dressed = objects.map((object) => {
     const assignment = assigned.get(object.slug);
     if (!assignment || object.carving !== null) return object;

@@ -141,6 +141,15 @@ describe('shelfForPanel', () => {
     ]);
   });
 
+  it('the demonstration never displaces a real assignment: a carving a project already holds stays with it', () => {
+    // The local CMS of SDF1-PRIME: ERP Solutions holds the Trauco, after a project without carving in CMS order; `?repisa=demo` dressed
+    // that one as the Trauco and took the plaza from ERP (the talla then opened another project's ficha).
+    const objects = [make('saas'), make('erp', { carving: 'trauco', onShelf: true })];
+    const demo = demoShelfAssignments({ search: '?repisa=demo', objects, isDevelopment: true });
+    expect(shelfForPanel(objects, demo).map((object) => [object.slug, object.carving])).toEqual([['erp', 'trauco']]);
+    expect(shelfForPanel(objects, demo).map((object) => object.slug)).toEqual(shelfSelection(objects).map((object) => object.slug));
+  });
+
   it('with no demonstration and no assignments the repisa is honestly empty', () => {
     expect(shelfForPanel([make('a')])).toEqual([]);
   });
