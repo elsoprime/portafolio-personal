@@ -101,6 +101,11 @@ test('with ?luna=0.5 the full moon is at the apex of the arc, above the water an
   const at = await discInPicture(page);
   expect(at?.x).toBeCloseTo(0.65, 2);
   expect(at?.y).toBeCloseTo(onScreenY(page, 0.14), 2);
+  await expect(page.locator('#escena .moon-path')).toBeVisible();
+  // The copy enters sliding up (`.load-in`, fadeUp): compare with where it rests, not with a block still on its way (it crossed the disc on a phone).
+  await expect
+    .poll(() => page.locator('.hero-copy').evaluate((el) => el.getAnimations({ subtree: true }).filter((animation) => animation.playState === 'running').length))
+    .toBe(0);
   const overCopy = await disc(page).evaluate((el) => {
     const m = el.getBoundingClientRect();
     return [...document.querySelectorAll('.hero-copy > *')]
@@ -108,7 +113,6 @@ test('with ?luna=0.5 the full moon is at the apex of the arc, above the water an
       .filter((b) => b.width > 0 && b.left < m.right && m.left < b.right && b.top < m.bottom && m.top < b.bottom).length;
   });
   expect(overCopy, 'the moon at the apex overlaps the hero copy').toBe(0);
-  await expect(page.locator('#escena .moon-path')).toBeVisible();
   const order = await page.evaluate(() => {
     const all = [...document.querySelectorAll('#escena .layer-back > *')];
     const index = (selector: string) => all.findIndex((el) => el.matches(selector) || el.querySelector(selector) !== null);
