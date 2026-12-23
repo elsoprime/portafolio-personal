@@ -17,6 +17,8 @@ const SHELF_MYTHS = {
 } as const;
 
 const label = (page: Page) => page.locator('#hero .labels').getByRole('button', { name: /Proyectos/ });
+/** The console's only visible opener (botones-pala-dalca, S7): the hero «Abrir consola» on a desktop, the navbar one on a phone. */
+const consoleOpener = (page: Page) => ((page.viewportSize()?.width ?? 0) > 900 ? page.locator('#hero') : page.getByRole('banner')).getByRole('button', { name: /Abrir consola/ });
 const hotspots = (page: Page) => page.locator('.kitchen-hotspot');
 
 /** Records what the pier did before leaving: the zoom variables on the hero and the dark curtain. Survives the navigation. */
@@ -143,7 +145,7 @@ test.describe('entering the kitchen from the red house', () => {
   test('cd proyectos in the console goes to /cocina', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHero(page);
-    await page.getByRole('banner').getByRole('button', { name: /Consola/ }).click();
+    await consoleOpener(page).click();
     const input = page.getByRole('textbox', { name: /esteban@ancud/ });
     await expect(input).toBeFocused({ timeout: 30_000 });
     await input.fill('cd proyectos');

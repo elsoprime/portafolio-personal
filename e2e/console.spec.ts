@@ -6,11 +6,12 @@ test.setTimeout(120_000);
 
 const consoleDialog = (page: Page) => page.getByRole('dialog', { name: 'Consola del muelle' });
 const input = (page: Page) => page.getByRole('textbox', { name: /esteban@ancud/ });
-const navButton = (page: Page) => page.getByRole('banner').getByRole('button', { name: /Consola/ });
+/** The console's only visible opener (botones-pala-dalca, S7): the hero «Abrir consola» on a desktop, the navbar one on a phone. */
+const opener = (page: Page) => ((page.viewportSize()?.width ?? 0) > 900 ? page.locator('#hero') : page.getByRole('banner')).getByRole('button', { name: /Abrir consola/ });
 
-/** Opens the console from the navbar button (the console UI is its own chunk: allow for the first compile in dev). */
+/** Opens the console from its button (the console UI is its own chunk: allow for the first compile in dev). */
 async function openFromButton(page: Page) {
-  await navButton(page).click();
+  await opener(page).click();
   await expect(consoleDialog(page)).toBeVisible({ timeout: 30_000 });
   await expect(input(page)).toBeFocused();
 }
@@ -21,12 +22,12 @@ async function type(page: Page, command: string) {
 }
 
 test.describe('console', () => {
-  test('is not loaded until it is opened, then the navbar button opens it with the input focused', async ({ page }) => {
+  test('is not loaded until it is opened, then its button opens it with the input focused', async ({ page }) => {
     await openHero(page);
     await expect(page.locator('#console')).toHaveCount(0);
-    await expect(navButton(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(opener(page)).toHaveAttribute('aria-expanded', 'false');
     await openFromButton(page);
-    await expect(navButton(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(opener(page)).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('.console-log')).toContainText('Bienvenido al muelle de elsoprime.');
   });
 
@@ -49,8 +50,18 @@ test.describe('console', () => {
     await openFromButton(page);
     await page.keyboard.press('Escape');
     await expect(consoleDialog(page)).toBeHidden();
-    await expect(navButton(page)).toBeFocused();
-    await expect(navButton(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(opener(page)).toBeFocused();
+    await expect(opener(page)).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('opened by the shortcut with nothing focused, Esc puts the focus on the visible console button', async ({ page }) => {
+    await openHero(page);
+    await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+    await page.keyboard.press('`');
+    await expect(input(page)).toBeFocused({ timeout: 30_000 });
+    await page.keyboard.press('Escape');
+    await expect(consoleDialog(page)).toBeHidden();
+    await expect(opener(page)).toBeFocused();
   });
 
   test('the hero pill opens it too, on a desktop only', async ({ page }, info) => {
@@ -188,7 +199,7 @@ test.describe('console', () => {
     await page.keyboard.press('Escape');
     await page.goto('/?hora=noche');
     await expect(page.locator('#hero')).toHaveAttribute('data-fx', /myth/);
-    await page.getByRole('banner').getByRole('button', { name: /Consola/ }).click();
+    await opener(page).click();
     await expect(input(page)).toBeFocused({ timeout: 30_000 });
     await type(page, 'mitos');
     await expect(page.locator('.console-log')).toContainText('• Invunche');
