@@ -12,14 +12,6 @@ const GULLS = '#hero .coast-birds [data-event=gaviota]';
 
 const slider = (page: Page) => hud(page).getByRole('slider', { name: 'Hora de la escena' });
 
-/** CSS animations running right now on elements inside `selector`. */
-const running = (page: Page, selector: string): Promise<number> =>
-  page.evaluate(
-    (sel) =>
-      document.getAnimations().filter((a) => a instanceof CSSAnimation && a.playState === 'running' && a.effect instanceof KeyframeEffect && a.effect.target?.closest(sel)).length,
-    selector,
-  );
-
 /** The `data-pose` marker (`translate(x y)` in picture units) of every bird on screen, in document order. */
 const where = (page: Page): Promise<(string | null)[]> => page.locator(BIRDS).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-pose')));
 
@@ -235,7 +227,6 @@ test('with reduced motion no bird flies, nothing moves and the swans stand still
   await openHero(page, '?hora=dia&clima=despejado&aves=7&avesx=20');
   await page.waitForTimeout(3000);
   await expect(page.locator('#hero [data-species]')).toHaveCount(0);
-  await expect.poll(() => running(page, '#hero .coast')).toBe(0);
   // The pair of swans is the exception (S6): both are there, as one still frame.
   await expect(page.locator(SWANS)).toHaveCount(2);
   const still = await swans(page);

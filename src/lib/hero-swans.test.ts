@@ -117,4 +117,39 @@ describe('swans (stage A2, T1: the pair of cisnes.html)', () => {
   it('a pair that never stepped is the still frame for reduced motion: same pose every time', () => {
     expect(new SwanPair(mulberry32(9)).poses()).toEqual(new SwanPair(mulberry32(9)).poses());
   });
+
+  it('a swan never drifts against its facing for long: under 1.6 s and 4 units (small) and 1.3 units (big)', () => {
+    const pair = new SwanPair(mulberry32(11));
+    let ft = 0, fd = 0, ld = 0, maxT = 0, maxD = 0, maxL = 0;
+    for (let i = 0; i < 600 * 60; i++) {
+      const [b0, f0] = pair.poses();
+      pair.step(1 / 60);
+      const [b1, f1] = pair.poses();
+      const mf = f1.x - f0.x;
+      const mb = b1.x - b0.x;
+      if (Math.abs(mf) > 1e-6 && Math.sign(mf) !== Math.sign(f1.sx)) {
+        ft += 1 / 60;
+        fd += Math.abs(mf);
+      } else {
+        ft = 0;
+        fd = 0;
+      }
+      if (Math.abs(mb) > 1e-6 && Math.sign(mb) !== Math.sign(b1.sx)) ld += Math.abs(mb);
+      else ld = 0;
+      maxT = Math.max(maxT, ft);
+      maxD = Math.max(maxD, fd);
+      maxL = Math.max(maxL, ld);
+    }
+    expect(maxT).toBeLessThan(1.6);
+    expect(maxD).toBeLessThan(4);
+    expect(maxL).toBeLessThan(1.3);
+  });
+
+  it('a step of no time changes nothing', () => {
+    const pair = new SwanPair(mulberry32(3));
+    const before = JSON.stringify(pair.poses());
+    pair.step(0);
+    pair.step(-1);
+    expect(JSON.stringify(pair.poses())).toBe(before);
+  });
 });
