@@ -11,18 +11,18 @@ import type { HeroAssets, HeroBox } from '@/types/hero';
  */
 
 export const HERO_FRAMING = {
-  /** Share of the hero width the four houses fill at most: 0.8 makes the picture 208 % of the hero width on a phone (the lab: 212vw), the widest that still shows the orange launch (left edge x 624) and the four house boxes (right edge x 1537) whole. */
+  /** Share of the hero width the four houses fill at most: 0.8 makes the picture 208 % of the hero width on a phone (the lab: 212vw), the widest that still shows x 624 (where the orange launch was moored until M6.3) and the four house boxes (right edge x 1537) whole. */
   houseFit: 0.8,
   /** Where the middle of the houses sits, as a share of the hero width on wide screens. With the lab's anchor (60 % of the picture at 60 % of the screen) the picture starts 276 px left of a 1440 px hero and the green launch (right edge at x 1688) is in frame. */
   focusX: 0.61,
-  /** The same on narrow screens: a phone shows about x 619-1542 of the picture (the lab: 609-1515) with the Caleuche, both launches and every house in frame. */
+  /** The same on narrow screens: a phone shows about x 619-1542 of the picture (the lab: 609-1515) with every house in frame. */
   focusXNarrow: 0.594,
   /** Up to this viewport width the narrow focus is used (the stylesheet's mobile breakpoint). */
   narrowMax: 900,
   /** The `.hero` container never gets shorter than this (globals.css: height max(700px, 100vh)), so the picture's
    * aspect-scaled `sizes` floor: below it the viewport height no longer describes what is rendered. */
   minHeroHeight: 700,
-  /** Narrow screens only: px kept free under the picture, for the HUD (about 200 px tall there): the launches moored in front of the pier must not hide behind it. */
+  /** Narrow screens only: px kept free under the picture, for the HUD (about 200 px tall there): the pier and the water in front of it must not hide behind it. */
   insetNarrow: 210,
   /** When the picture is taller than the hero, this share of the overflow is cropped from the top (the rest from the bottom). */
   cropTop: 0.6,

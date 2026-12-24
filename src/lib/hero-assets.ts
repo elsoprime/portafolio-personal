@@ -39,17 +39,17 @@ export const HERO_ASSETS = {
   ],
   "horizon": 536,
   "skyTop": {
-    "day": "#52a0ed",
-    "tarde": "#6d739b",
-    "night": "#060d1e"
+    "day": "#55a2f0",
+    "tarde": "#6d749b",
+    "night": "#060d1f"
   },
   "seaBottom": {
-    "day": "#367482",
+    "day": "#387381",
     "tarde": "#773d2b",
-    "night": "#091528"
+    "night": "#091527"
   },
   "copyLuma": {
-    "day": 0.799,
+    "day": 0.798,
     "tarde": 0.692,
     "night": 0.188
   }
@@ -57,7 +57,7 @@ export const HERO_ASSETS = {
 
 /** Tiny WebP of each background as a data URL (32 px wide): the blurred first paint under the sharp picture (D22). */
 export const HERO_PLACEHOLDERS = {
-  "day": "data:image/webp;base64,UklGRhoBAABXRUJQVlA4IA4BAADQBQCdASogAA4APm0skkWkIqGYBABABsS2AE6ZQjub0mmAairMJhYJKw8ouvZFZ78/RdoEOnOgAP7/BNGXZLXw2ltYvhLzLKO+bgk/t/0frpeOz3wP6ivQqX9Kbhv9SUmkdfDkMd4VMyIw5QPX/w7ZUdFTEN8PvOODywu+xbA4VPn/SC0pfCtAmpUJSBNz3MzxgPeZNYpsJp/6ssrUjw4ygsu0znw8nZO/8ZjRYHmUZD52/7c9GYs9yYP0/LX/gOF6YG2n6d1fnM8r7Ve0fdUsZaApnnj0BGmHsLZ1JJSA9gnQ0q8tm8XGbgqIhpq6iDW2JbBH1VedN4y14g18+G93Eoc8PdmzjU8D+HAUAAA=",
-  "tarde": "data:image/webp;base64,UklGRvQAAABXRUJQVlA4IOgAAADwBACdASogAA4APm0uk0WkIqGYBABABsS2AE6ZQjwM6ICDcdHhsdzyN+IYChIv2QAA/sYEMypBiuMlcXhOYI03n17ESdf2vwGP6ZEzeUEwWUCfJ/bZN4N5m8o4wL4mWb+yWH/jvLZdzqjMXg9+Vhy/44N/F8Ln7xAOCkJDLrCq/h9aAWAVrHJWG3BDtmVo/fvnvzFM4L8dmjrubpt1Uor6mqHZpr/kR1cYwsyV63Nhun0szv9fJ86sTruQY3fZv4IDxxmrre3CWLT3W08V4zt2yFFAfgSyLpqwQTsreqKvXvvvS/+px1AA",
-  "night": "data:image/webp;base64,UklGRpAAAABXRUJQVlA4IIQAAADwAwCdASogAA4APm0skkWkIqGYBABABsSg3FxDlWHfABFc7EnXOv5gAP78V9UcExQWoMCnkN2NMbVvS8ifu8PZyMeYNuPf/jF/2K6f3H6VWUUfXKeQcytl/5vm8/x/4tb28se/gdX+IRaa/Tll5E8lk97p+aU3iLjJXXsk/diI8TRVYAA="
+  "day": "data:image/webp;base64,UklGRhwBAABXRUJQVlA4IBABAADwBQCdASogAA4APm0skUWkIqGYBABABsS2AE6ZQjub0mmAepXvKqNA2oecfISku2T9+HC/FkxOaAD+/wTRlmO3H4hpcSTLaRUna4ASf2/8j7e+l6n4H9CItkfvy21Yshj919HOeDt+qXdj8avK+v8NFOTMQWLdfHpJwr04272J50rm//mUkVnIb4k2RKJS/GdFEPWwFMkkJ7zUH0/7GXiqR4cvIWRDVKeJLFfb+4kVZbyhsHjK6X8+my+XHn4/LX/gTBarN4/vLZnw6ksM5zlnMFjXFjCnmbCMpWcjqUBZOlD01Emjmi3jqvwAUv4J30xJC6WW1xhV3scssq/nXiQQnSoVgHY+Ngs8M10cF4oAAA==",
+  "tarde": "data:image/webp;base64,UklGRugAAABXRUJQVlA4INwAAAAQBQCdASogAA4APm0uk0WkIqGYBABABsS2AE6ZQjgA6EqDcdHePt3rsvqQPUTuVWQAAP7GBDMXUVcZK4goZrC72PoC4cS2W41Fvq0YtP2lGRUsGb3Yv/bv2SZtgR9P/I2v/x3lp+jzfbGJp+3WjtfPeq2VRJUeAMyXA5+nkyIZtNEM1JUi5J5P3XzR5937OXCn+PUncQiXI1rOqBnl/HZu8H1LbHYthabYOu3Ao+q1S0KBFMjd/c579VfN144uwltJmpjnfTycTL5IAaC6RRsXTT92jQ+e7xjZP8AA",
+  "night": "data:image/webp;base64,UklGRpQAAABXRUJQVlA4IIgAAAAQBACdASogAA4APm0qkUWkIqGYBABABsSxhuCiHKsKj9D0Qe2BXCcbAAD+/FfVHBMUFqDAp5DiilEwalN5HIoCmjLW4qLX8aQP/39fblPgkIVB6N9cp49RIY9kpMD/87Hvp+8/A/mYWU/cDizvQTc4cuMVgQrJZLZVTp+dWdoQrXZxDonjfYAA"
 } as const satisfies Readonly<Record<HeroPhase, string>>;

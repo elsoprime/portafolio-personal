@@ -6,12 +6,16 @@
  *   npm run hero:assets
  *   npm run hero:assets -- --placeholders    (only the inline placeholders, from the committed backgrounds; nothing in public/ changes)
  *
- * Inputs (committed, scripts/marea/source/): day.webp (1921 x 819 illustration, generated with AI and edited by the
- * owner, D10), and the owner's lab sprites (D8, S17): lancha-0/1.webp and caleuche.webp (boats), corcovado.webp, islotes.webp and
+ * Inputs (committed, scripts/marea/source/): day.webp, the owner's v3 day master (stage M6.3, T0: the approved
+ * Imagenes/propuestas-volcan-corcovado/hero-volcan-dia-3842-v3.png, 3842 x 1638, exactly twice the 1921 x 819 picture; AI illustration edited by
+ * the owner, D10), stored as WebP q96 (SSIM over the four houses 0.995-0.996 against the PNG, 1.3 MB instead of 11.6 MB),
+ * and the owner's lab sprites (D8, S17): caleuche.webp (only for the «Explorar proyectos» hover since M6.3 S8; lancha-0/1.webp stay in the
+ * source folder for their redesign but are not published), islotes.webp and
  * the five night figures brujo, voladora, pincoya, trauco and invunche (.webp, 216 x 240), and luna.webp: the full moon of the moon layer (stage B2),
  * cut from the owner's Imagenes/luna/image_b93dbaa6.png (AI illustration, D10) to its disc (920 px square at 52, 52) and stored at 512 px, WebP q95.
  * tarde and night are not stored: they are baked here from day.webp with scripts/marea/solar.frag (a headless browser
- * runs the shader once per phase), so the pipeline reproduces them and the halo fix is part of the source.
+ * runs the shader once per phase, at the master's full size), so the pipeline reproduces them and the halo fix is part of the source.
+ * Every published width is cut from those full-size frames (any width up to the master's can be made by adding it to WIDTHS).
  *
  * Outputs: <phase>-<width>.webp for day, tarde, night at 960 and 1921 px wide; every sprite as <name>.avif at its
  * native size (never downscaled) plus the lab's own <name>.webp copied byte for byte as the fallback (CSS image-set() and <picture>).
@@ -32,7 +36,12 @@ const OUT_DIR = path.join(HERO_DIR, 'marea');
 const MANIFEST = path.join(ROOT, 'src', 'lib', 'hero-assets.ts');
 
 const PHASES = ['day', 'tarde', 'night'];
-/** The picture is 1921 px wide: one wider is never made (no upscaling); 960 is for phones at 1x and small screens. */
+/**
+ * The picture's own space: the manifest's size and the house boxes are in these pixels, and the CSS places every layer in percentages of it.
+ * The master has its exact aspect (checked), so the frame never moves whatever the source's resolution.
+ */
+const FRAME = { width: 1921, height: 819 };
+/** Published widths: 1921 for wide screens, 960 for phones at 1x and small screens. */
 const WIDTHS = [960, 1921];
 /**
  * Detail parity with the lab (S16, S17). The backgrounds are painterly texture, and WebP q80 keeps it better than AVIF per byte: over the houses
@@ -44,8 +53,8 @@ const WIDTHS = [960, 1921];
 const WEBP_QUALITY = { day: 80, tarde: 80, night: 90 };
 /** Sprites keep their native size at the same quality: a 2x crop is indistinguishable from the lab's WebP (SSIM >= 0.998). */
 const SPRITE_AVIF = { quality: 90, effort: 6, chromaSubsampling: '4:4:4' };
-const BOATS = ['lancha-0', 'lancha-1', 'caleuche'];
-const MYTH_SPRITES = ['corcovado', 'islotes', 'brujo', 'voladora', 'pincoya', 'trauco', 'invunche'];
+const BOATS = ['caleuche'];
+const MYTH_SPRITES = ['islotes', 'brujo', 'voladora', 'pincoya', 'trauco', 'invunche'];
 /**
  * The moon is drawn at 2.6 % of the picture (≈ 37 px at 1440, 50 px at 1921): 256 px covers it at 2x and more. AVIF q70: 16 KB, 3 levels RMSE (q90 was 29 KB, more than the WebP).
  * Brightened here, not on screen (owner, B2 review: «Luna más clara y brillante»): gamma 1.8 lifts the disc's mean luminance from 153 to 189 of 255 and
@@ -71,6 +80,12 @@ const rawInput = (image) => ({ raw: { width: image.width, height: image.height, 
 
 async function readDay() {
   const { data, info } = await sharp(path.join(SOURCE_DIR, 'day.webp')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  return { data: new Uint8Array(data.buffer, data.byteOffset, data.length), width: info.width, height: info.height };
+}
+
+/** A full-size frame scaled down to the picture's own space (FRAME). */
+async function toFrame(image) {
+  const { data, info } = await sharp(rgbaBuffer(image), rawInput(image)).resize(FRAME.width, FRAME.height).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   return { data: new Uint8Array(data.buffer, data.byteOffset, data.length), width: info.width, height: info.height };
 }
 
@@ -199,6 +214,7 @@ export async function buildHeroAssets({ outDir = OUT_DIR, manifestFile = MANIFES
   for (const dir of cleanDirs) for (const entry of await readdir(dir, { withFileTypes: true })) if (entry.isFile() && /\.(avif|webp)$/.test(entry.name)) await rm(path.join(dir, entry.name));
 
   const day = await readDay();
+  if (day.width * FRAME.height !== day.height * FRAME.width) throw new Error(`day.webp is ${day.width}x${day.height}: not the ${FRAME.width}x${FRAME.height} picture's frame`);
   const baked = await bakePhases();
   const images = { day, ...baked };
   const bytes = {};
@@ -209,17 +225,19 @@ export async function buildHeroAssets({ outDir = OUT_DIR, manifestFile = MANIFES
   for (const phase of PHASES) {
     const image = images[phase];
     if (image.width !== day.width || image.height !== day.height) throw new Error(`${phase}: size differs from day.webp`);
-    horizons.push(horizonRow(image));
-    skyTop[phase] = edgeColor(image, true);
-    seaBottom[phase] = edgeColor(image, false);
-    copy[phase] = copyLuma(image);
+    // Measured in the picture's own space, like the house boxes.
+    const framed = await toFrame(image);
+    horizons.push(horizonRow(framed));
+    skyTop[phase] = edgeColor(framed, true);
+    seaBottom[phase] = edgeColor(framed, false);
+    copy[phase] = copyLuma(framed);
     Object.assign(bytes, await writeBackground(phase, image, outDir));
   }
   Object.assign(bytes, await writeSprites(outDir));
 
   const manifest = {
-    width: day.width,
-    height: day.height,
+    width: FRAME.width,
+    height: FRAME.height,
     widths: WIDTHS,
     formats: ['webp'],
     houses: houseBoxes(),
@@ -239,7 +257,7 @@ if (isMain && process.argv.includes('--placeholders')) {
 } else if (isMain) {
   const { manifest, bytes } = await buildHeroAssets();
   const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
-  console.log(`source: ${SOURCE_DIR} (${manifest.width}x${manifest.height}), horizon ${manifest.horizon}`);
+  console.log(`source: ${SOURCE_DIR}, picture ${manifest.width}x${manifest.height}, horizon ${manifest.horizon}`);
   for (const [file, size] of Object.entries(bytes)) console.log(`${file.padEnd(24)} ${kb(size)}`);
   console.log(`houses: ${JSON.stringify(manifest.houses)}`);
 }

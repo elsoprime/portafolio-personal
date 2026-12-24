@@ -1,4 +1,4 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
@@ -6,6 +6,64 @@ import { HERO_ASSETS, HERO_PLACEHOLDERS } from '@/lib/hero-assets';
 import { HERO_PHASES } from '@/types/hero';
 
 const PUBLIC_HERO = path.join(process.cwd(), 'public', 'hero', 'marea');
+const SOURCE = path.join(process.cwd(), 'scripts', 'marea', 'source');
+
+type Gray = { data: Float64Array; width: number; height: number };
+
+/** Luminance (0..255) of an image, resized to the 1921 px picture space when `width` is given. */
+async function gray(file: string, width?: number): Promise<Gray> {
+  const image = width ? sharp(file).resize(width) : sharp(file);
+  const { data, info } = await image.removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const out = new Float64Array(info.width * info.height);
+  for (let i = 0; i < out.length; i++) out[i] = 0.2126 * (data[i * 3] ?? 0) + 0.7152 * (data[i * 3 + 1] ?? 0) + 0.0722 * (data[i * 3 + 2] ?? 0);
+  return { data: out, width: info.width, height: info.height };
+}
+
+/** Luminance values of the pixels whose centre is inside the rectangle and, if `hole` is given, outside it. */
+function pixels(image: Gray, box: { x0: number; y0: number; x1: number; y1: number }, hole?: { x0: number; y0: number; x1: number; y1: number }): number[] {
+  const values: number[] = [];
+  for (let y = Math.round(box.y0); y <= Math.round(box.y1); y++) {
+    for (let x = Math.round(box.x0); x <= Math.round(box.x1); x++) {
+      if (hole && x >= hole.x0 && x <= hole.x1 && y >= hole.y0 && y <= hole.y1) continue;
+      values.push(image.data[y * image.width + x] ?? 0);
+    }
+  }
+  return values;
+}
+const mean = (values: number[]): number => values.reduce((sum, v) => sum + v, 0) / values.length;
+const percentile = (values: number[], p: number): number => [...values].sort((a, b) => a - b)[Math.floor((values.length - 1) * p)] ?? 0;
+
+/**
+ * Lit windows of the v3 night sheet (hero-volcan-noche-1921-v3.webp, measured), in 1921 picture pixels: centre and half size, and the row
+ * where the water starts below them. The far village (x 460-680) and the right-hand group (x 1550-1840; the big window is the 2 x 2 pane).
+ */
+const GROUPS = {
+  village: {
+    windows: [[468, 526, 1.5, 1.5], [479.5, 526, 1.5, 1.5], [490.5, 526, 1, 1.5], [551, 521, 1.5, 1.5], [560.5, 521, 2, 2], [570.5, 521, 2, 2], [580.5, 521, 2, 2], [624.5, 525, 1, 1.5], [653, 528, 1.5, 1.5]],
+    water: 537,
+    x: [460, 680],
+  },
+  right: { windows: [[1561.6, 539.4, 3, 3.5], [1589, 517, 3.5, 4.5], [1606, 517, 3.5, 4.5], [1598.6, 537.6, 5, 4], [1633, 534.5, 4.5, 4], [1827.3, 517.5, 10.5, 16.5]], water: 575, x: [1550, 1840] },
+} as const;
+
+type Window = readonly [x: number, y: number, halfWidth: number, halfHeight: number];
+
+/** Per window, the brightest quarter of its pixels (bars and frame left out) over the mean of a 3 px ring just outside it; the mean of all. */
+function windowContrast(image: Gray, windows: readonly Window[]): number {
+  const ratios = windows.map(([x, y, w, h]) => {
+    const inside = { x0: x - w, y0: y - h, x1: x + w, y1: y + h };
+    const near = { x0: x - w - 2, y0: y - h - 2, x1: x + w + 2, y1: y + h + 2 };
+    const ring = pixels(image, { x0: x - w - 5, y0: y - h - 5, x1: x + w + 5, y1: y + h + 5 }, near);
+    return percentile(pixels(image, inside), 0.75) / Math.max(mean(ring), 1);
+  });
+  return mean(ratios);
+}
+
+/** Brightest 2 % of the water under a group over its median: streaks of light make it high, plain dark water keeps it near 1. */
+function reflectionContrast(image: Gray, group: (typeof GROUPS)[keyof typeof GROUPS]): number {
+  const band = pixels(image, { x0: group.x[0], y0: group.water + 2, x1: group.x[1], y1: group.water + 16 });
+  return percentile(band, 0.98) / Math.max(percentile(band, 0.5), 1);
+}
 
 describe('hero manifest', () => {
   it('is the 1921 x 819 MAREA background', () => {
@@ -43,7 +101,14 @@ describe('hero manifest', () => {
     expect(green.x).toBeLessThanOrEqual(1331);
   });
 
-  it('has every file it promises: each time of day in each width and format, and the boats', () => {
+  it('publishes the Caleuche for the Explorar hover and no launch (M6.3, S8: the launches come back redesigned in their own PR)', () => {
+    expect(existsSync(path.join(PUBLIC_HERO, 'caleuche.avif'))).toBe(true);
+    expect(readdirSync(PUBLIC_HERO).filter((file) => file.startsWith('lancha'))).toEqual([]);
+    // Their sources stay for the redesign.
+    for (const name of ['lancha-0', 'lancha-1']) expect(existsSync(path.join(SOURCE, `${name}.webp`)), name).toBe(true);
+  });
+
+  it('has every file it promises: each time of day in each width and format', () => {
     for (const phase of HERO_PHASES) {
       for (const width of HERO_ASSETS.widths) {
         for (const format of HERO_ASSETS.formats) {
@@ -51,13 +116,18 @@ describe('hero manifest', () => {
         }
       }
     }
-    for (const boat of ['lancha-0', 'lancha-1', 'caleuche']) expect(existsSync(path.join(PUBLIC_HERO, `${boat}.avif`)), boat).toBe(true);
   });
 
-  it('has the lab sprites (S17): the Corcovado, the islets and the five night figures, each in AVIF and in the lab WebP as the fallback', () => {
-    for (const name of ['corcovado', 'islotes', 'brujo', 'voladora', 'pincoya', 'trauco', 'invunche']) {
+  it('has the lab sprites (S17): the islets and the five night figures, each in AVIF and in the lab WebP as the fallback', () => {
+    for (const name of ['islotes', 'brujo', 'voladora', 'pincoya', 'trauco', 'invunche']) {
       for (const format of ['avif', 'webp']) expect(existsSync(path.join(PUBLIC_HERO, `${name}.${format}`)), `${name}.${format}`).toBe(true);
     }
+  });
+
+  it('has no separate Corcovado layer any more (M6.3): the volcano is painted in the background', () => {
+    expect(readdirSync(PUBLIC_HERO).filter((file) => file.startsWith('corcovado'))).toEqual([]);
+    expect(existsSync(path.join(SOURCE, 'corcovado.webp'))).toBe(false);
+    expect(JSON.stringify(HERO_ASSETS)).not.toMatch(/corcovado/i);
   });
 
   it('has the full moon of the moon layer (B2): 256 px square, in AVIF and WebP, each under 30 KB', async () => {
@@ -82,8 +152,64 @@ describe('hero manifest', () => {
     }
   });
 
+  it('keeps the frame (M6.3, criterion 1): the same four house boxes in 1921 x 819 picture pixels', () => {
+    expect(HERO_ASSETS.houses.map((house) => [house.x, house.y, house.width, house.height])).toEqual([
+      [797, 344, 198, 270],
+      [995, 344, 181, 270],
+      [1176, 344, 155, 270],
+      [1331, 344, 206, 270],
+    ]);
+  });
+
   it('gives a sky colour for every time of day, never wider than the render', () => {
     for (const phase of HERO_PHASES) expect(HERO_ASSETS.skyTop[phase]).toMatch(/^#[0-9a-f]{6}$/);
     expect(Math.max(...HERO_ASSETS.widths)).toBeLessThanOrEqual(HERO_ASSETS.width);
+  });
+});
+
+describe('v3 background (M6.3)', () => {
+  const published = (phase: string) => gray(path.join(PUBLIC_HERO, `${phase}-1921.webp`));
+
+  it('is baked from the owner\'s 3842 x 1638 master (T0), twice the 1921 x 819 picture', async () => {
+    const meta = await sharp(path.join(SOURCE, 'day.webp')).metadata();
+    expect([meta.width, meta.height]).toEqual([3842, 1638]);
+  });
+
+  it('publishes the day as the master, untouched over the village and the right-hand group (no lights by day)', async () => {
+    const [day, master] = await Promise.all([published('day'), gray(path.join(SOURCE, 'day.webp'), 1921)]);
+    for (const [name, group] of Object.entries(GROUPS)) {
+      const box = { x0: group.x[0], y0: 500, x1: group.x[1], y1: group.water + 20 };
+      const a = pixels(day, box);
+      const b = pixels(master, box);
+      // Only the WebP q80 noise: no brighter on average, and the windows stand out exactly as much as in the master.
+      expect(Math.abs(mean(a) - mean(b)), `${name} mean shift`).toBeLessThan(1);
+      expect(mean(a.map((v, i) => Math.abs(v - (b[i] ?? 0)))), `${name} mean difference`).toBeLessThan(6);
+      expect(Math.abs(windowContrast(day, group.windows) - windowContrast(master, group.windows)), `${name} windows`).toBeLessThan(0.1);
+    }
+  });
+
+  for (const [name, group] of Object.entries(GROUPS)) {
+    it(`lights the windows of the ${name} only at night (S3): lit on the night background, as dark as by day in tarde`, async () => {
+      const [day, tarde, night] = await Promise.all([published('day'), published('tarde'), published('night')]);
+      const lit = windowContrast(night, group.windows);
+      expect(lit, 'night').toBeGreaterThan(2);
+      expect(lit, 'night over tarde').toBeGreaterThan(windowContrast(tarde, group.windows) + 0.5);
+      expect(windowContrast(tarde, group.windows), 'tarde like the day').toBeLessThan(windowContrast(day, group.windows) + 0.2);
+    });
+
+    it(`reflects the ${name}'s windows on the water only at night`, async () => {
+      const [tarde, night] = await Promise.all([published('tarde'), published('night')]);
+      // Before M6.3 (no reflections there) the night read 1.3 (village) and 1.9 (right); the lit streaks read 2.7 and 5.9.
+      expect(reflectionContrast(night, group), 'night').toBeGreaterThan(2.2);
+      expect(reflectionContrast(night, group), 'night over tarde').toBeGreaterThan(reflectionContrast(tarde, group) + 0.8);
+    });
+  }
+
+  it('has no painted moon at night: the sky where the v3 sheet paints it (1255, 133) is like the sky around it (the moon is its own layer)', async () => {
+    const night = await published('night');
+    const [x, y] = [1255, 133];
+    const disc = mean(pixels(night, { x0: x - 10, y0: y - 10, x1: x + 10, y1: y + 10 }));
+    const around = mean(pixels(night, { x0: x - 45, y0: y - 45, x1: x + 45, y1: y + 45 }, { x0: x - 25, y0: y - 25, x1: x + 25, y1: y + 25 }));
+    expect(Math.abs(disc - around)).toBeLessThan(6);
   });
 });

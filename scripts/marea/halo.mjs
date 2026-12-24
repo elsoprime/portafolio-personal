@@ -32,9 +32,16 @@ const airOrWater = (data, width, x, y) => {
   return data[i + 2] - data[i] > 40;
 };
 
-/** @param {string} file @returns {Promise<Frame>} */
-export async function readFrame(file) {
-  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+/** The picture's own space: OLD_RECT is in these pixels. */
+export const FRAME_WIDTH = 1921;
+
+/**
+ * Reads an image as RGBA; `width` scales it first (the day source is the 3842 px master, the rectangle is in 1921 px picture space).
+ * @param {string} file @param {number} [width] @returns {Promise<Frame>}
+ */
+export async function readFrame(file, width) {
+  const image = width ? sharp(file).resize(width) : sharp(file);
+  const { data, info } = await image.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   return { data, width: info.width, height: info.height };
 }
 
@@ -91,9 +98,9 @@ const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const [day, ...files] = [path.join(path.dirname(fileURLToPath(import.meta.url)), 'source', 'day.webp'), ...process.argv.slice(2)];
-  const control = await readFrame(day);
+  const control = await readFrame(day, FRAME_WIDTH);
   for (const file of [day, ...files]) {
-    const steps = edgeSteps(await readFrame(file), control);
+    const steps = edgeSteps(await readFrame(file, FRAME_WIDTH), control);
     console.log(path.basename(file).padEnd(22), Object.entries(steps).map(([edge, s]) => `${edge} median ${s.median.toFixed(1)} signed ${s.signed.toFixed(1)} (${s.samples})`).join(' | '));
   }
 }
