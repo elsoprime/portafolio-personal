@@ -1,12 +1,16 @@
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { HERO_ASSETS, HERO_PLACEHOLDERS } from '@/lib/hero-assets';
+import { HERO_ASSETS, HERO_FILES, HERO_PLACEHOLDERS } from '@/lib/hero-assets';
 import { HERO_PHASES } from '@/types/hero';
 
 const PUBLIC_HERO = path.join(process.cwd(), 'public', 'hero', 'marea');
 const SOURCE = path.join(process.cwd(), 'scripts', 'marea', 'source');
+const FILES: Readonly<Record<string, Readonly<Record<number, string>>>> = HERO_FILES;
+/** The published file of a background at a width (its content-hashed name comes from the manifest). */
+const background = (phase: string, width: number): string => path.join(PUBLIC_HERO, FILES[phase]?.[width] ?? `${phase}-${width}.missing`);
 
 type Gray = { data: Float64Array; width: number; height: number };
 
@@ -68,7 +72,7 @@ function reflectionContrast(image: Gray, group: (typeof GROUPS)[keyof typeof GRO
 describe('hero manifest', () => {
   it('is the 1921 x 819 MAREA background', () => {
     expect(HERO_ASSETS).toMatchObject({ width: 1921, height: 819 });
-    expect([...HERO_ASSETS.widths]).toEqual([960, 1921]);
+    expect([...HERO_ASSETS.widths]).toEqual([960, 1921, 2560, 3840]);
   });
 
   it('lists four houses inside the background, left to right without overlapping', () => {
@@ -108,14 +112,30 @@ describe('hero manifest', () => {
     for (const name of ['lancha-0', 'lancha-1']) expect(existsSync(path.join(SOURCE, `${name}.webp`)), name).toBe(true);
   });
 
-  it('has every file it promises: each time of day in each width and format', () => {
+  it('has every file it promises: each time of day in each width, named <phase>-<width>.<hash>.webp, at that width and the picture aspect', async () => {
     for (const phase of HERO_PHASES) {
       for (const width of HERO_ASSETS.widths) {
-        for (const format of HERO_ASSETS.formats) {
-          expect(existsSync(path.join(PUBLIC_HERO, `${phase}-${width}.${format}`)), `${phase}-${width}.${format}`).toBe(true);
-        }
+        const name = FILES[phase]?.[width];
+        expect(name, `${phase} ${width}`).toMatch(new RegExp(`^${phase}-${width}\\.[0-9a-f]{8}\\.${HERO_ASSETS.formats[0]}$`));
+        expect(existsSync(background(phase, width)), name).toBe(true);
+        const meta = await sharp(background(phase, width)).metadata();
+        expect([meta.width, meta.height], name).toEqual([width, Math.round((width * HERO_ASSETS.height) / HERO_ASSETS.width)]);
       }
     }
+  });
+
+  it('names each background by its content (M6.3 T3): the hash is the first 8 hex of the SHA-256 of the file, so a new picture is a new name and the files can be cached immutable', () => {
+    for (const phase of HERO_PHASES) {
+      for (const width of HERO_ASSETS.widths) {
+        const hash = createHash('sha256').update(readFileSync(background(phase, width))).digest('hex').slice(0, 8);
+        expect(FILES[phase]?.[width], `${phase} ${width}`).toBe(`${phase}-${width}.${hash}.webp`);
+      }
+    }
+  });
+
+  it('publishes no background the manifest does not list (no unhashed or stale names left)', () => {
+    const listed = HERO_PHASES.flatMap((phase) => HERO_ASSETS.widths.map((width) => FILES[phase]?.[width]));
+    expect(readdirSync(PUBLIC_HERO).filter((file) => /^(day|tarde|night)-/.test(file)).sort()).toEqual([...listed].sort());
   });
 
   it('has the lab sprites (S17): the islets and the five night figures, each in AVIF and in the lab WebP as the fallback', () => {
@@ -161,14 +181,15 @@ describe('hero manifest', () => {
     ]);
   });
 
-  it('gives a sky colour for every time of day, never wider than the render', () => {
+  it('gives a sky colour for every time of day, and never publishes wider than the 3842 px master (M6.3 T3: 2560 and 3840 are cut from it, not upscaled)', async () => {
     for (const phase of HERO_PHASES) expect(HERO_ASSETS.skyTop[phase]).toMatch(/^#[0-9a-f]{6}$/);
-    expect(Math.max(...HERO_ASSETS.widths)).toBeLessThanOrEqual(HERO_ASSETS.width);
+    const master = await sharp(path.join(SOURCE, 'day.webp')).metadata();
+    expect(Math.max(...HERO_ASSETS.widths)).toBeLessThanOrEqual(master.width ?? 0);
   });
 });
 
 describe('v3 background (M6.3)', () => {
-  const published = (phase: string) => gray(path.join(PUBLIC_HERO, `${phase}-1921.webp`));
+  const published = (phase: string) => gray(background(phase, 1921));
 
   it('is baked from the owner\'s 3842 x 1638 master (T0), twice the 1921 x 819 picture', async () => {
     const meta = await sharp(path.join(SOURCE, 'day.webp')).metadata();

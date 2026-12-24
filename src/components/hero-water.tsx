@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { WEATHER_FX } from '@/lib/hero-fx';
 import { phaseWeights } from '@/lib/hero-phase';
 import { getHeroMoon, getHeroScene, sceneInteracted, subscribeHeroMoon, subscribeHeroScene, type HeroSceneState } from '@/lib/hero-scene-store';
+import type { HeroPhase } from '@/types/hero';
 import { WATER_FRAGMENT, WATER_LIMITS, WATER_PHASES, WATER_VERTEX, guardDecision, heroSrcParts, pointerUv, waterCanvasSize, waterTextureUrl, waterTextureWidth, waterMist, waveEnergy, type GuardDecision } from '@/lib/hero-water';
 
 /** What the host reports in `data-state` (the stylesheet shows the canvas only while it is `on`). */
@@ -43,7 +44,7 @@ function releasePipeline(pipeline: Pipeline): void {
 
 const PLACEHOLDER = new Uint8Array([0, 0, 0, 255]);
 
-function uploadTexture(gl: WebGL2RenderingContext, texture: WebGLTexture, index: number, image: HTMLImageElement | null): void {
+function uploadTexture(gl: WebGL2RenderingContext, texture: WebGLTexture, index: number, image: WaterImage | null): void {
   gl.activeTexture(gl.TEXTURE0 + index);
   gl.bindTexture(gl.TEXTURE_2D, texture);
   if (image) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
@@ -52,7 +53,7 @@ function uploadTexture(gl: WebGL2RenderingContext, texture: WebGLTexture, index:
 }
 
 /** One program and one texture per background (a 1 px placeholder for the ones not downloaded); null (and nothing left allocated) if any step fails. */
-function createPipeline(gl: WebGL2RenderingContext, images: readonly (HTMLImageElement | null)[]): Pipeline | null {
+function createPipeline(gl: WebGL2RenderingContext, images: readonly (WaterImage | null)[]): Pipeline | null {
   const program = gl.createProgram();
   if (!program) return null;
   const vertex = compile(gl, gl.VERTEX_SHADER, WATER_VERTEX);
@@ -114,12 +115,52 @@ function draw(pipeline: Pipeline, size: { width: number; height: number }, scene
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
-function loadImage(url: string): Promise<HTMLImageElement> {
+/** What a texture is made from: a bitmap decoded off the main thread, or (only if that fails) the decoded image as before. */
+type WaterImage = ImageBitmap | HTMLImageElement;
+
+function decodeImage(url: string): Promise<HTMLImageElement> {
   const image = new Image();
   image.decoding = 'async';
   image.src = url;
   return image.decode().then(() => image);
 }
+
+/**
+ * The background at `url` (the file the `<img>` picked) as a texture source no wider than `maxWidth`. Uploading a decoded 2560 or 3840
+ * `<img>` with texImage2D, or making a bitmap from it, blocks the main thread 50-250 ms (M6.3 T3, measured), so the file is read again from the
+ * HTTP cache (`force-cache`: no network, 0 bytes, as the `<img>` already has it; the backgrounds are cached immutable) and decoded and resized
+ * off the main thread by createImageBitmap. A disabled or evicted HTTP cache would download it a second time. If that path fails, the decoded
+ * image as before, so the water never breaks.
+ */
+function loadImage(url: string, maxWidth: number): Promise<WaterImage> {
+  return fetch(url, { cache: 'force-cache' })
+    .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(`${response.status} ${url}`))))
+    .then((blob) => createImageBitmap(blob, { resizeWidth: maxWidth, resizeQuality: 'high' }))
+    .catch(() => decodeImage(url));
+}
+
+/**
+ * Resolves once the hero's `<img>` of `phase` is done with its file (loaded or broken), waiting for it to mount if it is a deferred phase. The water
+ * reads a file only then, so the `<img>` always starts the download: a water fetch sent first (the deferred `<img>` mounts and requests ~45 ms
+ * after the slider's first touch) made the water the downloader, and the `<img>` could download the same file again (M6.3 T3).
+ */
+function pictureDone(hero: HTMLElement | null, phase: HeroPhase, signal: AbortSignal): Promise<void> {
+  if (!hero) return Promise.resolve();
+  const done = (): boolean => Boolean(hero.querySelector<HTMLImageElement>(`.phase[data-phase="${phase}"] img`)?.complete);
+  if (done()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const check = (): void => {
+      if (done()) resolve();
+    };
+    // `load` and `error` do not bubble: listened in the capture phase they reach the hero from any of its images.
+    hero.addEventListener('load', check, { capture: true, signal });
+    hero.addEventListener('error', check, { capture: true, signal });
+  });
+}
+
+const release = (image: WaterImage | null): void => {
+  if (image instanceof ImageBitmap) image.close();
+};
 
 /**
  * The WebGL2 water (D9): a canvas over the backgrounds that draws the same picture (the three backgrounds blended by the HUD's
@@ -154,8 +195,11 @@ export function HeroWater() {
     setState('loading');
 
     const narrow = window.matchMedia(NARROW).matches;
+    const hero = host.closest<HTMLElement>('.hero');
+    // Ends the waits for the pictures (`pictureDone`) on unmount.
+    const waits = new AbortController();
     // The background the `<img>` of the hero picked: its width is the one the textures use (no second width on phones).
-    const heroImg = host.closest('.hero')?.querySelector<HTMLImageElement>('.phase img[fetchpriority="high"]');
+    const heroImg = hero?.querySelector<HTMLImageElement>('.phase img[fetchpriority="high"]');
     const shown = heroSrcParts(heroImg?.currentSrc)?.phase;
     let disposed = false;
     let finished = false;
@@ -166,7 +210,8 @@ export function HeroWater() {
     let elapsed = 0;
     let decision: GuardDecision = 'measuring';
     let pipeline: Pipeline | null = null;
-    const images: (HTMLImageElement | null)[] = WATER_PHASES.map(() => null);
+    // Kept until unmount (not closed after the upload): a restored context uploads them again.
+    const images: (WaterImage | null)[] = WATER_PHASES.map(() => null);
     const pending = new Set<number>();
     const width = waterTextureWidth(heroImg?.currentSrc, narrow);
     let size = { width: 0, height: 0 };
@@ -186,15 +231,20 @@ export function HeroWater() {
       const phase = WATER_PHASES[index];
       if (!phase || images[index] || pending.has(index)) return Promise.resolve();
       pending.add(index);
-      return loadImage(waterTextureUrl(phase, width)).then((image) => {
-        pending.delete(index);
-        if (disposed) return;
-        images[index] = image;
-        const texture = pipeline?.textures[index];
-        if (pipeline && texture) uploadTexture(pipeline.gl, texture, index, image);
-        // Paused or off screen nothing repaints on its own: the picture that was waiting for this background is drawn now.
-        if (raf === 0 && !finished && !lost && decision === 'run') drawNow();
-      });
+      return pictureDone(hero, phase, waits.signal)
+        .then(() => loadImage(waterTextureUrl(phase, width), Math.min(width, WATER_LIMITS.maxWidth)))
+        .then((image) => {
+          pending.delete(index);
+          if (disposed) {
+            release(image);
+            return;
+          }
+          images[index] = image;
+          const texture = pipeline?.textures[index];
+          if (pipeline && texture) uploadTexture(pipeline.gl, texture, index, image);
+          // Paused or off screen nothing repaints on its own: the picture that was waiting for this background is drawn now.
+          if (raf === 0 && !finished && !lost && decision === 'run') drawNow();
+        });
     };
 
     const fetchWanted = (): void => {
@@ -315,7 +365,6 @@ export function HeroWater() {
     // canvas's own rect, so the parallax layer (inset -6px, translated) and the phone framing are already accounted for.
     // The listeners only read the events: no preventDefault, no stopPropagation, no touch-action — taps, the links, the
     // hotspots and the HUD go through untouched.
-    const hero = host.closest<HTMLElement>('.hero');
     const onPointer = (event: PointerEvent): void => {
       const uv = pointerUv(event.clientX, event.clientY, canvas.getBoundingClientRect());
       if (event.type === 'pointerdown') ripple = { ...ripple, pressed: elapsed, hit: uv };
@@ -364,6 +413,7 @@ export function HeroWater() {
 
     return () => {
       disposed = true;
+      waits.abort();
       stopLoop();
       offPointer();
       intersection.disconnect();
@@ -375,6 +425,7 @@ export function HeroWater() {
       canvas.removeEventListener('webglcontextrestored', onRestored);
       if (pipeline) releasePipeline(pipeline);
       pipeline = null;
+      for (const image of images) release(image);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
       canvas.remove();
       delete host.dataset.state;

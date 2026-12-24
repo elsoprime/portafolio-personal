@@ -17,13 +17,15 @@
  * runs the shader once per phase, at the master's full size), so the pipeline reproduces them and the halo fix is part of the source.
  * Every published width is cut from those full-size frames (any width up to the master's can be made by adding it to WIDTHS).
  *
- * Outputs: <phase>-<width>.webp for day, tarde, night at 960 and 1921 px wide; every sprite as <name>.avif at its
+ * Outputs: <phase>-<width>.<hash>.webp for day, tarde, night at 960, 1921, 2560 and 3840 px wide (<hash>: the first 8 hex of the SHA-256 of
+ * the file, listed in the manifest's HERO_FILES; a new picture is a new name, so next.config.ts serves them immutable); every sprite as <name>.avif at its
  * native size (never downscaled) plus the lab's own <name>.webp copied byte for byte as the fallback (CSS image-set() and <picture>).
  * The folder is wiped first, and so are the earlier Blender layers that sat directly in public/hero/ (plate-*, front-*, windows-*).
  * The manifest also gets HERO_PLACEHOLDERS: per phase a 32 px wide WebP of the written background as a data URL (a few hundred bytes,
  * inline in the HTML, D22), painted blurred under the sharp picture until it arrives. The bake of tarde and night is not byte-stable between runs
- * (SwiftShader), so `--placeholders` rebuilds only them from the committed <phase>-960.webp and keeps HERO_ASSETS as it is.
+ * (SwiftShader), so `--placeholders` rebuilds only them from the committed 960 px backgrounds and keeps HERO_ASSETS and HERO_FILES as they are.
  */
+import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,8 +43,13 @@ const PHASES = ['day', 'tarde', 'night'];
  * The master has its exact aspect (checked), so the frame never moves whatever the source's resolution.
  */
 const FRAME = { width: 1921, height: 819 };
-/** Published widths: 1921 for wide screens, 960 for phones at 1x and small screens. */
-const WIDTHS = [960, 1921];
+/**
+ * Published widths: 960 and 1921 for phones (the <img>'s own srcset), and 2560 and 3840 too for every screen wider than a phone (the
+ * <picture>'s <source>, M6.3 S7), cut from the 3842 px master (never upscaled).
+ */
+const WIDTHS = [960, 1921, 2560, 3840];
+/** Length of the content hash in the file names. */
+const HASH_LENGTH = 8;
 /**
  * Detail parity with the lab (S16, S17). The backgrounds are painterly texture, and WebP q80 keeps it better than AVIF per byte: over the houses
  * it keeps 99 % of the source's Laplacian variance and gradient (AVIF q65 4:2:0 kept 91 %, AVIF q90 4:4:4 98 % at twice the bytes: day 384 KB
@@ -89,15 +96,19 @@ async function toFrame(image) {
   return { data: new Uint8Array(data.buffer, data.byteOffset, data.length), width: info.width, height: info.height };
 }
 
+/** Writes one background at every width as <name>-<width>.<hash>.webp; returns the bytes per file and the file name per width. */
 async function writeBackground(name, image, outDir) {
   const sizes = {};
+  const files = {};
   for (const width of WIDTHS) {
     const height = Math.round((image.height * width) / image.width);
-    const file = `${name}-${width}.webp`;
-    await sharp(rgbaBuffer(image), rawInput(image)).resize(width, height).removeAlpha().webp({ quality: WEBP_QUALITY[name], effort: 6 }).toFile(path.join(outDir, file));
-    sizes[file] = (await stat(path.join(outDir, file))).size;
+    const encoded = await sharp(rgbaBuffer(image), rawInput(image)).resize(width, height).removeAlpha().webp({ quality: WEBP_QUALITY[name], effort: 6 }).toBuffer();
+    const file = `${name}-${width}.${createHash('sha256').update(encoded).digest('hex').slice(0, HASH_LENGTH)}.webp`;
+    await writeFile(path.join(outDir, file), encoded);
+    sizes[file] = encoded.length;
+    files[width] = file;
   }
-  return sizes;
+  return { sizes, files };
 }
 
 /** Boats and night sprites: AVIF at native size, and the lab's WebP unchanged next to it for browsers without AVIF (the boats are AVIF only, as before). */
@@ -180,21 +191,23 @@ function horizonRow(image) {
   return row;
 }
 
-/** Placeholder data URL of every phase, from its smallest written background. */
-async function placeholders(outDir) {
+/** Placeholder data URL of every phase, from its smallest written background (`files`: HERO_FILES). */
+async function placeholders(outDir, files) {
   const urls = {};
   for (const phase of PHASES) {
-    const file = path.join(outDir, `${phase}-${Math.min(...WIDTHS)}.webp`);
+    const file = path.join(outDir, files[phase][Math.min(...WIDTHS)]);
     const tiny = await sharp(file).resize(PLACEHOLDER.width).webp({ quality: PLACEHOLDER.quality, effort: 6 }).toBuffer();
     urls[phase] = `data:image/webp;base64,${tiny.toString('base64')}`;
   }
   return urls;
 }
 
-async function writeManifest(manifestFile, manifest, placeholderUrls) {
+async function writeManifest(manifestFile, manifest, files, placeholderUrls) {
   const source =
     `// Generated by scripts/hero-assets.mjs (npm run hero:assets). Do not edit by hand.\nimport type { HeroAssets, HeroPhase } from '@/types/hero';\n\n` +
     `export const HERO_ASSETS = ${JSON.stringify(manifest, null, 2)} as const satisfies HeroAssets;\n\n` +
+    `/** File of each background per width under /hero/marea/, named by its content (<phase>-<width>.<hash>.webp): served immutable (next.config.ts). */\n` +
+    `export const HERO_FILES = ${JSON.stringify(files, null, 2)} as const satisfies Readonly<Record<HeroPhase, Readonly<Record<number, string>>>>;\n\n` +
     `/** Tiny WebP of each background as a data URL (${PLACEHOLDER.width} px wide): the blurred first paint under the sharp picture (D22). */\n` +
     `export const HERO_PLACEHOLDERS = ${JSON.stringify(placeholderUrls, null, 2)} as const satisfies Readonly<Record<HeroPhase, string>>;\n`;
   await writeFile(manifestFile, source);
@@ -202,10 +215,12 @@ async function writeManifest(manifestFile, manifest, placeholderUrls) {
 
 /** Rewrites only the placeholders of the manifest, from the backgrounds already in `outDir`: no bake, no file in public/ is touched. */
 export async function buildPlaceholders({ outDir = OUT_DIR, manifestFile = MANIFEST } = {}) {
-  const current = /export const HERO_ASSETS = (\{[\s\S]*?\n\}) as const/.exec(await readFile(manifestFile, 'utf8'));
-  if (!current?.[1]) throw new Error(`${manifestFile}: HERO_ASSETS not found (run the full npm run hero:assets)`);
-  const urls = await placeholders(outDir);
-  await writeManifest(manifestFile, JSON.parse(current[1]), urls);
+  const text = await readFile(manifestFile, 'utf8');
+  const current = /export const HERO_ASSETS = (\{[\s\S]*?\n\}) as const/.exec(text);
+  const files = /export const HERO_FILES = (\{[\s\S]*?\n\}) as const/.exec(text);
+  if (!current?.[1] || !files?.[1]) throw new Error(`${manifestFile}: HERO_ASSETS or HERO_FILES not found (run the full npm run hero:assets)`);
+  const urls = await placeholders(outDir, JSON.parse(files[1]));
+  await writeManifest(manifestFile, JSON.parse(current[1]), JSON.parse(files[1]), urls);
   return urls;
 }
 
@@ -218,6 +233,7 @@ export async function buildHeroAssets({ outDir = OUT_DIR, manifestFile = MANIFES
   const baked = await bakePhases();
   const images = { day, ...baked };
   const bytes = {};
+  const files = {};
   const skyTop = {};
   const seaBottom = {};
   const copy = {};
@@ -231,7 +247,9 @@ export async function buildHeroAssets({ outDir = OUT_DIR, manifestFile = MANIFES
     skyTop[phase] = edgeColor(framed, true);
     seaBottom[phase] = edgeColor(framed, false);
     copy[phase] = copyLuma(framed);
-    Object.assign(bytes, await writeBackground(phase, image, outDir));
+    const written = await writeBackground(phase, image, outDir);
+    Object.assign(bytes, written.sizes);
+    files[phase] = written.files;
   }
   Object.assign(bytes, await writeSprites(outDir));
 
@@ -247,7 +265,7 @@ export async function buildHeroAssets({ outDir = OUT_DIR, manifestFile = MANIFES
     seaBottom,
     copyLuma: copy,
   };
-  await writeManifest(manifestFile, manifest, await placeholders(outDir));
+  await writeManifest(manifestFile, manifest, files, await placeholders(outDir, files));
   return { manifest, bytes };
 }
 
@@ -258,6 +276,6 @@ if (isMain && process.argv.includes('--placeholders')) {
   const { manifest, bytes } = await buildHeroAssets();
   const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
   console.log(`source: ${SOURCE_DIR}, picture ${manifest.width}x${manifest.height}, horizon ${manifest.horizon}`);
-  for (const [file, size] of Object.entries(bytes)) console.log(`${file.padEnd(24)} ${kb(size)}`);
+  for (const [file, size] of Object.entries(bytes)) console.log(`${file.padEnd(30)} ${String(size).padStart(8)} B  ${kb(size)}`);
   console.log(`houses: ${JSON.stringify(manifest.houses)}`);
 }

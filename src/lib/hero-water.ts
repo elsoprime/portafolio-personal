@@ -1,4 +1,5 @@
 import { HERO_ASSETS } from '@/lib/hero-assets';
+import { heroFile } from '@/lib/hero-image';
 import type { HeroPhase } from '@/types/hero';
 
 /**
@@ -105,25 +106,26 @@ export function waterCanvasSize({ boxWidth, dpr }: { boxWidth: number; dpr: numb
   return { width, height: Math.max(2, Math.round((width * HERO_ASSETS.height) / HERO_ASSETS.width)) };
 }
 
-const HERO_SRC = /\/hero\/marea\/(day|tarde|night)-(\d+)\.(?:avif|webp)(?:[?#]|$)/;
+const HERO_SRC = /\/hero\/marea\/((day|tarde|night)-(\d+)\.[0-9a-f]{8}\.webp)(?:[?#]|$)/;
 
-/** Phase and width of a hero background URL (the `currentSrc` of the `<img>`), or null for anything else. */
+/** Phase and width of a hero background URL (the `currentSrc` of the `<img>`), or null for anything else: the name must be the manifest's, hash included. */
 export function heroSrcParts(src: string | undefined): { phase: HeroPhase; width: number } | null {
   const match = HERO_SRC.exec(src ?? '');
-  const phase = WATER_PHASES.find((p) => p === match?.[1]);
-  const width = Number(match?.[2]);
-  return phase && HERO_ASSETS.widths.some((w) => w === width) ? { phase, width } : null;
+  const phase = WATER_PHASES.find((p) => p === match?.[2]);
+  const width = Number(match?.[3]);
+  if (!phase || !HERO_ASSETS.widths.some((w) => w === width)) return null;
+  return heroFile(phase, width) === `/hero/marea/${match?.[1] ?? ''}` ? { phase, width } : null;
 }
 
 /**
- * Which width of the backgrounds to upload as textures: the one the `<img>` already picked (`currentSrc`), so a phone does not
- * download a second width. Only without it (not parseable) the small one on phones and the full one elsewhere.
+ * Which width of the backgrounds to upload as textures: the one the `<img>` already picked (`currentSrc`), so no second width is
+ * downloaded. Only without it (not parseable) the small one on phones and the 1921 picture (the `<img>`'s `src`) elsewhere.
  */
 export function waterTextureWidth(currentSrc: string | undefined, narrow: boolean): number {
-  return heroSrcParts(currentSrc)?.width ?? (narrow ? Math.min(...HERO_ASSETS.widths) : Math.max(...HERO_ASSETS.widths));
+  return heroSrcParts(currentSrc)?.width ?? (narrow ? Math.min(...HERO_ASSETS.widths) : HERO_ASSETS.width);
 }
 
-export const waterTextureUrl = (phase: HeroPhase, width: number): string => `/hero/marea/${phase}-${width}.webp`;
+export const waterTextureUrl = (phase: HeroPhase, width: number): string => heroFile(phase, width);
 
 /**
  * The low-GPU guard. The first frames after the water starts are drawn at full speed and the time between them is measured

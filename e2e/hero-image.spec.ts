@@ -14,7 +14,7 @@ test.describe('hero picture without JavaScript', () => {
     await expect(picture).toHaveCount(1);
     await expect(picture).toBeVisible();
     expect(await picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
-    expect(await picture.getAttribute('src')).toMatch(/^\/hero\/marea\/(day|tarde|night)-1921\.webp$/);
+    expect(await picture.getAttribute('src')).toMatch(/^\/hero\/marea\/(day|tarde|night)-1921\.[0-9a-f]{8}\.webp$/);
     expect(await picture.getAttribute('fetchpriority')).toBe('high');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     // The birds layer is server-rendered too, but empty: since stage A2 the swans are drawn by script on its canvas, so without JavaScript there are no swans.
@@ -29,7 +29,7 @@ test.describe('hero picture without JavaScript', () => {
     await page.goto('/');
     const preload = page.locator('link[rel="preload"][as="image"]');
     await expect(preload.first()).toHaveAttribute('fetchpriority', 'high');
-    await expect(preload.first()).toHaveAttribute('imagesrcset', /\/hero\/marea\/(day|tarde|night)-960\.webp 960w, \/hero\/marea\/(day|tarde|night)-1921\.webp 1921w/);
+    await expect(preload.first()).toHaveAttribute('imagesrcset', /\/hero\/marea\/(day|tarde|night)-960\.[0-9a-f]{8}\.webp 960w, \/hero\/marea\/(day|tarde|night)-1921\.[0-9a-f]{8}\.webp 1921w/);
     await expect(preload.first()).toHaveAttribute('imagesizes', /vw/);
   });
 });
@@ -38,7 +38,7 @@ test.describe('hero picture', () => {
   test('paints a blurred placeholder at once, inline (no request of its own), and the sharp background replaces it in the same box (D22)', async ({ page }) => {
     const held: Route[] = [];
     let release = false;
-    await page.route(/\/hero\/marea\/(day|tarde|night)-\d+\.webp/, async (route) => {
+    await page.route(/\/hero\/marea\/(day|tarde|night)-\d+\.[0-9a-f]{8}\.webp/, async (route) => {
       if (release) await route.continue();
       else held.push(route);
     });
@@ -57,7 +57,7 @@ test.describe('hero picture', () => {
     await test.info().attach('first-paint-placeholder', { body: await page.screenshot(), contentType: 'image/png' });
     // The placeholder costs no request: every hero background request is a sharp file, and nothing was fetched as a data URL.
     expect(requests.filter((url) => url.startsWith('data:'))).toEqual([]);
-    expect(requests.filter((url) => /\/hero\/marea\/(day|tarde|night)-/.test(url)).every((url) => /-(960|1921)\.webp$/.test(url))).toBe(true);
+    expect(requests.filter((url) => /\/hero\/marea\/(day|tarde|night)-/.test(url)).every((url) => /-(960|1921|2560|3840)\.[0-9a-f]{8}\.webp$/.test(url))).toBe(true);
     const before = await placeholder.boundingBox();
 
     release = true;
@@ -205,9 +205,9 @@ test.describe('hero picture on a short viewport (the hero keeps its 700px floor 
     const art = artLayout({ width: hero.width, height: hero.height }, HERO_ASSETS);
     expect(art.width, 'the box really is wider than the small file').toBeGreaterThan(960);
     const picture = page.locator('#escena .layer-back .phase img').first();
-    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.currentSrc), { message: 'the picture is picked' }).toMatch(/\/hero\/marea\/\w+-\d+\.webp$/);
+    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.currentSrc), { message: 'the picture is picked' }).toMatch(/\/hero\/marea\/\w+-\d+\.[0-9a-f]{8}\.webp$/);
     const picked = await picture.evaluate((img: HTMLImageElement) => ({ src: img.currentSrc, natural: img.naturalWidth }));
-    expect(picked.src, 'no file narrower than the box it is painted on').toMatch(/-1921\.webp$/);
+    expect(picked.src, 'no file narrower than the box it is painted on').toMatch(/-1921\.[0-9a-f]{8}\.webp$/);
     // With `w` descriptors `naturalWidth` is density-corrected (resource / density), so it reports the box width it covers, not the file's pixels.
     expect(picked.natural, 'the pick covers the whole box').toBeGreaterThanOrEqual(Math.round(art.width));
     // And the picked file itself carries the full source width: nothing was encoded narrower than what the box needs.
