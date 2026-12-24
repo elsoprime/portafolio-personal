@@ -280,6 +280,68 @@ test.describe('/cocina', () => {
     await expect(talla).toBeFocused();
   });
 
+  test('M7-c: the ficha shows the myth\'s illustration (hero-lab design), not the carving, with the rest of the ficha intact', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openKitchen(page, '?repisa=demo');
+    await lookAtShelf(page);
+    const illustrations: Record<string, string> = { trauco: '/hero/marea/trauco.webp', pincoya: '/hero/marea/pincoya.webp', camahueto: '/hero/mitos/camahueto.webp' };
+    const seen: string[] = [];
+    const count = await hotspots(page).count();
+    expect(count).toBe(3);
+    for (let index = 0; index < count; index++) {
+      const talla = hotspots(page).nth(index);
+      await reveal(page, talla);
+      const carving = (await talla.getAttribute('data-carving')) ?? '';
+      await talla.click();
+      const ficha = page.getByRole('dialog');
+      await expect(ficha).toBeVisible();
+      const art = ficha.locator('.ficha-sprite');
+      await expect(art).toHaveAttribute('src', illustrations[carving] ?? 'missing');
+      await expect(art).toHaveAttribute('alt', `Ilustración de ${CARVING_LABELS[carving]}`);
+      await expect(art).toBeVisible();
+      await expect.poll(() => art.evaluate((img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0)).toBe(true);
+      await expect(ficha.locator('img[src^="/interior/"]')).toHaveCount(0);
+      const myth = carving === 'trauco' || carving === 'pincoya' || carving === 'camahueto' ? SHELF_MYTHS[carving] : '';
+      expect(myth).not.toBe('');
+      await expect(ficha.getByText(myth, { exact: true })).toBeVisible();
+      await expect(ficha.locator('.object-preview')).toBeVisible();
+      seen.push(carving);
+      await page.keyboard.press('Escape');
+      await expect(ficha).toHaveCount(0);
+      await expect(talla).toBeFocused();
+    }
+    expect(new Set(seen).size).toBe(3);
+  });
+
+  test('M7-c: three framed prints (Invunche, Voladora, Brujo) hang on the lower shelf: decorative, not focusable, hidden from assistive tech, no click', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openKitchen(page, '?repisa=demo');
+    await lookAtShelf(page);
+    const prints = page.locator('[data-print]');
+    await expect(prints).toHaveCount(3);
+    expect(await prints.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-print')))).toEqual(['invunche', 'voladora', 'brujo']);
+    // Left to right on the wall as the visitor sees it.
+    const lefts = await prints.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().x));
+    expect(lefts[0]).toBeLessThan(lefts[1] ?? 0);
+    expect(lefts[1]).toBeLessThan(lefts[2] ?? 0);
+    // Each is an empty, aria-hidden plane painted with its own framed texture, out of the tab order.
+    for (const print of await prints.all()) {
+      await expect(print).toHaveAttribute('aria-hidden', 'true');
+      const facts = await print.evaluate((node) => ({ tab: node.getAttribute('tabindex'), role: node.getAttribute('role'), inside: node.querySelectorAll('button,a,[tabindex],img').length, tag: node.tagName, painted: getComputedStyle(node).backgroundImage.startsWith('url("blob:') }));
+      expect(facts).toEqual({ tab: null, role: null, inside: 0, tag: 'DIV', painted: true });
+    }
+    // They stand on the lower shelf: below the carvings of the upper one.
+    const printTop = await prints.first().evaluate((node) => node.getBoundingClientRect().top);
+    const carvingBottom = await hotspots(page).first().evaluate((node) => node.getBoundingClientRect().bottom);
+    expect(printTop).toBeGreaterThan(carvingBottom);
+    // Not in the accessibility tree, and a click on one opens nothing.
+    expect(await room(page).ariaSnapshot()).not.toMatch(/Invunche|Voladora|Brujo/);
+    const spot = await prints.nth(1).boundingBox();
+    if (!spot) throw new Error('no print box');
+    await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
   test('ficha: Esc closes it even when the focus has left the dialog', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openKitchen(page, '?repisa=demo');

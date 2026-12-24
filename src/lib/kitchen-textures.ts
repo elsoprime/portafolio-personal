@@ -6,6 +6,7 @@
  * follows. Browser-only (canvas). The canvases are encoded off the main thread (`toBlob`) into object URLs the CSS planes
  * use as backgrounds, and the work yields to the browser between surfaces, so drawing the room never blocks input.
  */
+import { DECORATIVE_PRINTS, type DecorativePrint } from '@/lib/carving-illustrations';
 
 /** Width and height of the plate every region below is measured on. */
 export const PLATE_WIDTH = 1672;
@@ -84,6 +85,51 @@ function cutout(plate: HTMLImageElement, enc: Encoder, path: string, box: readon
   ctx.clip(new Path2D(path), 'evenodd');
   ctx.drawImage(plate, 0, 0);
   return enc.encode(canvas, 'image/png');
+}
+
+/** The illustrations of the framed prints are small (216 × 240); an image that does not load only leaves its frame off the wall. */
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = src;
+  });
+}
+
+/**
+ * A framed print for the lower shelf (the prototype's `enmarcar`): a wooden frame cut from the plate's own timber, a dark
+ * inner edge, a paper mat and the illustration centred on it. Drawn once into a static texture, like the rest of the room.
+ */
+function framedPrint(plate: HTMLImageElement, art: HTMLImageElement, enc: Encoder): Promise<string> {
+  const w = 260;
+  const h = 300;
+  const { canvas, ctx } = makeCanvas(w, h);
+  const frame = ctx.createLinearGradient(0, 0, w, h);
+  frame.addColorStop(0, '#8a5a32');
+  frame.addColorStop(0.5, '#5b361d');
+  frame.addColorStop(1, '#3a2213');
+  ctx.fillStyle = frame;
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(plate, 560, 550, 40, 110, 0, 0, w, 22);
+  ctx.drawImage(plate, 560, 550, 40, 110, 0, h - 22, w, 22);
+  ctx.drawImage(plate, 560, 550, 40, 110, 0, 0, 22, h);
+  ctx.drawImage(plate, 560, 550, 40, 110, w - 22, 0, 22, h);
+  ctx.fillStyle = '#00000045';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#2a1a12';
+  ctx.fillRect(22, 22, w - 44, h - 44);
+  const paper = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, 170);
+  paper.addColorStop(0, '#e9d6b0');
+  paper.addColorStop(1, '#a88a62');
+  ctx.fillStyle = paper;
+  ctx.fillRect(30, 30, w - 60, h - 60);
+  const fit = Math.min((w - 72) / art.naturalWidth, (h - 72) / art.naturalHeight);
+  ctx.drawImage(art, w / 2 - (art.naturalWidth * fit) / 2, h / 2 - (art.naturalHeight * fit) / 2, art.naturalWidth * fit, art.naturalHeight * fit);
+  ctx.strokeStyle = '#ffe2a640';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(23, 23, w - 46, h - 46);
+  return enc.encode(canvas, 'image/webp', 0.92);
 }
 
 /** Wall of vertical boards: strips of the plate's own wood, darkened and separated by seams, lit by the lamp side. */
@@ -299,6 +345,8 @@ const BASKET = [
 ] as const;
 
 export type KitchenTextures = {
+  /** The framed prints of the lower shelf, by id (a print whose illustration failed to load is missing). */
+  prints: Partial<Record<DecorativePrint['id'], string>>;
   /** Wall boards of each side wall. */
   woodLeft: string;
   woodRight: string;
@@ -353,8 +401,14 @@ export async function buildKitchenTextures(plate: HTMLImageElement, cancelled: (
     const doorTexture = await step(() => door(plate, enc, random));
     const cornerLeft = await step(() => corner(pixels, enc, false));
     const cornerRight = await step(() => corner(pixels, enc, true));
+    const prints: KitchenTextures['prints'] = {};
+    for (const print of DECORATIVE_PRINTS) {
+      const art = await loadImage(print.src);
+      if (art) prints[print.id] = await step(() => framedPrint(plate, art, enc));
+    }
     const region = (sx: number, sy: number, sw: number, sh: number) => step(() => crop(plate, enc, sx, sy, sw, sh));
     const textures: KitchenTextures = {
+      prints,
       woodLeft,
       woodRight,
       ceiling,
