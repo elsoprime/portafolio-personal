@@ -17,14 +17,22 @@ const EXIT = { duration: 380, easing: 'ease-in-out' };
 
 const spots = (page: Page) => page.locator('#hero .labels .hotspot');
 
-/** The CSS transitions now on `locator`, as property, duration and easing. */
+/**
+ * The transitions `locator` declares in its current state (hovered or not), as property, duration in ms and easing. Read from the
+ * computed style, not from the running animations: a fast machine can finish a 280 ms transition before the test reads it.
+ */
 const transitions = (locator: Locator) =>
-  locator.evaluate((element) =>
-    element.getAnimations().map((animation) => {
-      const timing = animation.effect?.getTiming();
-      return { property: animation instanceof CSSTransition ? animation.transitionProperty : '', duration: timing?.duration, easing: timing?.easing };
-    }),
-  );
+  locator.evaluate((element) => {
+    const style = getComputedStyle(element);
+    const list = (value: string) => value.split(/,(?![^(]*\))/).map((part) => part.trim());
+    const durations = list(style.transitionDuration);
+    const easings = list(style.transitionTimingFunction);
+    return list(style.transitionProperty).map((property, index) => ({
+      property,
+      duration: Math.round(parseFloat(durations[index % durations.length] ?? '0') * 1000),
+      easing: easings[index % easings.length],
+    }));
+  });
 
 const running = (page: Page) =>
   page.evaluate(() => [...document.querySelectorAll('#hero .labels, #hero .labels *')].flatMap((element) => element.getAnimations()).filter((animation) => animation.playState === 'running').length);
@@ -126,7 +134,7 @@ test('hover raises the sign 1 px and warms its frame and the lantern, easing in 
   const rest = await rect(sign);
   await sign.hover();
   const entering = [...(await transitions(sign)), ...(await transitions(spot.locator('.farol-svg')))];
-  expect(entering.map((t) => t.property).sort()).toEqual(['border-bottom-color', 'border-left-color', 'border-right-color', 'border-top-color', 'box-shadow', 'filter', 'translate']);
+  expect(entering.map((t) => t.property).sort()).toEqual(['border-color', 'box-shadow', 'filter', 'translate']);
   for (const timing of entering) expect({ duration: timing.duration, easing: timing.easing }).toEqual(ENTER);
   await settled(page);
   await highlighted(spot);
