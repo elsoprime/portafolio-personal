@@ -6,7 +6,9 @@ export const HERO_ASSETS = {
   "height": 819,
   "widths": [
     960,
-    1921
+    1921,
+    2560,
+    3840
   ],
   "formats": [
     "webp"
@@ -54,6 +56,28 @@ export const HERO_ASSETS = {
     "night": 0.188
   }
 } as const satisfies HeroAssets;
+
+/** File of each background per width under /hero/marea/, named by its content (<phase>-<width>.<hash>.webp): served immutable (next.config.ts). */
+export const HERO_FILES = {
+  "day": {
+    "960": "day-960.5b007d18.webp",
+    "1921": "day-1921.780ce367.webp",
+    "2560": "day-2560.a6d30448.webp",
+    "3840": "day-3840.6383528a.webp"
+  },
+  "tarde": {
+    "960": "tarde-960.e3eb54e8.webp",
+    "1921": "tarde-1921.4ba38671.webp",
+    "2560": "tarde-2560.b9b948de.webp",
+    "3840": "tarde-3840.2ee3c26c.webp"
+  },
+  "night": {
+    "960": "night-960.4035d8f6.webp",
+    "1921": "night-1921.2e02d481.webp",
+    "2560": "night-2560.6e01498c.webp",
+    "3840": "night-3840.56ab40b7.webp"
+  }
+} as const satisfies Readonly<Record<HeroPhase, Readonly<Record<number, string>>>>;
 
 /** Tiny WebP of each background as a data URL (32 px wide): the blurred first paint under the sharp picture (D22). */
 export const HERO_PLACEHOLDERS = {

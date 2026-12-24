@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { HERO_FILES } from '@/lib/hero-assets';
 import { FRAME_WIDTH, OLD_RECT, edgeSteps, readFrame } from '../../scripts/marea/halo.mjs';
 
 const WIDTH = 1921;
@@ -49,13 +50,13 @@ describe('published tarde and night backgrounds', () => {
   /** The measured steps of the owner's original shader at these edges were 4 (left/right) and 16 (top) levels in tarde; a clean picture reads like day.webp itself. */
   const CLEAN = { medianOverControl: 2, signed: 3 };
 
-  for (const phase of ['tarde', 'night']) {
+  for (const phase of ['tarde', 'night'] as const) {
     for (const format of ['webp']) {
       it(`${phase}-1921.${format} has no lighter box around the houses: its steps on the old rectangle's edges are those of the day picture`, async () => {
         // The source is the 3842 px master (M6.3): the control is read in the picture's own 1921 px space, like the published background.
         const day = await readFrame(path.join(root, 'scripts', 'marea', 'source', 'day.webp'), FRAME_WIDTH);
         const control = edgeSteps(day, day);
-        const steps = edgeSteps(await readFrame(path.join(root, 'public', 'hero', 'marea', `${phase}-1921.${format}`)), day);
+        const steps = edgeSteps(await readFrame(path.join(root, 'public', 'hero', 'marea', HERO_FILES[phase][1921])), day);
         for (const edge of ['left', 'right', 'top'] as const) {
           expect(steps[edge].samples, edge).toBeGreaterThan(100);
           expect(steps[edge].median, `${edge} median`).toBeLessThanOrEqual(control[edge].median + CLEAN.medianOverControl);

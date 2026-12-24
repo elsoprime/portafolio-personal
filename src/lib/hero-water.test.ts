@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HERO_ASSETS } from '@/lib/hero-assets';
+import { HERO_ASSETS, HERO_FILES } from '@/lib/hero-assets';
 import { WEATHER_FX } from '@/lib/hero-fx';
 import { getHeroMoon, getHeroScene, publishHeroMoon, publishHeroScene, subscribeHeroMoon, subscribeHeroScene } from '@/lib/hero-scene-store';
 import {
@@ -74,16 +74,30 @@ describe('waterCanvasSize', () => {
 });
 
 describe('textures', () => {
-  it('reuses the width the <img> picked and only otherwise falls back to small on phones, full elsewhere', () => {
-    expect(waterTextureWidth('http://x/hero/marea/day-1921.webp', true)).toBe(1921);
-    expect(waterTextureWidth('http://x/hero/marea/night-960.webp', false)).toBe(960);
+  const files: Readonly<Record<string, Readonly<Record<number, string>>>> = HERO_FILES;
+  const at = (phase: string, width: number): string => `http://x/hero/marea/${files[phase]?.[width] ?? 'missing'}`;
+
+  it('reuses the width the <img> picked and only otherwise falls back to small on phones, the 1921 picture elsewhere', () => {
+    expect(waterTextureWidth(at('day', 1921), true)).toBe(1921);
+    expect(waterTextureWidth(at('night', 960), false)).toBe(960);
+    expect(waterTextureWidth(at('day', 2560), false)).toBe(2560);
+    expect(waterTextureWidth(at('tarde', 3840), false)).toBe(3840);
     expect(waterTextureWidth('', true)).toBe(960);
     expect(waterTextureWidth(undefined, false)).toBe(1921);
     expect(waterTextureWidth('http://x/hero/marea/day-5000.webp', false)).toBe(1921);
-    expect(heroSrcParts('http://x/hero/marea/tarde-960.webp?v=1')).toEqual({ phase: 'tarde', width: 960 });
+    expect(heroSrcParts(`${at('tarde', 960)}?v=1`)).toEqual({ phase: 'tarde', width: 960 });
+    expect(heroSrcParts(at('night', 3840))).toEqual({ phase: 'night', width: 3840 });
     expect(heroSrcParts('http://x/other.png')).toBeNull();
     expect([...WATER_PHASES]).toEqual([...HERO_PHASES]);
-    expect(waterTextureUrl('tarde', 960)).toBe('/hero/marea/tarde-960.webp');
+    expect(waterTextureUrl('tarde', 960)).toBe(`/hero/marea/${HERO_FILES.tarde[960]}`);
+    expect(waterTextureUrl('day', 3840)).toBe(`/hero/marea/${HERO_FILES.day[3840]}`);
+  });
+
+  it('accepts a background URL only with the content hash of the manifest (M6.3 T3): no unhashed name, no stale hash, no width it does not publish', () => {
+    expect(heroSrcParts('http://x/hero/marea/day-1921.webp')).toBeNull();
+    expect(heroSrcParts('http://x/hero/marea/day-1921.00000000.webp')).toBeNull();
+    expect(heroSrcParts(at('day', 2560).replace('-2560.', '-2561.'))).toBeNull();
+    expect(heroSrcParts(at('day', 1921).replace('day-', 'night-'))).toBeNull();
   });
 });
 

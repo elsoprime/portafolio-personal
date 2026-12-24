@@ -1,4 +1,4 @@
-import { HERO_ASSETS } from '@/lib/hero-assets';
+import { HERO_ASSETS, HERO_FILES } from '@/lib/hero-assets';
 import { HERO_FRAMING, houseCluster } from '@/lib/hero-layout';
 import type { HeroPhase } from '@/types/hero';
 
@@ -19,15 +19,33 @@ export function heroSizes(): string {
   return `max(100vw, min(max(100vw, max(${aspectFloorPx.toFixed(1)}px, ${aspectVh.toFixed(1)}vh)), ${fitVw.toFixed(1)}vw))`;
 }
 
-const fileName = (phase: HeroPhase, width: number, format: string): string => `/hero/marea/${phase}-${width}.${format}`;
+/**
+ * Where phones end (M6.3 S7): the `<source>` of the picture and the two LCP preloads use these complementary queries, so a screen up to
+ * 900 px wide only ever sees the phone widths and anything wider can get 2560 and 3840.
+ */
+export const HERO_MEDIA = { wide: '(min-width: 901px)', phone: '(max-width: 900px)' } as const;
 
-export type HeroImage = { webp: string; src: string; width: number; height: number };
+const FILES: Readonly<Record<HeroPhase, Readonly<Record<number, string>>>> = HERO_FILES;
 
-/** `srcset` string of a background (WebP: it keeps the painted texture at half the bytes of an AVIF of the same detail), plus the largest as the `<img>` `src`. */
+/** URL of a background at one of the manifest's widths (its content-hashed name). */
+export function heroFile(phase: HeroPhase, width: number): string {
+  const name = FILES[phase][width];
+  if (!name) throw new Error(`hero-assets.ts has no ${phase} background at ${width} px (run npm run hero:assets)`);
+  return `/hero/marea/${name}`;
+}
+
+/** The widths a phone may get: up to the picture's own 1921 px. */
+const PHONE_WIDTHS = HERO_ASSETS.widths.filter((width) => width <= HERO_ASSETS.width);
+
+export type HeroImage = { srcSet: string; phoneSrcSet: string; src: string; width: number; height: number };
+
+/**
+ * `srcset` strings of a background (WebP: it keeps the painted texture at half the bytes of an AVIF of the same detail): every width for screens
+ * wider than a phone (`srcSet`, the `<source>`), the phone widths for the `<img>` itself (`phoneSrcSet`), and the 1921 picture as its `src`.
+ */
 export function heroImage(phase: HeroPhase): HeroImage {
-  const srcSet = (format: string): string => HERO_ASSETS.widths.map((width) => `${fileName(phase, width, format)} ${width}w`).join(', ');
-  const largest = Math.max(...HERO_ASSETS.widths);
-  return { webp: srcSet('webp'), src: fileName(phase, largest, 'webp'), width: HERO_ASSETS.width, height: HERO_ASSETS.height };
+  const srcSet = (widths: readonly number[]): string => widths.map((width) => `${heroFile(phase, width)} ${width}w`).join(', ');
+  return { srcSet: srcSet(HERO_ASSETS.widths), phoneSrcSet: srcSet(PHONE_WIDTHS), src: heroFile(phase, HERO_ASSETS.width), width: HERO_ASSETS.width, height: HERO_ASSETS.height };
 }
 
 /**

@@ -7,13 +7,18 @@ import { HeroMyth } from '@/components/hero-myth';
 import { HeroPicture } from '@/components/hero-picture';
 import { HeroWaterLoader } from '@/components/hero-water-loader';
 import { HERO_ASSETS } from '@/lib/hero-assets';
-import { heroImage, heroSizes } from '@/lib/hero-image';
+import { HERO_MEDIA, heroImage, heroSizes } from '@/lib/hero-image';
 import { HERO_PHASES, type HeroPhase } from '@/types/hero';
 
-/** Asks for the LCP image before the `<img>` is parsed. */
+/**
+ * Asks for the LCP image before the `<img>` is parsed: one preload per branch of the `<picture>`, with the same media, srcset and sizes, so the
+ * browser fetches only the matching one and picks the same file as the picture (one download). Not `<Image preload>`: it has no `media`.
+ */
 function preloadLcp(phase: HeroPhase): void {
   const image = heroImage(phase);
-  preload(image.src, { as: 'image', imageSrcSet: image.webp, imageSizes: heroSizes(), fetchPriority: 'high' });
+  const sizes = heroSizes();
+  preload(image.src, { as: 'image', fetchPriority: 'high', imageSrcSet: image.srcSet, imageSizes: sizes, media: HERO_MEDIA.wide });
+  preload(image.src, { as: 'image', fetchPriority: 'high', imageSrcSet: image.phoneSrcSet, imageSizes: sizes, media: HERO_MEDIA.phone });
 }
 
 const others = (phase: HeroPhase): HeroPhase[] => HERO_PHASES.filter((p) => p !== phase);

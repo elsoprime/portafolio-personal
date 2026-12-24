@@ -17,6 +17,16 @@ function strapiImagePattern(): RemotePattern[] {
 }
 
 const nextConfig: NextConfig = {
+  // The hero backgrounds are named by their content (scripts/hero-assets.mjs: <phase>-<width>.<hash>.webp), so they can be cached for a year;
+  // the sprites next to them keep fixed names and Next's default for /public (max-age=0).
+  async headers() {
+    return [
+      {
+        source: "/hero/marea/:file((?:day|tarde|night)-\\d+\\.[0-9a-f]{8}\\.webp)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+    ];
+  },
   images: {
     formats: ['image/avif', 'image/webp'],
     dangerouslyAllowLocalIP: process.env.NODE_ENV === "development",
