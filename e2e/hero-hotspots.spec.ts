@@ -53,8 +53,13 @@ test.describe('house hotspots', () => {
           .flatMap((control) => {
             const box = control.getBoundingClientRect();
             const hits: string[] = [];
+            // A round control (GitHub) is only clickable inside its circle: skip samples on or outside the edge, where the hit test
+            // falls to whatever lies under it whatever the stacking order is (0.85, 0.85 is 21.8 px from the centre of a 22 px circle).
+            const radius = Math.min(box.width, box.height) / 2;
+            const round = parseFloat(getComputedStyle(control).borderTopLeftRadius) >= radius;
             for (const fx of [0.15, 0.5, 0.85]) {
               for (const fy of [0.15, 0.5, 0.85]) {
+                if (round && Math.hypot((fx - 0.5) * box.width, (fy - 0.5) * box.height) > radius - 2) continue;
                 const top = document.elementFromPoint(box.left + box.width * fx, box.top + box.height * fy);
                 if (top && !control.contains(top)) hits.push(`${control.getAttribute('aria-label') ?? control.textContent?.trim()} under ${top.className}`);
               }
