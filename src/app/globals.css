@@ -106,14 +106,14 @@ html[data-hero-tone='light'] .navbar:not(.solid) :is(.brand, .brand-icon) { colo
 .blend-dip { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: #070b18; opacity: var(--dip, 0); transition: opacity .8s var(--ease); }
 /*
  * A little darker while the sun is low (stage C: sunDim in sun-light.ts; --sun-dim from the server and from the HUD in «Hora real», 0 by hand).
- * After the WebGL water and the Corcovado, so the picture and the water dim alike; the sky-fill takes the same veil, so no edge shows.
+ * After the WebGL water, so the picture and the water dim alike; the sky-fill takes the same veil, so no edge shows.
  * The sky-fill's veil has no z-index: it stays under the picture box, which has its own.
  */
 .sun-dim, .sky-fill::after { position: absolute; inset: 0; pointer-events: none; background: #070b18; opacity: var(--sun-dim, 0); transition: opacity .8s var(--ease); }
 .sun-dim { z-index: 3; }
 .sky-fill::after { content: ''; }
 /*
- * The real moon (hero-moon.tsx, stage B2): above the water, behind the Corcovado and the clouds. Rendered only at night with the moon up, so
+ * The real moon (hero-moon.tsx, stage B2): above the water, behind the clouds. Rendered only at night with the moon up, so
  * its picture is never requested by day. --moon-x/-y/-d are its centre and diameter in the picture (moonSky), --moon-sight the clouds'
  * factor (moonVisibility) and --moon-lit the lit fraction times it. The disc is the full-moon photo under the phase mask (an inline SVG
  * data URL); the glow follows the lit shape (drop-shadow on the parent of the masked disc). The column of light on the water is still. The
@@ -141,7 +141,7 @@ html[data-hero-tone='light'] .navbar:not(.solid) :is(.brand, .brand-icon) { colo
 @keyframes moon-pass { 0% { transform: translate(-125%, 30%); } 5%, 100% { transform: translate(125%, -20%); } }
 @media (prefers-reduced-motion: reduce) { .moon .moon-voladora { display: none; } }
 /*
- * Shooting stars (hero-art.tsx, stage D): at night (data-fx~='myth') with a clear or windy sky, in front of the Corcovado and behind the clouds.
+ * Shooting stars (hero-art.tsx, stage D): at night (data-fx~='myth') with a clear or windy sky, in front of the backgrounds and behind the clouds.
  * Shown with display, so the 420 s cycle starts from zero when the night shows: the first streak crosses at 30 s, the second 3 minutes later,
  * then one every 4 and 3 minutes in turn, 1.2 s each. --x is a position in the hero (cqw, minus the picture's left edge), --y in the picture,
  * --a the direction, --l the length; the head leads. Reduced motion leaves them out; pause, off-screen and a hidden tab stop them (.stage rules).
@@ -211,29 +211,12 @@ html[data-hero-tone='light'] .navbar:not(.solid) :is(.brand, .brand-icon) { colo
 @keyframes windStreak { from { translate: -40% 0; } to { translate: 360% 0; } }
 
 /*
- * Corcovado (hero-corcovado.tsx): the owner's mountain painting behind the houses (S17, supersedes D7). Same box, mask and clip-path as the
- * lab (hero-lab/coast.css); the clip-path follows the roofs so the houses stay in front of it. --peak, --warm and --blue (corcovadoVars in
- * hero-fx.ts) darken it and tint it blue at night.
+ * Coast layer (hero-coast.tsx): the swans, from hero-lab/coast.css (S17). --sunlight and --life come from the hero (coastVars in hero-fx.ts):
+ * the day life dims in the golden hour and fades out at night. The launches and the Caleuche left the hero in stage M6.3 (S8).
  */
-.corcovado { position: absolute; z-index: 3; left: 51%; top: 10%; width: 47%; height: 56%; opacity: .87; pointer-events: none;
-  mask-image: linear-gradient(90deg, transparent, #000 20%, #000 83%, transparent), linear-gradient(#000 45%, transparent 80%);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%, #000 83%, transparent), linear-gradient(#000 45%, transparent 80%);
-  mask-composite: intersect; -webkit-mask-composite: source-in;
-  clip-path: polygon(0 0, 100% 0, 100% 77%, 82% 78%, 65% 80%, 64% 69%, 59% 61%, 59% 57%, 58% 57%, 58% 60%, 53% 59%, 46% 70%, 44% 70%, 38% 59%, 34% 60%, 24% 70%, 21% 69%, 14% 58%, 0 70%);
-  filter: brightness(var(--peak, 1)) sepia(var(--warm, 0)) hue-rotate(var(--blue, 0deg)); }
-
-/*
- * Coast layer (hero-coast.tsx): the owner's launches (rocking at their moorings, never sailing, a lamp in each cabin at night), swans and the
- * Caleuche, from hero-lab/coast.css (S17). --sunlight, --life and --myth come from the hero (coastVars in hero-fx.ts): the boats dim
- * in the golden hour and at night, the day life fades out, the Caleuche and the cabin lamps appear in the last quarter of the cycle (night).
- */
-.coast, .coast-legend, .coast-birds { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
-/* The dimming is a filter on the SVG root (compositor): on a group inside the animated SVG it cost 250 ms/s of main thread. The Caleuche and the lamps are in their own SVG, undimmed. */
+.coast, .coast-birds { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+/* The dimming is a filter on the SVG root (compositor): on a group inside the animated SVG it cost 250 ms/s of main thread. */
 .coast { filter: brightness(var(--sunlight, 1)); }
-.coast .mooring { fill: none; stroke: #493c2e; stroke-width: 1.65; }
-.coast .boat, .coast-legend .boat { transform-origin: 85px 81px; animation: moor 5.8s ease-in-out infinite; }
-.coast .boat.second, .coast-legend .boat.second { animation-duration: 7.2s; animation-delay: -3s; }
-@keyframes moor { 0%, 100% { transform: translateY(0) rotate(-.6deg); } 50% { transform: translateY(2px) rotate(.65deg); } }
 .coast .daylife { opacity: var(--life, 1); }
 /* The birds: one canvas the size of the picture, redrawn by script (an SVG or a moving box would re-layerize the whole page every frame). */
 .coast-birds { overflow: hidden; filter: brightness(var(--sunlight, 1)); opacity: var(--life, 1); }
@@ -242,18 +225,6 @@ html[data-hero-tone='light'] .navbar:not(.solid) :is(.brand, .brand-icon) { colo
 /* In the full night the day life is invisible (--life = 0, no 'daylife' in data-fx): paused, it costs nothing. */
 .hero:not([data-fx~='daylife']) .coast .daylife * { animation-play-state: paused; }
 @keyframes swim { from { transform: translate(-75px, 12px); } to { transform: translate(133px, -8px); } }
-.coast-legend .legend, .coast-legend .cabin-light { opacity: var(--myth, 0); }
-.coast-legend .marea-caleuche { animation: apparition 34s ease-in-out infinite; opacity: .84; }
-/* More specific than the animation shorthands above, so the paused state wins until the night shows them. */
-.hero:not([data-fx~='myth']) .coast-legend :is(.marea-caleuche, .boat) { animation-play-state: paused; }
-@keyframes apparition { 0%, 100% { transform: translate(-3px, 0); opacity: .86; } 34% { transform: translate(4px, 1px); opacity: .96; } 66% { transform: translate(7px, 0); opacity: .17; } 77% { opacity: .08; } }
-/* A hero of a narrow aspect (phones) shows less than half of the picture: the lab moves the launches and their moorings to stay in it (max-aspect-ratio 13/10). */
-@container (max-aspect-ratio: 13/10) {
-  .berth-orange { transform: translate(624px, 550px) scale(1.3); }
-  .berth-green { transform: translate(1498px, 547px) scale(-1.28, 1.28); }
-  .coast .mooring-orange { d: path("M840 604Q808 606 808 546"); }
-  .coast .mooring-green { d: path("M1285 598Q1320 612 1354 549"); }
-}
 @media (max-width: 900px) {
   .coast .swan { translate: 91px 0; animation-name: channel; }
 }

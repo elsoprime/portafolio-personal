@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WEATHER_STATES } from '@/lib/weather-states';
-import { WEATHER_FX, activeLayers, coastVars, corcovadoVars, heroVars } from '@/lib/hero-fx';
+import { WEATHER_FX, activeLayers, coastVars, heroVars } from '@/lib/hero-fx';
 
 describe('weather layers', () => {
   it('has a mapping for every weather state', () => {
@@ -36,7 +36,7 @@ describe('activeLayers', () => {
     for (const state of WEATHER_STATES) expect(activeLayers({ weather: state, t: 0 }).includes('wind')).toBe(state === 'viento');
   });
 
-  it('turns the myth layer (the night cast, the Caleuche, the cabin lamps) on only past t = 0.75, as the lab hides it at 75 of 100 or less', () => {
+  it('turns the myth layer (the night cast, the moon, the shooting stars) on only past t = 0.75, as the lab hides it at 75 of 100 or less', () => {
     for (const t of [0, 0.5, 0.55, 0.74, 0.75]) expect(activeLayers({ weather: 'despejado', t })).not.toContain('myth');
     expect(activeLayers({ weather: 'despejado', t: 0.76 })).toContain('myth');
     expect(activeLayers({ weather: 'despejado', t: 1 })).toContain('myth');
@@ -64,22 +64,12 @@ describe('heroVars', () => {
   });
 });
 
-describe('corcovadoVars', () => {
-  it('is untouched by day, warmer and a little darker at dusk, and dark and blue at night (the lab formulas)', () => {
-    expect(corcovadoVars(0)).toEqual({ peak: 1, warm: 0, blue: 0 });
-    const dusk = corcovadoVars(0.5);
-    expect(dusk.peak).toBeCloseTo(0.83, 10);
-    expect(dusk.warm).toBeCloseTo(0.56, 10);
-    expect(dusk.blue).toBe(0);
-    const night = corcovadoVars(1);
-    expect(night.peak).toBeCloseTo(0.35, 10);
-    expect(night.warm).toBeCloseTo(0.7, 10);
-    expect(night.blue).toBe(160);
-  });
-
-  it('is written as CSS variables, the hue in degrees', () => {
-    expect(heroVars({ t: 0, weather: 'despejado' })).toMatchObject({ '--peak': '1', '--warm': '0', '--blue': '0deg' });
-    expect(heroVars({ t: 1, weather: 'despejado' })).toMatchObject({ '--peak': '0.35', '--warm': '0.7', '--blue': '160deg' });
+describe('no Corcovado layer (M6.3)', () => {
+  it('writes none of the old Corcovado filter variables: the volcano is painted in the backgrounds and lit by their bake', () => {
+    for (const t of [0, 0.5, 1]) {
+      const vars = heroVars({ t, weather: 'despejado' });
+      for (const name of ['--peak', '--warm', '--blue']) expect(vars, `${name} at t ${t}`).not.toHaveProperty(name);
+    }
   });
 });
 
@@ -89,11 +79,11 @@ describe('coastVars', () => {
     expect(coastVars(1)).toEqual({ life: 0, myth: 1, sunlight: 0.4 });
   });
 
-  it('dims the boats in the golden hour without showing the Caleuche', () => {
+  it('dims the day life in the golden hour without showing the night layers', () => {
     expect(coastVars(0.5)).toEqual({ life: 1, myth: 0, sunlight: 0.75 });
   });
 
-  it('shows the Caleuche only in the last part of the night', () => {
+  it('shows the night layers only in the last part of the night', () => {
     expect(coastVars(0.7).myth).toBe(0);
     expect(coastVars(0.9).myth).toBe(1);
     expect(coastVars(0.8).myth).toBeGreaterThan(0);

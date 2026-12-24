@@ -94,14 +94,19 @@ test('on a night with the moon up it is drawn where moonSky puts it, and its ima
   await expect.poll(() => requested.length).toBeGreaterThan(0);
 });
 
-test('with ?luna=0.5 the full moon is at the apex of the arc, above the water and behind the Corcovado', async ({ page }) => {
+test('with ?luna=0.5 the full moon is at the apex of the arc, above the water and behind the clouds', async ({ page }) => {
   await openHero(page, '?hora=noche&clima=despejado&luna=0.5');
   await expect(disc(page)).toBeVisible();
-  await expect(page.locator('#escena .corcovado')).toBeVisible();
+  // The water is mounted once the page is idle (HeroWaterLoader): its place in the stack is read below.
+  await expect(page.locator('#escena .water-host')).toHaveCount(1);
   const at = await discInPicture(page);
   expect(at?.x).toBeCloseTo(0.65, 2);
   expect(at?.y).toBeCloseTo(onScreenY(page, 0.14), 2);
-  await expect(page.locator('#escena .moon-path')).toBeVisible();
+  // The still column of light shows under it until the WebGL water takes the reflection over (B3; hero-water.spec.ts pins that one): the water is
+  // mounted above, so on a device that runs it the column has stepped aside by now.
+  await expect
+    .poll(async () => (await page.locator('#escena .water-host[data-state="on"]').count()) > 0 || (await page.locator('#escena .moon-path').isVisible()))
+    .toBe(true);
   // The copy enters sliding up (`.load-in`, fadeUp): compare with where it rests, not with a block still on its way (it crossed the disc on a phone).
   await expect
     .poll(() => page.locator('.hero-copy').evaluate((el) => el.getAnimations({ subtree: true }).filter((animation) => animation.playState === 'running').length))
@@ -116,10 +121,10 @@ test('with ?luna=0.5 the full moon is at the apex of the arc, above the water an
   const order = await page.evaluate(() => {
     const all = [...document.querySelectorAll('#escena .layer-back > *')];
     const index = (selector: string) => all.findIndex((el) => el.matches(selector) || el.querySelector(selector) !== null);
-    return { water: index('.water-host'), moon: index('.moon'), corcovado: index('.corcovado') };
+    return { water: index('.water-host'), moon: index('.moon'), clouds: index('.fx-clouds') };
   });
   expect(order.moon).toBeGreaterThan(order.water);
-  expect(order.moon).toBeLessThan(order.corcovado);
+  expect(order.moon).toBeLessThan(order.clouds);
 });
 
 test('a waxing quarter (?luna=0.25) is lit on the left and a waning one (?luna=0.75) on the right, as seen from Ancud', async ({ page }) => {

@@ -4,6 +4,9 @@
 // The sky mask below is the colour test alone, the waterline the plain one: the houses already read as land by colour.
 // Stage B2 (odd/tasks/b-luna-real.md): the night has no painted moon (disc, halo, texture) and no moon glint on the water; the real moon
 // is its own layer (hero-moon.tsx). Every removed term is multiplied by (1.-night), so tarde (night = 0) is the same as before.
+// Stage M6.3 (odd/tasks/m6-3-hero-volcan.md, S3): the far village and the right-hand palafitos of the v3 picture get lit windows and their
+// reflections at night only (tarde and day unlit). Positions measured on the owner's v3 night sheet, in 1921 x 819 picture pixels: like
+// every coordinate here they are taken from uv, so they hold at any bake size (the 3842 master too).
 precision highp float;
 uniform sampler2D photo;
 uniform float phase;
@@ -19,12 +22,34 @@ float noise(vec2 p){
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
  mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
 }
+// A lit window without bars (the far ones are a few pixels wide: a cross would black out their centre).
+float glow(vec2 center, vec2 radius){
+ vec2 d=abs((uv*vec2(1921.,819.)-center)/radius);
+ return 1.-smoothstep(.84,1.08,max(d.x,d.y));
+}
 float pane(vec2 center, vec2 radius){
  vec2 d=abs((uv*vec2(1921.,819.)-center)/radius);
- return (1.-smoothstep(.84,1.08,max(d.x,d.y)))*smoothstep(.04,.15,min(d.x,d.y));
+ return glow(center,radius)*smoothstep(.04,.15,min(d.x,d.y));
 }
 float windowLight(float x,float y){
  return pane(vec2(x,y),vec2(10.,12.));
+}
+// Lit windows of the far village and of the right-hand group: centre and half size (x, y, half width, half height).
+const vec4 VILLAGE[16]=vec4[16](
+ vec4(468.,526.,1.6,1.6),vec4(479.5,526.,1.6,1.6),vec4(490.5,526.,1.3,1.6),vec4(510.5,526.,1.3,1.6),vec4(472.5,531.5,1.3,1.6),vec4(505.5,534.5,1.3,1.3),
+ vec4(551.,521.,1.6,1.6),vec4(560.5,521.,2.,2.4),vec4(570.5,521.,2.,2.4),vec4(580.5,521.,2.,2.4),vec4(560.,526.,2.4,1.4),vec4(574.,526.,2.4,1.4),
+ vec4(599.,530.,1.3,1.3),vec4(624.5,525.,1.3,1.6),vec4(653.,528.,1.6,1.6),vec4(671.5,527.5,1.3,1.3));
+const vec4 RIGHT[6]=vec4[6](
+ vec4(1561.6,539.4,3.,3.5),vec4(1589.,517.,3.5,4.5),vec4(1606.,517.,3.5,4.5),vec4(1598.6,537.6,5.,4.),vec4(1633.,534.5,4.5,4.),vec4(1827.3,517.5,10.5,16.5));
+// Row where the water starts under each right-hand window (the white shed, the red house, the big red house on its tall piles); the village's is 537.
+const float RIGHT_WATER[6]=float[6](567.,575.,575.,575.,575.,600.);
+// Broken streak of a window's light on the water, below `top` and `len` rows long (pixel space of the picture).
+float streak(vec2 px,vec4 win,float top,float len){
+ float dy=px.y-top;
+ float dx=px.x-win.x+(noise(vec2(px.y*.45,win.x))-.5)*2.4;
+ float across=1.-smoothstep(.6,1.4,abs(dx)/max(win.z,1.6));
+ float along=step(0.,dy)*(1.-smoothstep(0.,len,dy));
+ return across*along*smoothstep(.3,.7,noise(vec2(px.x*.3,px.y*.7)));
 }
 void main(){
  vec2 p=uv;
@@ -71,5 +96,19 @@ void main(){
  sea+=light*reflected*pow(lum,2.)*1.55*night*clamp((1.-p.y)*4.,0.,1.);
  vec3 color=mix(mix(land,air,sky),sea,water);
  color=mix(color,light+vec3(.15,.14,.12)*hash(floor(p*220.)),w*(.35+.65*night));
+ vec2 px=p*vec2(1921.,819.);
+ float lit=0.;
+ float shine=0.;
+ for(int i=0;i<16;i++){
+   lit+=glow(VILLAGE[i].xy,VILLAGE[i].zw);
+   shine+=streak(px,VILLAGE[i],537.,20.);
+ }
+ for(int i=0;i<6;i++){
+   lit+=i==5?pane(RIGHT[i].xy,RIGHT[i].zw):glow(RIGHT[i].xy,RIGHT[i].zw);
+   shine+=streak(px,RIGHT[i],RIGHT_WATER[i],48.);
+ }
+ float wet=smoothstep(.06,.16,c.b-c.r);
+ color=mix(color,light+vec3(.15,.14,.12)*hash(floor(p*220.)),clamp(lit,0.,1.)*night);
+ color+=light*clamp(shine,0.,1.)*wet*.75*night;
  pixel=vec4(color,1.);
 }

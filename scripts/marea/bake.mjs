@@ -1,7 +1,8 @@
 /**
  * Bakes the tarde and night backgrounds of MAREA from day.webp by running solar.frag once per phase in a headless
  * browser (WebGL2, SwiftShader is enough: it is a one-off offline step). Same recipe as the owner's lab (hero-lab/bake.cjs);
- * the shader here is the fixed one (no hard rectangle around the houses, see solar.frag).
+ * the shader here is the fixed one (no hard rectangle around the houses, see solar.frag). The frames come out at the source's own size
+ * (the 3842 x 1638 master since stage M6.3): the shader works in uv, so any published width is cut from them afterwards.
  *
  *   import { bakePhases } from './bake.mjs';
  *   const { tarde, night } = await bakePhases();   // raw RGBA frames { data, width, height }

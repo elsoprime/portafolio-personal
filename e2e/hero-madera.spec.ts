@@ -104,10 +104,35 @@ test.describe('hover and focus scenes (S8)', () => {
       expect(scene.opacity).toBe(1);
       expect(await rect(control)).toEqual(before);
     }
-    // The crossing carries the Caleuche already painted on the coast; the treasure gilds a copy of the label; the compass finds north.
+    // The crossing carries the Caleuche picture; the treasure gilds a copy of the label; the compass finds north.
     await expect(explorar(page).locator('.madera-caleuche')).toHaveCSS('background-image', /\/hero\/marea\/caleuche\.avif/);
     await expect(heroConsole(page).locator('.madera-gold')).toHaveText(/Abrir consola/);
     await expect(github(page).locator('.madera-compass')).toHaveCount(1);
+  });
+
+  test('the Caleuche picture is fetched only on the first hover of Explorar (M6.3 S8: the hero no longer shows it) and it loads', async ({ page }) => {
+    const requested: number[] = [];
+    page.on('requestfinished', async (request) => {
+      if (/\/hero\/marea\/caleuche\.avif$/.test(request.url())) requested.push((await request.response())?.status() ?? 0);
+    });
+    await openHero(page, '?hora=noche&clima=despejado');
+    await settled(page);
+    await page.waitForLoadState('load');
+    await page.waitForTimeout(2500);
+    expect(requested, 'before the hover').toEqual([]);
+    await expect(page.locator('link[rel="preload"][href*="caleuche"]')).toHaveCount(0);
+    await explorar(page).hover();
+    await expect.poll(() => requested).toEqual([200]);
+    const loaded = await explorar(page)
+      .locator('.madera-caleuche')
+      .evaluate(async (element) => {
+        const url = /url\("([^"]+)"\)/.exec(getComputedStyle(element).backgroundImage)?.[1] ?? '';
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        return image.naturalWidth;
+      });
+    expect(loaded).toBeGreaterThan(0);
   });
 
   test('leaving fades back to the wood in 320ms, also in the middle of the crossing, and coming back restarts it', async ({ page }) => {

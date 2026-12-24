@@ -187,9 +187,10 @@ test.describe('shooting stars', () => {
     }
   });
 
-  test('blue-white like the moon glow, a thin gradient with no image, in front of the Corcovado and behind the clouds', async ({ page }) => {
+  test('blue-white like the moon glow, a thin gradient with no image, in front of the backgrounds and the water and behind the clouds', async ({ page }) => {
     await openHero(page, '?hora=noche&clima=despejado');
-    await expect(page.locator('#escena .corcovado')).toBeVisible();
+    // The water is mounted once the page is idle (HeroWaterLoader): wait for it before reading the order of the layers.
+    await expect(page.locator('#escena .water-host')).toHaveCount(1);
     await expect(meteors(page)).toHaveCSS('pointer-events', 'none');
     await expect(meteors(page)).toHaveAttribute('aria-hidden', 'true');
     for (const look of await streaks(page).evaluateAll((nodes) => nodes.map((el) => ({ image: getComputedStyle(el).backgroundImage, height: getComputedStyle(el).height })))) {
@@ -201,12 +202,12 @@ test.describe('shooting stars', () => {
       const all = [...document.querySelectorAll('#escena .layer-back > *')];
       const index = (selector: string) => all.findIndex((el) => el.matches(selector) || el.querySelector(selector) !== null);
       const z = (selector: string) => Number(getComputedStyle(document.querySelector(selector) ?? document.body).zIndex);
-      return { corcovado: index('.corcovado'), meteors: index('.meteors'), clouds: index('.fx-clouds'), zCorcovado: z('#escena .corcovado'), zMeteors: z('#escena .meteors'), zClouds: z('#escena .fx-clouds') };
+      return { water: index('.water-host'), meteors: index('.meteors'), clouds: index('.fx-clouds'), zWater: z('#escena .water-host'), zMeteors: z('#escena .meteors'), zClouds: z('#escena .fx-clouds') };
     });
-    expect(layers.corcovado).toBeGreaterThanOrEqual(0);
-    expect(layers.meteors, 'after the Corcovado').toBeGreaterThan(layers.corcovado);
+    expect(layers.water).toBeGreaterThanOrEqual(0);
+    expect(layers.meteors, 'after the backgrounds and the water').toBeGreaterThan(layers.water);
     expect(layers.clouds, 'before the clouds').toBeGreaterThan(layers.meteors);
-    expect(layers.zMeteors).toBeGreaterThanOrEqual(layers.zCorcovado);
+    expect(layers.zMeteors).toBeGreaterThanOrEqual(layers.zWater);
     expect(layers.zMeteors).toBeLessThan(layers.zClouds);
     // Outside the night cast (its animations are counted in hero-myth.spec.ts) and outside the paused scene layers.
     expect(await meteors(page).evaluate((el) => el.closest('.myth-cast, .fx') === null)).toBe(true);

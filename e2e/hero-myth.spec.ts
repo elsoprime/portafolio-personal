@@ -3,7 +3,8 @@ import { hud, openHero } from './hero-helpers';
 
 test.setTimeout(120_000);
 
-// S17: the night cast of the lab (brujo, voladora, pincoya, trauco and invunche on islotes) and the Corcovado layer.
+// S17: the night cast of the lab (brujo, voladora, pincoya, trauco and invunche on islotes). The separate Corcovado layer is gone since M6.3
+// (the volcano is painted in the v3 background; its absence is in hero-fondo-v3.spec.ts).
 
 const FIGURES = ['.myth-brujo', '.myth-voladora', '.myth-pincoya', '.islet-trauco .myth-trauco', '.islet-invunche .myth-invunche'] as const;
 const MYTH_FILES = /\/hero\/marea\/(brujo|voladora|pincoya|trauco|invunche|islotes)\./;
@@ -80,10 +81,9 @@ test.describe('night cast', () => {
     }
   });
 
-  test('nothing from the cast or the Corcovado layer takes a click: the houses and the HUD answer at their centre', async ({ page }) => {
+  test('nothing from the cast takes a click: the houses and the HUD answer at their centre', async ({ page }) => {
     await openHero(page, '?hora=noche&clima=despejado');
-    await expect(page.locator('#escena .corcovado')).toBeVisible();
-    for (const selector of ['#escena .myth-cast', '#escena .myth-cast *', '#escena .corcovado']) {
+    for (const selector of ['#escena .myth-cast', '#escena .myth-cast *']) {
       const events = await page.locator(selector).evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).pointerEvents));
       expect(new Set(events), selector).toEqual(new Set(['none']));
     }
@@ -97,7 +97,7 @@ test.describe('night cast', () => {
     const covered = await hud(page).locator('input, button, select').evaluateAll((nodes) =>
       nodes.filter((node) => {
         const rect = node.getBoundingClientRect();
-        return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.closest('.myth-cast, .corcovado') != null;
+        return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.closest('.myth-cast') != null;
       }).length,
     );
     expect(covered).toBe(0);
@@ -122,40 +122,5 @@ test.describe('night cast', () => {
     await expect.poll(running).toBe(0);
     await pause.click();
     await expect.poll(running).toBe(3);
-  });
-});
-
-test.describe('Corcovado', () => {
-  test('is mounted after the LCP image, never preloaded, and the lab filter follows the light', async ({ page }) => {
-    const order: string[] = [];
-    page.on('requestfinished', (request) => {
-      const match = /\/hero\/marea\/(day|tarde|night|corcovado)[-.]/.exec(request.url());
-      if (match?.[1]) order.push(match[1]);
-    });
-    await page.goto('/?hora=dia&clima=despejado');
-    await expect(page.locator('#escena .corcovado')).toBeVisible();
-    await expect.poll(() => order.includes('corcovado')).toBe(true);
-    expect(order.indexOf('day')).toBeGreaterThanOrEqual(0);
-    expect(order.indexOf('day')).toBeLessThan(order.indexOf('corcovado'));
-    await expect(page.locator('link[rel="preload"][href*="corcovado"], link[rel="preload"][imagesrcset*="corcovado"]')).toHaveCount(0);
-    const filter = page.locator('#escena .corcovado');
-    // The dev override of the time is applied by the HUD after a dynamic import: wait for it, or it would overwrite the slider.
-    await expect(hud(page)).toHaveAttribute('data-scene-mode', 'manual');
-    await expect(filter).toHaveCSS('filter', /brightness\(1\) sepia\(0\) hue-rotate\(0deg\)/);
-    await hud(page).getByRole('slider', { name: 'Hora de la escena' }).fill('100');
-    await expect(filter).toHaveCSS('filter', /brightness\(0\.35\) sepia\(0\.7\) hue-rotate\(160deg\)/);
-  });
-
-  test('sits above the backgrounds and under the coast and the houses', async ({ page }) => {
-    await openHero(page, '?hora=dia&clima=despejado');
-    await expect(page.locator('#escena .corcovado')).toBeVisible();
-    const order = await page.evaluate(() => {
-      const all = [...document.querySelectorAll('#escena .layer-back > *, #escena .layer-front > *')];
-      const index = (selector: string) => all.findIndex((el) => el.matches(selector) || el.querySelector(selector) !== null);
-      return { phase: index('.phase'), corcovado: index('.corcovado'), coast: index('.coast') };
-    });
-    expect(order.phase).toBeLessThan(order.corcovado);
-    expect(order.corcovado).toBeLessThan(order.coast);
-    expect(order.corcovado).toBeGreaterThanOrEqual(0);
   });
 });

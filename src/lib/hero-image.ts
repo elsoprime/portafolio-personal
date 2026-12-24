@@ -30,9 +30,8 @@ export function heroImage(phase: HeroPhase): HeroImage {
   return { webp: srcSet('webp'), src: fileName(phase, largest, 'webp'), width: HERO_ASSETS.width, height: HERO_ASSETS.height };
 }
 
-/** The owner's boats and the Caleuche (D8), AVIF with alpha, drawn inside the coast SVG. */
-export const COAST_BOATS = {
-  orange: '/hero/marea/lancha-0.avif',
-  green: '/hero/marea/lancha-1.avif',
-  caleuche: '/hero/marea/caleuche.avif',
-} as const;
+/**
+ * The owner's Caleuche (D8), AVIF with alpha: only the «Explorar proyectos» hover scene uses it since stage M6.3 (S8), so it is fetched on the
+ * first hover and never preloaded. (The launches left the hero with it; their sources wait in scripts/marea/source/ for the redesign.)
+ */
+export const CALEUCHE_IMAGE = '/hero/marea/caleuche.avif';

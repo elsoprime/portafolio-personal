@@ -16,7 +16,7 @@ export type ConsoleContext = {
     /** What the scene shows when the visitor chose the weather by hand in the HUD ("Lluvia"), else null. */
     manual: string | null;
   };
-  /** True while the scene is showing its last quarter of the cycle, when the Caleuche and the brujos are out. */
+  /** True while the scene is showing its last quarter of the cycle, when the night cast is out. */
   night: boolean;
   ancudClock: string;
   /** "Tu hora (Santiago): 12:01 · misma hora que Ancud", or null before it is known. */
@@ -63,9 +63,8 @@ export function findProjects(argument: string, projects: readonly ConsoleProject
   return projects.filter((project) => `-${project.slug}`.includes(`-${wanted}`));
 }
 
-/** The night cast of the scene (S17, hero-lab): all of it shows in the last quarter of the cycle. */
+/** The night cast of the scene (S17, hero-lab): all of it shows in the last quarter of the cycle. The Caleuche left the hero in M6.3 (S8). */
 const MYTHS: readonly string[] = [
-  '• Caleuche        · barco fantasma al fondo del canal; aparece entre las brumas',
   '• Brujo           · brujo chilote que cruza el cielo con su macuñ encendido',
   '• Voladora        · cruza el cielo frente a la luna',
   '• Pincoya         · espíritu del mar; acompaña el oleaje junto al muelle',

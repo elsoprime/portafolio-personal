@@ -188,13 +188,14 @@ test.describe('console', () => {
     await expect(log).toContainText('La escena muestra: niebla');
   });
 
-  test('mitos: the six figures of the night cast; by day it says they only appear at the end of the night', async ({ page }) => {
+  test('mitos: the five figures of the night cast (no Caleuche since M6.3 S8); by day it says they only appear at the end of the night', async ({ page }) => {
     await openHero(page, '?hora=dia');
     await openFromButton(page);
     await type(page, 'mitos');
     const log = page.locator('.console-log');
-    await expect(log).toContainText('• Caleuche');
-    for (const name of ['Caleuche', 'Brujo', 'Voladora', 'Pincoya', 'Trauco', 'Invunche']) await expect(log).toContainText(`• ${name}`);
+    await expect(log).toContainText('• Invunche');
+    for (const name of ['Brujo', 'Voladora', 'Pincoya', 'Trauco', 'Invunche']) await expect(log).toContainText(`• ${name}`);
+    await expect(log).not.toContainText('Caleuche');
     await expect(log).toContainText('Ahora no es de noche: solo aparecen al final de la noche.');
     await page.keyboard.press('Escape');
     await page.goto('/?hora=noche');
