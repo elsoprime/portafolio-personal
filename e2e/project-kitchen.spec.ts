@@ -21,8 +21,8 @@ const SHELF_MYTHS = {
 const CARVING_LABELS: Record<string, string> = { trauco: 'Trauco', pincoya: 'Pincoya', camahueto: 'Camahueto' };
 
 const label = (page: Page) => page.locator('#hero .labels').getByRole('button', { name: /Proyectos/ });
-/** The console's only visible opener (botones-pala-dalca, S7): the hero «Abrir consola» on a desktop, the navbar one on a phone. */
-const consoleOpener = (page: Page) => ((page.viewportSize()?.width ?? 0) > 900 ? page.locator('#hero') : page.getByRole('banner')).getByRole('button', { name: /Abrir consola/ });
+/** The console's only visible opener over the Hero (M6.3 S5): the hero «Abrir consola», on a desktop and on a phone. */
+const consoleOpener = (page: Page) => page.locator('#hero').getByRole('button', { name: /Abrir consola/ });
 const hotspots = (page: Page) => page.locator('.kitchen-hotspot');
 const room = (page: Page) => page.locator('.kroom');
 /** The view of the first-person room, in degrees of yaw (the window is -3, the left wall -86, the right wall 87). */

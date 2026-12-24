@@ -46,11 +46,21 @@
 .madera-github::before { content: ''; position: absolute; inset: 3px; border-radius: 50%; box-shadow: inset 0 0 0 1px #8a5a35, 0 0 0 1px #ffedd34d; }
 .madera-mark { position: relative; z-index: 2; width: 22px; height: 22px; fill: #433224; filter: drop-shadow(0 1px 0 #ffedd38c); }
 
-/* Console entry point: the hero on a desktop, the navbar on a phone (the opener is never shown twice). */
+/* Console entry point, never shown twice: the hero's on a desktop; on a phone the hero's over the Hero (next to Explorar, M6.3 S5)
+   and the navbar's once the bar is solid. Over the Hero the bar's is display: none, so the console's Esc finds the hero's. */
+.navbar:not(.solid) .madera.nav-console { display: none; }
 @media (min-width: 901px) { .navbar .madera.nav-console { display: none; } }
 @media (max-width: 900px) {
-  .hero .madera.hero-console { display: none; }
+  .hero .madera.hero-console { width: 145px; height: 44px; font-size: 14px; }
+  :root:has(.navbar.solid) .hero .madera.hero-console { display: none; }
   .navbar .madera.nav-console { width: 148px; height: 44px; font-size: 14px; }
+}
+/* Under 390 px the row of 354 px does not fit (M6.3 L15, owner: «Consola solo «>_» 44 × 44, fila compacta»): the hero console keeps only
+   its >_ in a 44 × 44 board, so Explorar, the console and GitHub share one row. The label stays as the accessible name, only clipped. */
+@media (max-width: 389px) {
+  .hero .madera.hero-console { width: 44px; gap: 0; }
+  .hero .madera.hero-console > .madera-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .hero .madera.hero-console .madera-gold > :not(.madera-glyph) { display: none; }
 }
 
 /* ---------- The scenes ---------- */

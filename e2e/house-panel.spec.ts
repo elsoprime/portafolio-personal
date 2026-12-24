@@ -128,7 +128,20 @@ test.describe('house panel', () => {
   test('a navbar link still scrolls to its section and closes the panel', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHero(page);
-    await enter(page, 'Sobre mí');
+    // Over the Hero the bar hides its links (M6.3 S4): with a house entered over it they are not there at all.
+    await enter(page, 'Galería');
+    await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // Past the Hero the bar is there: a house entered from the console, then one of its links.
+    await page.evaluate(() => window.scrollTo({ top: (document.querySelector<HTMLElement>('#hero')?.offsetHeight ?? 0) - 60, behavior: 'instant' }));
+    await expect(page.locator('.navbar')).toHaveClass(/\bsolid\b/);
+    await page.keyboard.press('`');
+    const input = page.getByRole('textbox', { name: /esteban@ancud/ });
+    await expect(input).toBeFocused({ timeout: 30_000 });
+    await input.fill('cd sobre-mi');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: 'Sobre mí' })).toBeVisible({ timeout: 30_000 });
     await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: /Proyectos/ }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page).toHaveURL(/#proyectos$/);

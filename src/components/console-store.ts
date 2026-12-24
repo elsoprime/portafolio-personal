@@ -38,7 +38,7 @@ export function closeConsole(restoreFocus = true): void {
   opener = null;
   set(false);
   if (!restoreFocus) return;
-  // Otherwise the visible console button: each viewport shows one (the hero's on a desktop, the navbar's on a phone).
+  // Otherwise the visible console button: only one is ever shown (the hero's on a desktop and over the Hero; on a phone past the Hero, the navbar's).
   const back =
     target && target.isConnected && target !== document.body
       ? target

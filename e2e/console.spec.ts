@@ -6,8 +6,8 @@ test.setTimeout(120_000);
 
 const consoleDialog = (page: Page) => page.getByRole('dialog', { name: 'Consola del muelle' });
 const input = (page: Page) => page.getByRole('textbox', { name: /esteban@ancud/ });
-/** The console's only visible opener (botones-pala-dalca, S7): the hero «Abrir consola» on a desktop, the navbar one on a phone. */
-const opener = (page: Page) => ((page.viewportSize()?.width ?? 0) > 900 ? page.locator('#hero') : page.getByRole('banner')).getByRole('button', { name: /Abrir consola/ });
+/** The console's only visible opener over the Hero: the hero «Abrir consola», on a desktop and, since M6.3 S5, on a phone too (past the Hero a phone shows the navbar's, hero-barra.spec.ts). */
+const opener = (page: Page) => page.locator('#hero').getByRole('button', { name: /Abrir consola/ });
 
 /** Opens the console from its button (the console UI is its own chunk: allow for the first compile in dev). */
 async function openFromButton(page: Page) {
@@ -64,13 +64,10 @@ test.describe('console', () => {
     await expect(opener(page)).toBeFocused();
   });
 
-  test('the hero pill opens it too, on a desktop only', async ({ page }, info) => {
+  test('the hero pill opens it too, on a desktop and on a phone (M6.3 S5), and the bar has no console button over the Hero', async ({ page }) => {
     await openHero(page);
     const pill = page.locator('#hero').getByRole('button', { name: /Abrir consola/ });
-    if (info.project.name === 'mobile') {
-      await expect(pill).toBeHidden();
-      return;
-    }
+    await expect(page.getByRole('banner').getByRole('button', { name: /Abrir consola/ })).toBeHidden();
     await pill.click();
     await expect(consoleDialog(page)).toBeVisible({ timeout: 30_000 });
     await page.keyboard.press('Escape');

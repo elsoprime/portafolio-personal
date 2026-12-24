@@ -1,0 +1,18 @@
+/*
+ * The bar over the Hero of / (M6.3 S4, S5; design/m6-3-barra/01-barra.html): while it is not `.solid` the houses replace its links,
+ * so they are hidden (and so unfocusable and out of the accessibility tree) and the bar has no background. Only the brand stays,
+ * smaller, in a capsule with the solid bar's dark background, line and blur, so it reads on any sky. Past the Hero it is as before.
+ * The bar is fixed: nothing in the page moves when it appears. Reduced motion drops the fades (globals.css).
+ */
+.nav-links { transition: opacity .3s var(--ease), visibility 0s; }
+.navbar:not(.solid) .nav-links { opacity: 0; visibility: hidden; transition: opacity .3s var(--ease), visibility 0s .3s; }
+.navbar:not(.solid) .brand {
+  gap: 5px;
+  padding: 5px 11px;
+  font-size: 16px;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  backdrop-filter: blur(14px);
+}
+.navbar:not(.solid) .brand-icon { width: 22px; height: 21px; }

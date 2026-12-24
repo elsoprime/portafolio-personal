@@ -66,7 +66,7 @@ export function Hero({ profile, weather }: { profile: Profile; weather: Weather 
             {profile.heroDescription}
           </p>
           <div className='cta-row load-in' style={cssVars({ '--d': 5 })}>
-            {/* Option 04 «madera de palafito» (stage botones-pala-dalca, P7): hero-madera.tsx. On a phone the console opens from the navbar. */}
+            {/* Option 04 «madera de palafito» (stage botones-pala-dalca, P7): hero-madera.tsx. On a phone, past the Hero, the console opens from the navbar. */}
             <ExplorarMadera />
             <ConsoleMadera className='hero-console' />
             {profile.githubUrl ? <GithubMadera href={profile.githubUrl} label={`GitHub de ${profile.githubUrl.replace(/^https?:\/\/github\.com\//, '')}`} /> : null}
