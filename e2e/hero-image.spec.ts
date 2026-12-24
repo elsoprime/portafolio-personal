@@ -17,8 +17,8 @@ test.describe('hero picture without JavaScript', () => {
     expect(await picture.getAttribute('src')).toMatch(/^\/hero\/marea\/(day|tarde|night)-1921\.webp$/);
     expect(await picture.getAttribute('fetchpriority')).toBe('high');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    // The coast layer (launches, Caleuche) is server-rendered too.
-    await expect(page.locator('#escena .coast .boat')).toHaveCount(2);
+    // The coast layer (the swans) is server-rendered too.
+    await expect(page.locator('#escena .coast .swan')).toHaveCount(1);
     // The blurred first paint (D22) is server-rendered under it, inline.
     await expect(page.locator('#escena .layer-back .phase .phase-blur')).toHaveCount(1);
     await expect(page.locator('#escena .layer-back .phase .phase-blur')).toHaveCSS('background-image', /^url\("data:image\/webp;base64,/);
@@ -174,36 +174,12 @@ test.describe('hero picture', () => {
     }
   });
 
-  test('the launches rock in place and, at night, the Caleuche shows: on a phone all of them are inside the viewport', async ({ page }) => {
-    await openHero(page, '?hora=noche&clima=despejado');
-    const view = page.viewportSize();
-    const phone = test.info().project.name === 'mobile';
-    for (const selector of ['#escena .coast .boat image, #escena .coast .boat use', '#escena .coast-legend .marea-caleuche image']) {
-      const targets = page.locator(selector);
-      expect(await targets.count(), selector).toBeGreaterThan(0);
-      const box = await targets.first().boundingBox();
-      expect(box, selector).not.toBeNull();
-      if (!box || !view || !phone) continue;
-      expect(box.x, `${selector} left`).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width, `${selector} right`).toBeLessThanOrEqual(view.width);
-    }
-    await expect(page.locator('#escena .coast-legend .legend')).toHaveCSS('opacity', '1');
-    // They rock at their moorings: a few px, never sail.
-    const boat = page.locator('#escena .coast .boat').first();
-    const xs: number[] = [];
-    for (let i = 0; i < 4; i++) {
-      xs.push((await boat.boundingBox())?.x ?? 0);
-      await page.waitForTimeout(400);
-    }
-    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(5);
-  });
-
   test('the old broom brujos are gone from the coast SVG (S17): the night figures are the cast of hero-myth, and none of our own silhouettes remains (D11)', async ({ page }) => {
     await openHero(page, '?hora=noche&clima=despejado');
     await expect(page.locator('#escena .brujo, #escena #marea-brujo, #escena .coast-legend .legend .place')).toHaveCount(0);
     const own = await page.evaluate(() => document.querySelectorAll('#escena .night-sky, #escena [data-figure], #escena [class~="pincoya"], #escena [class~="trauco"]').length);
     expect(own).toBe(0);
-    await expect(page.locator('#escena .coast-legend .legend')).toHaveCSS('opacity', '1');
+    await expect(page.locator('#escena .myth-cast')).toHaveCSS('opacity', '1');
   });
 
   test('with reduced motion nothing in the page is animating', async ({ page }) => {

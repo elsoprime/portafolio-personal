@@ -34,8 +34,6 @@ test.describe('desktop HUD panel', () => {
         trauco: '#escena .islet-trauco',
         invunche: '#escena .islet-invunche',
         pincoya: '#escena .myth-pincoya',
-        'orange launch': '#escena .coast .berth-orange use >> nth=0',
-        'green launch': '#escena .coast .berth-green use >> nth=0',
       };
       for (const [name, selector] of Object.entries(scenery)) {
         const box = await page.locator(selector).boundingBox();

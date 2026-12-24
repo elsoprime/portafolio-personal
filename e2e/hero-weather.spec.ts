@@ -53,7 +53,6 @@ test.describe('weather layers', () => {
     await hud(page).getByRole('slider', { name: 'Hora de la escena' }).fill('100');
     await expect(page.locator('#escena .myth-cast')).toBeVisible();
     await expect(page.locator('#escena .myth-cast')).toHaveCSS('opacity', '1');
-    await expect(page.locator('#escena .coast-legend .legend')).toHaveCSS('opacity', '1');
   });
 });
 
@@ -75,8 +74,8 @@ test.describe('pause', () => {
     await heroImagesLoaded(page);
     const running = (selector: string): Promise<number> =>
       page.evaluate((sel) => document.getAnimations().filter((animation) => animation instanceof CSSAnimation && animation.playState === 'running' && animation.effect instanceof KeyframeEffect && animation.effect.target?.closest(sel)).length, selector);
-    // The coast's CSS animations by day are the two launches and the swans; the gulls are drawn by a script (hero-birds.spec.ts), not by CSS.
-    await expect.poll(() => running('#hero .coast')).toBeGreaterThanOrEqual(3);
+    // The coast's CSS animations by day are the swans; the gulls are drawn by a script (hero-birds.spec.ts), not by CSS.
+    await expect.poll(() => running('#hero .coast')).toBeGreaterThanOrEqual(1);
     // The live weather may still be settling into the chosen one: what is off must be paused as soon as the layers are switched.
     await expect.poll(() => running('#hero .myth-cast')).toBe(0);
     await expect.poll(() => running('#hero .fx-wind')).toBe(0);
