@@ -5,7 +5,7 @@ import { WEATHER_FX } from '@/lib/hero-fx';
 import { phaseWeights } from '@/lib/hero-phase';
 import { getHeroMoon, getHeroScene, sceneInteracted, subscribeHeroMoon, subscribeHeroScene, type HeroSceneState } from '@/lib/hero-scene-store';
 import type { HeroPhase } from '@/types/hero';
-import { WATER_FRAGMENT, WATER_LIMITS, WATER_PHASES, WATER_VERTEX, guardDecision, heroSrcParts, pointerUv, waterCanvasSize, waterTextureUrl, waterTextureWidth, waterMist, waveEnergy, type GuardDecision } from '@/lib/hero-water';
+import { WATER_FRAGMENT, WATER_LIMITS, WATER_PHASES, WATER_VERTEX, guardDecision, heroSrcParts, pointerUv, waterBand, waterCanvasSize, waterTextureCrop, waterTextureUrl, waterTextureWidth, waterMist, waveEnergy, type GuardDecision } from '@/lib/hero-water';
 
 /** What the host reports in `data-state` (the stylesheet shows the canvas only while it is `on`). */
 type WaterState = 'loading' | 'measuring' | 'on' | 'fallback' | 'unsupported' | 'lost';
@@ -53,7 +53,7 @@ function uploadTexture(gl: WebGL2RenderingContext, texture: WebGLTexture, index:
 }
 
 /** One program and one texture per background (a 1 px placeholder for the ones not downloaded); null (and nothing left allocated) if any step fails. */
-function createPipeline(gl: WebGL2RenderingContext, images: readonly (WaterImage | null)[]): Pipeline | null {
+function createPipeline(gl: WebGL2RenderingContext, images: readonly (WaterImage | null)[], band: number): Pipeline | null {
   const program = gl.createProgram();
   if (!program) return null;
   const vertex = compile(gl, gl.VERTEX_SHADER, WATER_VERTEX);
@@ -70,6 +70,7 @@ function createPipeline(gl: WebGL2RenderingContext, images: readonly (WaterImage
     return null;
   }
   gl.useProgram(program);
+  gl.uniform1f(gl.getUniformLocation(program, 'band'), band);
   const textures: WebGLTexture[] = [];
   for (const [index, image] of images.entries()) {
     const texture = gl.createTexture();
@@ -125,18 +126,20 @@ function decodeImage(url: string): Promise<HTMLImageElement> {
   return image.decode().then(() => image);
 }
 
+type Crop = ReturnType<typeof waterTextureCrop>;
+
 /**
- * The background at `url` (the file the `<img>` picked) as a texture source no wider than `maxWidth`. Uploading a decoded 2560 or 3840
- * `<img>` with texImage2D, or making a bitmap from it, blocks the main thread 50-250 ms (M6.3 T3, measured), so the file is read again from the
- * HTTP cache (`force-cache`: no network, 0 bytes, as the `<img>` already has it; the backgrounds are cached immutable) and decoded and resized
- * off the main thread by createImageBitmap. A disabled or evicted HTTP cache would download it a second time. If that path fails, the decoded
- * image as before, so the water never breaks.
+ * The rows `crop` of the background at `url` (the file the `<img>` picked: the sea band off phones, the whole file on them) as a texture source
+ * `width` px wide. Uploading a decoded 2560 or 3840 `<img>` with texImage2D, or making a bitmap from it, blocks the main thread 50-250 ms
+ * (M6.3 T3, measured), so the file is read again from the HTTP cache (`force-cache`: no network, 0 bytes, as the `<img>` already has it; the
+ * backgrounds are cached immutable) and decoded, cropped and resized off the main thread by createImageBitmap. A disabled or evicted HTTP cache
+ * would download it a second time. If that path fails, the decoded image as before (cropped to the band off phones), so the water never breaks.
  */
-function loadImage(url: string, maxWidth: number): Promise<WaterImage> {
+function loadImage(url: string, crop: Crop, width: number): Promise<WaterImage> {
   return fetch(url, { cache: 'force-cache' })
     .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(`${response.status} ${url}`))))
-    .then((blob) => createImageBitmap(blob, { resizeWidth: maxWidth, resizeQuality: 'high' }))
-    .catch(() => decodeImage(url));
+    .then((blob): Promise<WaterImage> => createImageBitmap(blob, crop.x, crop.y, crop.width, crop.height, { resizeWidth: width, resizeQuality: 'high' }))
+    .catch(() => decodeImage(url).then((image): WaterImage | Promise<WaterImage> => (crop.y > 0 ? createImageBitmap(image, crop.x, crop.y, crop.width, crop.height) : image)));
 }
 
 /**
@@ -198,6 +201,9 @@ export function HeroWater() {
     const hero = host.closest<HTMLElement>('.hero');
     // Ends the waits for the pictures (`pictureDone`) on unmount.
     const waits = new AbortController();
+    // Off phones the canvas covers only the sea band (the stylesheet places the host from the horizon down when it has `data-band`).
+    const band = waterBand(narrow);
+    if (band > 0) host.dataset.band = band.toFixed(4);
     // The background the `<img>` of the hero picked: its width is the one the textures use (no second width on phones).
     const heroImg = hero?.querySelector<HTMLImageElement>('.phase img[fetchpriority="high"]');
     const shown = heroSrcParts(heroImg?.currentSrc)?.phase;
@@ -214,6 +220,9 @@ export function HeroWater() {
     const images: (WaterImage | null)[] = WATER_PHASES.map(() => null);
     const pending = new Set<number>();
     const width = waterTextureWidth(heroImg?.currentSrc, narrow);
+    // The texture: the band rows of the picked file, no wider than the canvas can get (1921 on phones, the band cap elsewhere).
+    const crop = waterTextureCrop(width, band);
+    const textureWidth = Math.min(width, narrow ? WATER_LIMITS.maxWidth : WATER_LIMITS.bandMaxWidth);
     let size = { width: 0, height: 0 };
     const samples: number[] = [];
     // The lab's pointer state: where the water was pressed (`hit`, aged by `pressed`) and where the wake follows the pointer.
@@ -232,7 +241,7 @@ export function HeroWater() {
       if (!phase || images[index] || pending.has(index)) return Promise.resolve();
       pending.add(index);
       return pictureDone(hero, phase, waits.signal)
-        .then(() => loadImage(waterTextureUrl(phase, width), Math.min(width, WATER_LIMITS.maxWidth)))
+        .then(() => loadImage(waterTextureUrl(phase, width), crop, textureWidth))
         .then((image) => {
           pending.delete(index);
           if (disposed) {
@@ -263,7 +272,7 @@ export function HeroWater() {
     };
 
     const resize = (): void => {
-      const next = waterCanvasSize({ boxWidth: host.clientWidth, dpr: window.devicePixelRatio, narrow });
+      const next = waterCanvasSize({ boxWidth: host.clientWidth, dpr: window.devicePixelRatio, narrow, imageWidth: width });
       if (next.width === size.width && next.height === size.height) return;
       size = next;
       canvas.width = next.width;
@@ -345,7 +354,7 @@ export function HeroWater() {
       lost = false;
       if (disposed || finished) return;
       // The old program and textures died with the context: build them again from the images already decoded.
-      pipeline = createPipeline(gl, images);
+      pipeline = createPipeline(gl, images, band);
       if (!pipeline) {
         fallback();
         return;
@@ -366,7 +375,7 @@ export function HeroWater() {
     // The listeners only read the events: no preventDefault, no stopPropagation, no touch-action — taps, the links, the
     // hotspots and the HUD go through untouched.
     const onPointer = (event: PointerEvent): void => {
-      const uv = pointerUv(event.clientX, event.clientY, canvas.getBoundingClientRect());
+      const uv = pointerUv(event.clientX, event.clientY, canvas.getBoundingClientRect(), band);
       if (event.type === 'pointerdown') ripple = { ...ripple, pressed: elapsed, hit: uv };
       ripple = { ...ripple, cursor: uv };
     };
@@ -397,7 +406,7 @@ export function HeroWater() {
     void Promise.all(wanted().map(fetchPhase))
       .then(() => {
         if (disposed) return;
-        pipeline = createPipeline(gl, images);
+        pipeline = createPipeline(gl, images, band);
         if (!pipeline) {
           fallback();
           return;
@@ -429,6 +438,7 @@ export function HeroWater() {
       gl.getExtension('WEBGL_lose_context')?.loseContext();
       canvas.remove();
       delete host.dataset.state;
+      delete host.dataset.band;
     };
   }, []);
 

@@ -62,6 +62,15 @@ async function fastDevice(page: Page): Promise<void> {
 const lcp = (page: Page) => page.locator('#escena img[fetchpriority="high"]');
 const lcpSrc = (page: Page): Promise<string> => lcp(page).evaluate((img: HTMLImageElement) => img.currentSrc);
 
+/** Where the water canvas sits: its rect, the picture layer's rect (the canvas host is placed in it), its backing size and its `data-band`. */
+const waterGeometry = (page: Page) =>
+  page.locator('#escena .water-canvas').evaluate((c: HTMLCanvasElement) => {
+    const host = c.parentElement;
+    const layer = host?.parentElement?.getBoundingClientRect();
+    const rect = c.getBoundingClientRect();
+    return { px: c.width, cssWidth: host?.clientWidth ?? 0, top: rect.top, bottom: rect.bottom, layerTop: layer?.top ?? 0, layerHeight: layer?.height ?? 0, layerBottom: layer?.bottom ?? 0, band: host?.dataset.band ?? null };
+  });
+
 /** Opens the hero, waits for the water to settle, touches the time slider (all three phases load) and lets the water fetch what it wants. */
 async function loadEverything(page: Page): Promise<void> {
   await openHero(page);
@@ -85,6 +94,12 @@ for (const dpr of [2, 3]) {
       for (const [phase, set] of seen.widths) expect(set.size, phase).toBe(1);
       expect(transfers(seen), 'one download per phase').toHaveLength(3);
       expect(firstRequests(seen), 'the <img> starts every download, never the water').toEqual(['image']);
+      // Phones keep today's water: over the whole picture, 1921 px at most, the pixel ratio capped at 1.4.
+      await expect(page.locator('.water-host')).toHaveAttribute('data-state', 'on');
+      const water = await waterGeometry(page);
+      expect(water.band).toBeNull();
+      expect(Math.abs(water.top - water.layerTop)).toBeLessThan(1);
+      expect(water.px).toBe(Math.max(2, Math.min(1921, Math.round(water.cssWidth * Math.min(dpr, 1.4)))));
     });
   });
 }
@@ -99,7 +114,7 @@ for (const { viewport, dpr, picked } of LARGE) {
   test.describe(`a ${viewport.width} x ${viewport.height} screen at ${dpr}x`, () => {
     test.use({ viewport, deviceScaleFactor: dpr });
 
-    test(`uses the ${picked} background, requests each phase at that one width (water included) and the LCP file once, and the water keeps its canvas`, async ({ page }, testInfo) => {
+    test(`uses the ${picked} background, requests each phase at that one width (water included) and the LCP file once, and the water covers only the sea`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'desktop', 'large screens');
       await fastDevice(page);
       const seen = await trackBackgrounds(page);
@@ -120,10 +135,16 @@ for (const { viewport, dpr, picked } of LARGE) {
       const water = seen.responses.filter((r) => r.url === src && r.type === 'Fetch');
       expect(water.length, 'the water fetched the picked file').toBeGreaterThan(0);
       for (const r of water) expect(r.cached, 'the water fetch is a cache hit').toBe(true);
-      const canvas = await page.locator('#escena .water-canvas').evaluate((c: HTMLCanvasElement) => ({ px: c.width, css: c.parentElement?.clientWidth ?? 0 }));
-      // The water uploads the file the <img> picked (the widths above) but keeps today's canvas (1921 px, ratio 1.4): drawing it at the
-      // picture's width went over the 8 ms frame budget (M6.3 T3, measured at 1440 x 900 2x and 2560 x 1440 1x).
-      expect(canvas.px).toBe(Math.max(2, Math.min(1921, Math.round(canvas.css * Math.min(dpr, 1.4)))));
+      // Owner: «Agua solo en el mar». The canvas starts at the horizon (536 of 819) and ends with the picture: the sky, the volcano and the
+      // houses above the water are the <img> itself, no canvas over them.
+      const band = await waterGeometry(page);
+      const horizon = band.layerTop + (band.layerHeight * 536) / 819;
+      expect(Number(band.band)).toBeCloseTo(536 / 819, 3);
+      expect(Math.abs(band.top - horizon), 'canvas top at the horizon').toBeLessThan(2);
+      expect(Math.abs(band.bottom - band.layerBottom), 'canvas bottom at the picture bottom').toBeLessThan(1);
+      // The band at the box's full pixel ratio, up to the picked file and the 3072 px band cap (the widest within 8 ms a frame at 2560 x 1440).
+      expect(band.px).toBe(Math.min(picked, Math.round(band.cssWidth * dpr), 3072));
+      expect(band.px).toBeGreaterThan(1921);
     });
   });
 }

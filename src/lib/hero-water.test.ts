@@ -9,6 +9,8 @@ import {
   WATER_PHASES,
   WATER_VERTEX,
   guardDecision,
+  waterBand,
+  waterTextureCrop,
   heroSrcParts,
   pointerUv,
   waterCanvasSize,
@@ -54,22 +56,56 @@ describe('guardDecision (the low-GPU guard)', () => {
 
 describe('waterCanvasSize', () => {
   it('caps the pixel ratio and the width (the asset width, whatever the box: the water draws the picture, so it never renders below the box), keeps the background aspect', () => {
-    expect(waterCanvasSize({ boxWidth: 2111, dpr: 2, narrow: true })).toEqual({ width: WATER_LIMITS.maxWidth, height: HERO_ASSETS.height });
-    expect(waterCanvasSize({ boxWidth: 1000, dpr: 3, narrow: false }).width).toBe(1400);
-    expect(waterCanvasSize({ boxWidth: 700, dpr: 3, narrow: true }).width).toBe(980);
-    expect(waterCanvasSize({ boxWidth: 1600, dpr: 3, narrow: true }).width).toBe(WATER_LIMITS.maxWidth);
-    const { width, height } = waterCanvasSize({ boxWidth: 700, dpr: 1, narrow: false });
+    expect(waterCanvasSize({ boxWidth: 2111, dpr: 2, narrow: true, imageWidth: 1921 })).toEqual({ width: WATER_LIMITS.maxWidth, height: HERO_ASSETS.height });
+    expect(waterCanvasSize({ boxWidth: 700, dpr: 3, narrow: true, imageWidth: 1921 }).width).toBe(980);
+    expect(waterCanvasSize({ boxWidth: 1600, dpr: 3, narrow: true, imageWidth: 1921 }).width).toBe(WATER_LIMITS.maxWidth);
+    const { width, height } = waterCanvasSize({ boxWidth: 700, dpr: 1, narrow: true, imageWidth: 1921 });
     expect(height).toBe(Math.round((width * HERO_ASSETS.height) / HERO_ASSETS.width));
   });
 
+  it('off phones covers only the sea band (M6.3 T3, owner: «Agua solo en el mar»): the box at the full pixel ratio up to the picked image width and the measured band cap, as tall as the band', () => {
+    const band = 1 - HERO_ASSETS.horizon / HERO_ASSETS.height;
+    const bandHeight = (w: number): number => Math.round(((w * HERO_ASSETS.height) / HERO_ASSETS.width) * band);
+    // 1440 x 900 at 2x (4222 device px) and 2560 x 1440 at 1x (3378): the 3072 band cap binds (3390 went over 8 ms a frame at 2560 x 1440).
+    expect(WATER_LIMITS.bandMaxWidth).toBe(3072);
+    expect(waterCanvasSize({ boxWidth: 2111, dpr: 2, narrow: false, imageWidth: 3840 })).toEqual({ width: 3072, height: bandHeight(3072) });
+    expect(waterCanvasSize({ boxWidth: 3378, dpr: 1, narrow: false, imageWidth: 3840 })).toEqual({ width: 3072, height: bandHeight(3072) });
+    // 1920 x 1080 at 1x: the 2533 px box binds, under the picked 2560 file.
+    expect(waterCanvasSize({ boxWidth: 2533, dpr: 1, narrow: false, imageWidth: 2560 }).width).toBe(2533);
+    // No 1921 width cap and no 1.4 ratio cap off phones (it was 1400 here), only the image width.
+    expect(waterCanvasSize({ boxWidth: 1000, dpr: 3, narrow: false, imageWidth: 1921 }).width).toBe(1921);
+  });
+
   it('never renders below the picture box at ratio 1: a 1127px box gets a 1127px canvas, not the old 1080 phone cap, and a ratio-2 phone gets the ratio cap, not the width cap', () => {
-    expect(waterCanvasSize({ boxWidth: 1127, dpr: 1, narrow: true }).width).toBeGreaterThanOrEqual(1127);
-    expect(waterCanvasSize({ boxWidth: 821, dpr: 2, narrow: true }).width).toBe(Math.round(821 * WATER_LIMITS.dprCap));
+    expect(waterCanvasSize({ boxWidth: 1127, dpr: 1, narrow: true, imageWidth: 1921 }).width).toBeGreaterThanOrEqual(1127);
+    expect(waterCanvasSize({ boxWidth: 821, dpr: 2, narrow: true, imageWidth: 1921 }).width).toBe(Math.round(821 * WATER_LIMITS.dprCap));
   });
 
   it('survives a zero box or an invalid pixel ratio', () => {
-    expect(waterCanvasSize({ boxWidth: 0, dpr: Number.NaN, narrow: false }).width).toBeGreaterThanOrEqual(2);
-    expect(waterCanvasSize({ boxWidth: 500, dpr: 0, narrow: false }).width).toBe(500);
+    expect(waterCanvasSize({ boxWidth: 0, dpr: Number.NaN, narrow: false, imageWidth: 1921 }).width).toBeGreaterThanOrEqual(2);
+    expect(waterCanvasSize({ boxWidth: 500, dpr: 0, narrow: false, imageWidth: 1921 }).width).toBe(500);
+  });
+});
+
+describe('the sea band (M6.3 T3)', () => {
+  it('starts at the horizon of the manifest off phones and is the whole picture on phones (today\'s water there)', () => {
+    expect(waterBand(false)).toBe(HERO_ASSETS.horizon / HERO_ASSETS.height);
+    expect(waterBand(false)).toBeCloseTo(536 / 819, 6);
+    expect(waterBand(true)).toBe(0);
+  });
+
+  it('crops each texture to the band rows of the picked file (less to decode and upload), the whole file on phones', () => {
+    // 3840 x 1637: the band starts at row 1071 (536 / 819 of the height).
+    expect(waterTextureCrop(3840, waterBand(false))).toEqual({ x: 0, y: 1071, width: 3840, height: 1637 - 1071 });
+    expect(waterTextureCrop(1921, waterBand(true))).toEqual({ x: 0, y: 0, width: 1921, height: 819 });
+  });
+
+  it('draws only the band: the vertex maps the canvas to uv.y band..1 and the textures are sampled inside the cropped rows', () => {
+    expect(WATER_VERTEX).toContain('uniform float band;');
+    expect(WATER_VERTEX).toMatch(/uv=vec2\(p\.x,band\+\(1\.-band\)\*\(1\.-p\.y\)\)/);
+    expect(WATER_FRAGMENT).toContain('uniform float band;');
+    for (const tex of ['tex0', 'tex1', 'tex2']) expect(WATER_FRAGMENT).toContain(`texture(${tex},t)`);
+    expect(WATER_FRAGMENT).toMatch(/vec2 t=vec2\(p\.x,\(p\.y-band\)\/\(1\.-band\)\)/);
   });
 });
 
@@ -190,6 +226,13 @@ describe('pointerUv (a pointer event as the shader uv on the transformed canvas)
     const rect = { left: 0, top: 0, width: 100, height: 100 };
     expect(pointerUv(50, 0, rect).y).toBe(0);
     expect(pointerUv(50, 100, rect).y).toBe(1);
+  });
+
+  it('on the sea band the canvas is the lower part of the picture: its top is uv.y = band, its bottom 1', () => {
+    const rect = { left: 0, top: 0, width: 100, height: 100 };
+    expect(pointerUv(50, 0, rect, 0.6).y).toBeCloseTo(0.6, 10);
+    expect(pointerUv(50, 50, rect, 0.6)).toEqual({ x: 0.5, y: 0.8 });
+    expect(pointerUv(50, 100, rect, 0.6).y).toBe(1);
   });
 });
 
