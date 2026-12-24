@@ -6,7 +6,7 @@ import { getAncudClock } from '@/lib/ancud-time';
 import { SPECIES, isAustralSummer, mulberry32, newScheduler, startEvent, stepScheduler, type Floater, type Pose, type Stage } from '@/lib/hero-birds';
 import { getHeroScene, subscribeHeroScene } from '@/lib/hero-scene-store';
 import { HERO_ASSETS } from '@/lib/hero-assets';
-import { NECK_BASE, SWAN_RANGE, SwanPair, type SwanPose } from '@/lib/hero-swans';
+import { NECK_BASE, SWAN_RANGE, SwanPair, isChickSeason, type SwanPose } from '@/lib/hero-swans';
 import { loadSceneOverride } from '@/lib/load-scene-override';
 
 /* Side-view silhouettes of the prototype (index.html), facing +x: an arm, a hand that lags behind it, a body, and a far wing behind. Same paths as the prototype's SVG, drawn on a canvas. */
@@ -272,23 +272,71 @@ const swanParts = memo(() => ({
   wakeFar: new Path2D('M-19 .6L-72 -1.6'),
   stripe: new Path2D('M-1 -1.5Q-3 -.9 -4.2 .6'),
   beak: new Path2D('M2.2 -1.1L9.2 .3L2.4 1.5Z'),
+  chickNeck: new Path2D('M-2 2.4Q-1.6 0 0 0'),
+  chickBeak: new Path2D('M1.8 -.8L3.8 -.1L1.8 .4Z'),
 }));
+
+/** Turns the context by `deg` degrees around the wing's root (8, -10), as the prototype's `rotate(a 8 -10)`. */
+function aroundWingRoot(ctx: CanvasRenderingContext2D, deg: number): void {
+  ctx.translate(8, -10);
+  ctx.rotate((deg * Math.PI) / 180);
+  ctx.translate(-8, 10);
+}
+
+/** The chick on the big swan's back (September to February), its head looking around. */
+function drawChick(ctx: CanvasRenderingContext2D, head: number): void {
+  const p = swanParts();
+  ctx.save();
+  ctx.translate(-6, -12);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 5.2, 2.8, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#dfe3e3';
+  ctx.fill();
+  ctx.strokeStyle = '#aab6bb';
+  ctx.lineWidth = 0.4;
+  ctx.stroke();
+  ctx.translate(4, -3);
+  ctx.rotate((head * Math.PI) / 180);
+  ctx.strokeStyle = '#7f8b91';
+  ctx.lineWidth = 1.5;
+  ctx.stroke(p.chickNeck);
+  dot(ctx, 0.4, -0.4, 1.6, '#7f8b91');
+  ctx.fillStyle = '#3a4247';
+  ctx.fill(p.chickBeak);
+  ctx.restore();
+}
 
 function drawSwanBody(ctx: CanvasRenderingContext2D, pose: SwanPose): void {
   const p = swanParts();
   const [bx, by] = NECK_BASE;
   const { c1, c2, h, a } = pose.neck;
   ctx.save();
+  ctx.translate(0, pose.lift);
   ctx.rotate((pose.roll * Math.PI) / 180);
+  if (pose.farWing > 0) {
+    // The far wing only shows while the swan stretches.
+    ctx.save();
+    ctx.globalAlpha *= pose.farWing;
+    ctx.translate(3, -1);
+    aroundWingRoot(ctx, pose.wing * 1.12 + pose.farWing * 6);
+    ctx.fillStyle = '#93a7b3';
+    ctx.fill(p.wing);
+    ctx.restore();
+  }
   ctx.lineWidth = 0.5;
   ctx.fillStyle = '#fff7e3';
   ctx.strokeStyle = '#c9d6dc';
   ctx.fill(p.body);
   ctx.stroke(p.body);
+  if (pose.chick) drawChick(ctx, pose.chickHead);
+  ctx.save();
+  aroundWingRoot(ctx, pose.wing);
+  ctx.lineWidth = 0.5;
   ctx.fillStyle = '#adbfca';
   ctx.strokeStyle = '#8fa3ae';
   ctx.fill(p.wing);
   ctx.stroke(p.wing);
+  ctx.restore();
   ctx.beginPath();
   ctx.moveTo(bx, by);
   ctx.bezierCurveTo(bx + c1[0], by + c1[1], bx + c2[0], by + c2[1], bx + h[0], by + h[1]);
@@ -374,7 +422,7 @@ type Event = { key: string; stage: Stage };
  * (1921 x 819 units stretched to the hero as the coast SVG is). A canvas on purpose: any per-frame change in an SVG or in the `transform` of an HTML box makes the browser
  * re-layerize this heavy page (about 100 ms/s of main thread measured, 2 ms per frame); redrawing a canvas costs nothing of that. Each bird also has a hidden marker
  * (`data-species`, `data-event`, `data-pose`, and `data-state="float"` for a bird afloat) for the e2e. The pair of swans (`hero-swans.ts`, stage A2) is always on the water by day,
- * so the loop runs while the day life is seen; each swan has its own marker (`data-swan`, `data-pose`, `data-dir`, `data-turn`). The layer dims with `--sunlight` and `--life`.
+ * so the loop runs while the day life is seen; each swan has its own marker (`data-swan`, `data-pose`, `data-dir`, `data-turn`, `data-act`, `data-chick`). The layer dims with `--sunlight` and `--life`.
  * The CSS rules that pause animations do not reach a JS loop, so it stops itself: scene paused, hero off screen or tab hidden (`data-offscreen`, `data-hidden`) and night
  * (`data-fx` without 'daylife'). With reduced motion no bird flies and the swans are one still frame. `?aves=<seed>&avesx=<speed>&avesk=<species>` (dev only) fixes the random seed, speeds up the clock and offers one species only, for the e2e.
  */
@@ -403,7 +451,10 @@ export function HeroBirds() {
     // Phones crop the picture from about x 623: the big swan's stretch starts further right there (same breakpoint as the hero's phone layout).
     const phone = window.matchMedia('(max-width: 900px)');
     const range = (): readonly [number, number] => (phone.matches ? SWAN_RANGE.phone : SWAN_RANGE.wide);
+    // The chick rides on the big swan from September to February, by the month of Ancud (read once: a visit does not span a season change).
+    const chick = isChickSeason(getAncudClock(new Date()).month);
     let pair = new SwanPair(mulberry32(1), range());
+    pair.chick = chick;
     const swanMarkers = (['grande', 'chico'] as const).map((name) => {
       const marker = document.createElement('i');
       marker.hidden = true;
@@ -418,6 +469,8 @@ export function HeroBirds() {
         marker.dataset.pose = `translate(${pose.x.toFixed(1)} ${pose.y.toFixed(1)})`;
         marker.dataset.dir = String(pose.dir);
         marker.dataset.turn = String(swans[i]!.turning);
+        marker.dataset.act = swans[i]!.action ?? '';
+        marker.dataset.chick = String(pose.chick);
       });
     };
 
@@ -434,6 +487,15 @@ export function HeroBirds() {
       ctx.clearRect(0, 0, cv.width, cv.height);
       ctx.setTransform(cv.width / HERO_ASSETS.width, 0, 0, cv.height / HERO_ASSETS.height, 0, 0);
       for (const { stage } of events) drawWater(ctx, stage);
+      ctx.strokeStyle = '#eef8fb';
+      for (const ring of pair.ripples) {
+        ctx.globalAlpha = ring.opacity;
+        ctx.lineWidth = ring.width;
+        ctx.beginPath();
+        ctx.ellipse(ring.x, ring.y, ring.rx, ring.ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
       for (const pose of pair.poses()) drawSwan(ctx, pose);
       for (const { stage } of events) {
         for (const fl of stage.floaters) drawFloat(ctx, fl);
@@ -529,6 +591,7 @@ export function HeroBirds() {
       rng = mulberry32(seed);
       // Their own generator, so the swans do not shift the schedule of the birds that a seed replays.
       pair = new SwanPair(mulberry32((seed ^ 0x51a7) >>> 0), range());
+      pair.chick = chick;
       speed = override?.aves?.speed ?? 1;
       only = override?.aves?.only;
       scheduler = newScheduler(rng);
