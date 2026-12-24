@@ -73,21 +73,21 @@ src/
   types/        domain types inferred from the schemas
 scripts/        hero-assets.mjs, og-image.mjs, marea/ (bake.mjs, solar.frag, source/ art)
 e2e/            Playwright specs
-docs/plan/      copy of the plan and the ODD notes
 ```
 
 ## Content notes
 
 - Strapi responses are cached for 60 s (`revalidate: 60` in `src/lib/strapi.ts`); the Open-Meteo weather for 15 min.
-- Kitchen shelf (`/cocina`): set `carving` and `onShelf` on a project in Strapi. The shelf has two places, Trauco
-  (left) and Pincoya (right); a carving claimed twice stays with the first project. `onShelf: false` keeps the
-  assignment without showing it. Camahueto has no place until the plate is repainted: its project stays in the catalogue.
+- Kitchen shelf (`/cocina`): set `carving` and `onShelf` on a project in Strapi. The shelf has three places, Trauco,
+  Pincoya and Camahueto (left to right); a carving claimed twice stays with the first project. `onShelf: false` keeps
+  the assignment without showing it.
 - The hero illustration is credited in the site as generated with AI and edited by Esteban Leonardo; the weather
   credits Open-Meteo (CC BY 4.0).
 
 ## Plan and workflow
 
-- The plan lives in the `portafolio-recursos` workspace (`odd/tasks/`); `docs/plan/` holds a copy.
+- The plan lives in the [`portafolio-recursos`](https://github.com/elsoprime/portafolio-recursos) repository
+  (`odd/tasks/`); this repository keeps no copy of it.
 - One branch per stage, cut from an up-to-date `main`; the agent pushes and opens the PR, the owner reviews and merges
   before the next stage starts.
 
