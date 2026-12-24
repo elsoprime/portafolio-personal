@@ -128,10 +128,16 @@ test.describe('water on a device that can', () => {
     expect(await page.locator('canvas:not(.coast-birds canvas)').count()).toBe(1);
     await expect(page.locator('#escena .water-canvas')).toHaveCSS('opacity', '1');
     await expect(page.locator('#escena .fx-shimmer')).toBeHidden();
-    await expect(page.locator('#escena .fx-mist')).toBeHidden();
+    // Off phones the canvas is the sea band only (M6.3 T3, `data-band`: its top as a share of the picture), up to 3072 px wide: it takes over
+    // the mist bank over the water and the one above the horizon stays.
+    const band = Number((await host(page).getAttribute('data-band')) ?? 0);
+    if (band) {
+      await expect(page.locator('#escena .fx-mist i').nth(1)).toBeHidden();
+      await expect(page.locator('#escena .fx-mist i').first()).toBeVisible();
+    } else await expect(page.locator('#escena .fx-mist')).toBeHidden();
     const size = await page.locator('#escena .water-canvas').evaluate((canvas: HTMLCanvasElement) => ({ width: canvas.width, height: canvas.height }));
-    expect(size.width).toBeLessThanOrEqual(1921);
-    expect(size.width / size.height).toBeCloseTo(1921 / 819, 1);
+    expect(size.width).toBeLessThanOrEqual(band ? 3072 : 1921);
+    expect(size.width / size.height).toBeCloseTo(1921 / 819 / (1 - band), 1);
   });
 
   test('the sea moves: the water region changes between frames', async ({ page }) => {
@@ -163,7 +169,10 @@ test.describe('water on a device that can', () => {
     expect(box).not.toBeNull();
     if (!box) return;
     // Open water left of the pier, under the horizon (uv.y 1 is the bottom of the picture, like the lab).
-    const { point, expected } = reachablePoint(box, page.viewportSize() ?? { width: 1440, height: 900 });
+    const { point, expected: onCanvas } = reachablePoint(box, page.viewportSize() ?? { width: 1440, height: 900 });
+    // On the sea band (off phones) the canvas is the picture from uv.y `band` down.
+    const band = Number((await host(page).getAttribute('data-band')) ?? 0);
+    const expected = { x: onCanvas.x, y: band + (1 - band) * onCanvas.y };
     await page.mouse.move(point.x, point.y, { steps: 4 });
     await expectUniformAt(page, 'cursor', expected);
     await page.mouse.down();

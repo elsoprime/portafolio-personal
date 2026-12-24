@@ -99,6 +99,14 @@ img { max-width: 100%; }
 .water-host .water-canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .6s var(--ease); }
 .water-host[data-state='on'] .water-canvas { opacity: 1; }
 .hero:has(.water-host[data-state='on']) :is(.fx-shimmer, .fx-mist) { display: none; }
+/*
+ * Off phones the water covers only the sea (M6.3 T3, `data-band`): from the horizon down, so the sky, the volcano and the houses above the water
+ * are the sharp picture. Its top rows are the still picture and its mist fades in there (the shader), so no edge shows: a CSS mask on the
+ * canvas cost 12 ms a frame at 2560 x 1440. Its mist veil only reaches the water, so the upper CSS mist bank stays.
+ */
+.water-host[data-band] { top: var(--hz); }
+.hero:has(.water-host[data-state='on'][data-band]) .fx-mist { display: block; }
+.hero:has(.water-host[data-state='on'][data-band]) .fx-mist i:nth-child(2) { display: none; }
 /* Darkens the middle of a crossfade (blendDip in hero-phase.ts) so the two half-suns and the muddy mix are hard to read; invisible at rest. */
 .blend-dip { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: #070b18; opacity: var(--dip, 0); transition: opacity .8s var(--ease); }
 /*
