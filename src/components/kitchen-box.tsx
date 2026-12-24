@@ -1,4 +1,5 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
+import { DECORATIVE_PRINTS } from '@/lib/carving-illustrations';
 import { PLATE_HEIGHT, PLATE_WIDTH, WALL_HEIGHT, WALL_WIDTH, type KitchenTextures } from '@/lib/kitchen-textures';
 
 /**
@@ -25,15 +26,16 @@ export function Surface({ at, children }: { at: At; children?: ReactNode }) {
   );
 }
 
-export function Face({ w, h, fill, style }: { w: number; h: number; fill: string; style?: CSSProperties }) {
-  return <div className='kroom-plane' style={{ width: w, height: h, ...fillStyle(fill), ...style }} />;
+export function Face({ w, h, fill, style, print }: { w: number; h: number; fill: string; style?: CSSProperties; print?: string }) {
+  // A print is decoration only: an empty, aria-hidden plane (no button, no tab stop, no accessible name).
+  return <div className='kroom-plane' style={{ width: w, height: h, ...fillStyle(fill), ...style }} data-print={print} aria-hidden={print ? 'true' : undefined} />;
 }
 
 /** A face on its own surface: the usual way to put a flat piece somewhere in the room. */
-export function Plane({ at, w, h, fill, style }: { at: At; w: number; h: number; fill: string; style?: CSSProperties }) {
+export function Plane({ at, w, h, fill, style, print }: { at: At; w: number; h: number; fill: string; style?: CSSProperties; print?: string }) {
   return (
     <Surface at={at}>
-      <Face w={w} h={h} fill={fill} style={style} />
+      <Face w={w} h={h} fill={fill} style={style} print={print} />
     </Surface>
   );
 }
@@ -154,6 +156,16 @@ export function KitchenBox({ textures: t, plate, wall }: { textures: KitchenText
         <Plane at={{ y: 425, z: 5 }} w={1891} h={22} fill={t.beam} />
         <Plank center={144} y={-83} w={980} d={105} t={t} />
         <Plank center={153} y={156} w={1070} d={116} t={t} />
+        {/* «Decorativas, sin proyecto»: the framed prints stand on the lower shelf (M7-c). */}
+        {DECORATIVE_PRINTS.map(({ id, x }) => {
+          const texture = t.prints[id];
+          return texture ? (
+            <Fragment key={id}>
+              <Plane at={{ x, y: 154, z: 48, rx: 90 }} w={150} h={30} fill='radial-gradient(ellipse,#1e0e06c4,transparent 70%)' />
+              <Plane at={{ x, y: 76, z: 48 }} w={138} h={160} fill={texture} print={id} />
+            </Fragment>
+          ) : null;
+        })}
         {wall}
       </Surface>
       {/* Front wall: the plate. */}

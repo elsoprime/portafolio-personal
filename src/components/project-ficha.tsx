@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { ProjectDetail } from '@/components/project-ficha-detail';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { REST_RELIEF, nextTapPose, reliefFromPointer, type Relief } from '@/lib/kitchen-relief';
+import { CARVING_ILLUSTRATIONS, ILLUSTRATION_RATIO } from '@/lib/carving-illustrations';
 import { CARVING_MYTHS, CARVING_NAMES } from '@/lib/carving-myths';
 import type { Carving } from '@/types/content';
 import type { ProjectObject } from '@/types/house';
@@ -25,7 +26,7 @@ function writeRelief(element: HTMLElement, relief: Relief): void {
 }
 
 /**
- * The talla in simulated 3D relief (S2): CSS perspective + rotateX/rotateY following the pointer, and a separate shadow
+ * The myth's illustration in simulated 3D relief (S2): CSS perspective + rotateX/rotateY following the pointer, and a separate shadow
  * layer that slides its own way. Touch and keyboard get a short tilt per tap/press on the figure button; reduced motion
  * gets the static posed figure. Never a full turn.
  */
@@ -62,12 +63,12 @@ function CarvingRelief({ carving, title }: { carving: Carving; title: string }) 
 
   return (
     <div className='ficha-stage' ref={stageRef} data-reduced={reduced ? 'true' : 'false'}>
-      <button className='ficha-figure' type='button' onPointerMove={follow} onPointerLeave={rest} onClick={tilt} aria-label={`Inclinar la talla de ${CARVING_NAMES[carving]}: ${title}`} aria-describedby={MYTH_ID}>
-        {/* Decorative sprites (interior-lab, optimized into public/interior/): the shadow is the same sprite, darkened, on its own layer. */}
+      <button className='ficha-figure' type='button' onPointerMove={follow} onPointerLeave={rest} onClick={tilt} aria-label={`Inclinar la ilustración de ${CARVING_NAMES[carving]}: ${title}`} aria-describedby={MYTH_ID}>
+        {/* M7-c (D9): the myth's illustration (hero-lab card design) instead of the carving; the shadow is the same picture, darkened, on its own layer. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className='ficha-shadow' src={`/interior/${carving}.webp`} alt='' width={440} height={489} draggable={false} aria-hidden='true' />
+        <img className='ficha-shadow' src={CARVING_ILLUSTRATIONS[carving]} alt='' width={ILLUSTRATION_RATIO.width} height={ILLUSTRATION_RATIO.height} draggable={false} aria-hidden='true' />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className='ficha-sprite' src={`/interior/${carving}.webp`} alt='' width={440} height={489} draggable={false} aria-hidden='true' />
+        <img className='ficha-sprite' src={CARVING_ILLUSTRATIONS[carving]} alt={`Ilustración de ${CARVING_NAMES[carving]}`} width={ILLUSTRATION_RATIO.width} height={ILLUSTRATION_RATIO.height} draggable={false} />
       </button>
     </div>
   );
