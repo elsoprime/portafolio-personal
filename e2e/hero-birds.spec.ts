@@ -12,14 +12,6 @@ const GULLS = '#hero .coast-birds [data-event=gaviota]';
 
 const slider = (page: Page) => hud(page).getByRole('slider', { name: 'Hora de la escena' });
 
-/** CSS animations running right now on elements inside `selector`. */
-const running = (page: Page, selector: string): Promise<number> =>
-  page.evaluate(
-    (sel) =>
-      document.getAnimations().filter((a) => a instanceof CSSAnimation && a.playState === 'running' && a.effect instanceof KeyframeEffect && a.effect.target?.closest(sel)).length,
-    selector,
-  );
-
 /** The `data-pose` marker (`translate(x y)` in picture units) of every bird on screen, in document order. */
 const where = (page: Page): Promise<(string | null)[]> => page.locator(BIRDS).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-pose')));
 
@@ -32,18 +24,134 @@ async function birdMoving(page: Page, key: string): Promise<void> {
     .toBeGreaterThan(0);
 }
 
-test('the swans animate by day and at dusk, and pause in the full night (H3)', async ({ page }) => {
-  await openHero(page, '?hora=noche&clima=despejado');
-  await expect.poll(() => running(page, '#hero .coast .daylife')).toBe(0);
+const SWANS = '#hero .coast-birds [data-swan]';
 
-  await openHero(page, '?hora=dia&clima=despejado');
-  await expect.poll(() => running(page, '#hero .coast .daylife')).toBeGreaterThan(0);
+/** The `data-pose` marker of both swans (big first), as `translate(x y)`. */
+const swans = (page: Page): Promise<(string | null)[]> => page.locator(SWANS).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-pose')));
+
+test('the swans swim by day and at dusk, and stand still in the full night (H3)', async ({ page }) => {
+  await openHero(page, '?hora=noche&clima=despejado&aves=7&avesx=8');
+  await expect(page.locator(SWANS)).toHaveCount(2);
+  await page.waitForTimeout(300);
+  const night = await swans(page);
+  await page.waitForTimeout(1200);
+  expect(await swans(page), 'frozen in the full night').toEqual(night);
+
+  await openHero(page, '?hora=dia&clima=despejado&aves=7&avesx=8');
+  await expect(page.locator(SWANS)).toHaveCount(2);
+  const day = await swans(page);
+  await expect.poll(async () => JSON.stringify(await swans(page)) !== JSON.stringify(day)).toBe(true);
   await slider(page).fill('100');
-  await expect.poll(() => running(page, '#hero .coast .daylife')).toBe(0);
+  await page.waitForTimeout(300);
+  const dark = await swans(page);
+  await page.waitForTimeout(1200);
+  expect(await swans(page), 'frozen at slider 100').toEqual(dark);
   // Late dusk: the swans are still seen (--life > 0), so they keep swimming.
   await slider(page).fill('75');
-  await expect.poll(() => running(page, '#hero .coast .daylife')).toBeGreaterThan(0);
+  const dusk = await swans(page);
+  await expect.poll(async () => JSON.stringify(await swans(page)) !== JSON.stringify(dusk)).toBe(true);
 });
+
+test('Pausar stops the swans where they are and Reanudar moves them again', async ({ page }) => {
+  await openHero(page, '?hora=dia&clima=despejado&aves=7&avesx=8');
+  await expect(page.locator(SWANS)).toHaveCount(2);
+  const start = await swans(page);
+  await expect.poll(async () => JSON.stringify(await swans(page)) !== JSON.stringify(start)).toBe(true);
+  const pause = hud(page).getByRole('button', { name: /^(Pausar|Reanudar)$/ });
+  await pause.click();
+  await expect(pause).toHaveText('Reanudar');
+  await page.waitForTimeout(300);
+  const frozen = await swans(page);
+  await page.waitForTimeout(1000);
+  expect(await swans(page)).toEqual(frozen);
+  await pause.click();
+  await expect.poll(async () => JSON.stringify(await swans(page)) !== JSON.stringify(frozen)).toBe(true);
+});
+
+type SwanSample = { x: number; dir: number; turn: boolean };
+
+/** Samples both swans' markers every 100 ms for `seconds` (inside the page, so the cadence does not depend on the test runner). */
+const sampleSwans = (page: Page, seconds: number): Promise<SwanSample[][]> =>
+  page.evaluate(
+    (total) =>
+      new Promise<SwanSample[][]>((resolve) => {
+        const out: SwanSample[][] = [[], []];
+        const timer = window.setInterval(() => {
+          document.querySelectorAll<HTMLElement>('#hero .coast-birds [data-swan]').forEach((node, i) => {
+            const m = /translate\(([-\d.]+) /.exec(node.dataset.pose ?? '');
+            if (m && out[i]) out[i].push({ x: Number(m[1]), dir: Number(node.dataset.dir), turn: node.dataset.turn === 'true' });
+          });
+        }, 100);
+        window.setTimeout(() => {
+          clearInterval(timer);
+          resolve(out);
+        }, total * 1000);
+      }),
+    seconds,
+  );
+
+test('the swans look where they swim and turn at the end of the stretch', async ({ page }) => {
+  await openHero(page, '?hora=dia&clima=despejado&aves=7&avesx=8');
+  await expect(page.locator(SWANS)).toHaveCount(2);
+  const [big, small] = await sampleSwans(page, 20);
+  let turns = 0;
+  for (const [name, track] of [['grande', big!], ['chico', small!]] as const) {
+    expect(track.length, `${name} sampled`).toBeGreaterThan(100);
+    for (let i = 1; i < track.length; i++) {
+      const a = track[i - 1]!;
+      const b = track[i]!;
+      if (!a.turn && b.turn) turns++;
+      if (a.turn || b.turn) continue;
+      const dx = b.x - a.x;
+      if (Math.abs(dx) <= 0.5) continue;
+      // The small swan may drift against its facing for under half a second before it notices and turns.
+      if (name === 'chico' && Math.sign(dx) !== b.dir && Math.abs(dx) < 2) continue;
+      expect(Math.sign(dx), `${name} sample ${i}: moved ${dx.toFixed(2)} facing ${b.dir}`).toBe(b.dir);
+    }
+  }
+  expect(turns, 'at least one turn observed').toBeGreaterThan(0);
+});
+
+for (const size of [
+  { name: '1440 x 900', width: 1440, height: 900 },
+  { name: '1024 x 768', width: 1024, height: 768 },
+  { name: '390 x 844', width: 390, height: 844 },
+]) {
+  test(`both swans stay in the visible hero at ${size.name}`, async ({ page }, info) => {
+    test.skip(info.project.name === 'mobile', 'sets its own sizes: runs once, in the desktop project');
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await openHero(page, '?hora=dia&clima=despejado&aves=7&avesx=8');
+    await expect(page.locator(SWANS)).toHaveCount(2);
+    const out = await page.evaluate(
+      (total) =>
+        new Promise<string[]>((resolve) => {
+          const bad: string[] = [];
+          let n = 0;
+          const timer = window.setInterval(() => {
+            const hero = document.querySelector('#hero')!.getBoundingClientRect();
+            const layer = document.querySelector('#hero .coast-birds canvas')!.getBoundingClientRect();
+            document.querySelectorAll<HTMLElement>('#hero .coast-birds [data-swan]').forEach((node) => {
+              const m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(node.dataset.pose ?? '');
+              if (!m) return;
+              const sx = layer.width / 1921;
+              const sy = layer.height / 819;
+              const cx = layer.left + Number(m[1]) * sx;
+              const cy = layer.top + Number(m[2]) * sy;
+              // The big swan is 0.9 of the drawing; its body, neck and head reach about 25 units around the anchor.
+              const half = 25 * 0.9 * sx;
+              if (cx - half < hero.left || cx + half > hero.right || cy < hero.top || cy > hero.bottom) bad.push(`${node.dataset.swan}@${Math.round(cx)},${Math.round(cy)}`);
+            });
+            if (++n >= total * 5) {
+              clearInterval(timer);
+              resolve(bad);
+            }
+          }, 200);
+        }),
+      10,
+    );
+    expect(out, 'swans outside the visible hero').toEqual([]);
+  });
+}
 
 test('a gull crossing enters on the right, flies to the left and leaves', async ({ page }) => {
   await openHero(page, query('gaviota', 4));
@@ -114,12 +222,16 @@ test('Reanudar sends the birds on again', async ({ page }) => {
   await expect.poll(async () => JSON.stringify(await where(page)) !== JSON.stringify(frozen)).toBe(true);
 });
 
-test('with reduced motion there are no birds and nothing moves', async ({ page }) => {
+test('with reduced motion no bird flies, nothing moves and the swans stand still', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openHero(page, '?hora=dia&clima=despejado&aves=7&avesx=20');
   await page.waitForTimeout(3000);
   await expect(page.locator('#hero [data-species]')).toHaveCount(0);
-  await expect.poll(() => running(page, '#hero .coast')).toBe(0);
+  // The pair of swans is the exception (S6): both are there, as one still frame.
+  await expect(page.locator(SWANS)).toHaveCount(2);
+  const still = await swans(page);
+  await page.waitForTimeout(1500);
+  expect(await swans(page)).toEqual(still);
 });
 
 type Sample = { state: string | undefined; species: string | undefined; pose: string | undefined };

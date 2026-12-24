@@ -17,8 +17,9 @@ test.describe('hero picture without JavaScript', () => {
     expect(await picture.getAttribute('src')).toMatch(/^\/hero\/marea\/(day|tarde|night)-1921\.webp$/);
     expect(await picture.getAttribute('fetchpriority')).toBe('high');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    // The coast layer (the swans) is server-rendered too.
-    await expect(page.locator('#escena .coast .swan')).toHaveCount(1);
+    // The birds layer is server-rendered too, but empty: since stage A2 the swans are drawn by script on its canvas, so without JavaScript there are no swans.
+    const html = await (await page.request.get('/')).text();
+    expect(html).toMatch(/class="coast-birds"[^>]*>\s*<canvas/);
     // The blurred first paint (D22) is server-rendered under it, inline.
     await expect(page.locator('#escena .layer-back .phase .phase-blur')).toHaveCount(1);
     await expect(page.locator('#escena .layer-back .phase .phase-blur')).toHaveCSS('background-image', /^url\("data:image\/webp;base64,/);
