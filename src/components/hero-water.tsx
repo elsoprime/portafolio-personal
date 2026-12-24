@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { WEATHER_FX } from '@/lib/hero-fx';
 import { phaseWeights } from '@/lib/hero-phase';
 import { getHeroMoon, getHeroScene, sceneInteracted, subscribeHeroMoon, subscribeHeroScene, type HeroSceneState } from '@/lib/hero-scene-store';
+import type { HeroPhase } from '@/types/hero';
 import { WATER_FRAGMENT, WATER_LIMITS, WATER_PHASES, WATER_VERTEX, guardDecision, heroSrcParts, pointerUv, waterCanvasSize, waterTextureUrl, waterTextureWidth, waterMist, waveEnergy, type GuardDecision } from '@/lib/hero-water';
 
 /** What the host reports in `data-state` (the stylesheet shows the canvas only while it is `on`). */
@@ -138,6 +139,25 @@ function loadImage(url: string, maxWidth: number): Promise<WaterImage> {
     .catch(() => decodeImage(url));
 }
 
+/**
+ * Resolves once the hero's `<img>` of `phase` is done with its file (loaded or broken), waiting for it to mount if it is a deferred phase. The water
+ * reads a file only then, so the `<img>` always starts the download: a water fetch sent first (the deferred `<img>` mounts and requests ~45 ms
+ * after the slider's first touch) made the water the downloader, and the `<img>` could download the same file again (M6.3 T3).
+ */
+function pictureDone(hero: HTMLElement | null, phase: HeroPhase, signal: AbortSignal): Promise<void> {
+  if (!hero) return Promise.resolve();
+  const done = (): boolean => Boolean(hero.querySelector<HTMLImageElement>(`.phase[data-phase="${phase}"] img`)?.complete);
+  if (done()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const check = (): void => {
+      if (done()) resolve();
+    };
+    // `load` and `error` do not bubble: listened in the capture phase they reach the hero from any of its images.
+    hero.addEventListener('load', check, { capture: true, signal });
+    hero.addEventListener('error', check, { capture: true, signal });
+  });
+}
+
 const release = (image: WaterImage | null): void => {
   if (image instanceof ImageBitmap) image.close();
 };
@@ -175,8 +195,11 @@ export function HeroWater() {
     setState('loading');
 
     const narrow = window.matchMedia(NARROW).matches;
+    const hero = host.closest<HTMLElement>('.hero');
+    // Ends the waits for the pictures (`pictureDone`) on unmount.
+    const waits = new AbortController();
     // The background the `<img>` of the hero picked: its width is the one the textures use (no second width on phones).
-    const heroImg = host.closest('.hero')?.querySelector<HTMLImageElement>('.phase img[fetchpriority="high"]');
+    const heroImg = hero?.querySelector<HTMLImageElement>('.phase img[fetchpriority="high"]');
     const shown = heroSrcParts(heroImg?.currentSrc)?.phase;
     let disposed = false;
     let finished = false;
@@ -208,18 +231,20 @@ export function HeroWater() {
       const phase = WATER_PHASES[index];
       if (!phase || images[index] || pending.has(index)) return Promise.resolve();
       pending.add(index);
-      return loadImage(waterTextureUrl(phase, width), Math.min(width, WATER_LIMITS.maxWidth)).then((image) => {
-        pending.delete(index);
-        if (disposed) {
-          release(image);
-          return;
-        }
-        images[index] = image;
-        const texture = pipeline?.textures[index];
-        if (pipeline && texture) uploadTexture(pipeline.gl, texture, index, image);
-        // Paused or off screen nothing repaints on its own: the picture that was waiting for this background is drawn now.
-        if (raf === 0 && !finished && !lost && decision === 'run') drawNow();
-      });
+      return pictureDone(hero, phase, waits.signal)
+        .then(() => loadImage(waterTextureUrl(phase, width), Math.min(width, WATER_LIMITS.maxWidth)))
+        .then((image) => {
+          pending.delete(index);
+          if (disposed) {
+            release(image);
+            return;
+          }
+          images[index] = image;
+          const texture = pipeline?.textures[index];
+          if (pipeline && texture) uploadTexture(pipeline.gl, texture, index, image);
+          // Paused or off screen nothing repaints on its own: the picture that was waiting for this background is drawn now.
+          if (raf === 0 && !finished && !lost && decision === 'run') drawNow();
+        });
     };
 
     const fetchWanted = (): void => {
@@ -340,7 +365,6 @@ export function HeroWater() {
     // canvas's own rect, so the parallax layer (inset -6px, translated) and the phone framing are already accounted for.
     // The listeners only read the events: no preventDefault, no stopPropagation, no touch-action — taps, the links, the
     // hotspots and the HUD go through untouched.
-    const hero = host.closest<HTMLElement>('.hero');
     const onPointer = (event: PointerEvent): void => {
       const uv = pointerUv(event.clientX, event.clientY, canvas.getBoundingClientRect());
       if (event.type === 'pointerdown') ripple = { ...ripple, pressed: elapsed, hit: uv };
@@ -389,6 +413,7 @@ export function HeroWater() {
 
     return () => {
       disposed = true;
+      waits.abort();
       stopLoop();
       offPointer();
       intersection.disconnect();

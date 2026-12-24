@@ -13,17 +13,20 @@ const BACKGROUND = /\/hero\/marea\/(day|tarde|night)-(\d+)\.(?:[0-9a-f]{8}\.)?we
 const HASHED = (width: number): RegExp => new RegExp(`/hero/marea/(day|tarde|night)-${width}\\.[0-9a-f]{8}\\.webp$`);
 
 type Response = { url: string; type: string; status: number; cached: boolean };
-type Backgrounds = { urls: string[]; widths: Map<string, Set<number>>; responses: Response[] };
+type Backgrounds = { urls: string[]; widths: Map<string, Set<number>>; responses: Response[]; first: Map<string, string> };
 
 /** Real downloads: answered by the server with the file (200), not from the HTTP or memory cache. */
 const transfers = (seen: Backgrounds): string[] => seen.responses.filter((r) => r.status === 200 && !r.cached).map((r) => r.url);
+
+/** Who sent the first request of each background: `image` (the <img> or its preload) or `fetch` (the water). */
+const firstRequests = (seen: Backgrounds): string[] => [...new Set(seen.first.values())];
 
 /**
  * Every request for a hero background (the <img>, the preloads, the deferred phases and the water's textures) and, through CDP, how each was
  * answered: the water reads the picked file again from the HTTP cache (`force-cache`, hero-water.tsx), which is a request but no download.
  */
 async function trackBackgrounds(page: Page): Promise<Backgrounds> {
-  const seen: Backgrounds = { urls: [], widths: new Map(), responses: [] };
+  const seen: Backgrounds = { urls: [], widths: new Map(), responses: [], first: new Map() };
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Network.enable');
   const fromMemory = new Set<string>();
@@ -35,6 +38,7 @@ async function trackBackgrounds(page: Page): Promise<Backgrounds> {
     const match = BACKGROUND.exec(request.url());
     if (!match?.[1]) return;
     seen.urls.push(request.url());
+    if (!seen.first.has(request.url())) seen.first.set(request.url(), request.resourceType());
     const set = seen.widths.get(match[1]) ?? new Set<number>();
     set.add(Number(match[2]));
     seen.widths.set(match[1], set);
@@ -80,6 +84,7 @@ for (const dpr of [2, 3]) {
       expect(seen.urls.filter((url) => /-(2560|3840)\./.test(url))).toEqual([]);
       for (const [phase, set] of seen.widths) expect(set.size, phase).toBe(1);
       expect(transfers(seen), 'one download per phase').toHaveLength(3);
+      expect(firstRequests(seen), 'the <img> starts every download, never the water').toEqual(['image']);
     });
   });
 }
@@ -106,6 +111,8 @@ for (const { viewport, dpr, picked } of LARGE) {
       // One download per phase, and one for the LCP file: the matching preload and the <img> are the same download, the other preload asks for nothing.
       expect(transfers(seen).sort()).toEqual([...new Set(transfers(seen))].sort());
       expect(transfers(seen)).toHaveLength(3);
+      // The water reads a file only after its <img> has it: a fetch sent first downloads it and the <img> may download it again (M6.3 T3).
+      expect(firstRequests(seen), 'the <img> starts every download, never the water').toEqual(['image']);
       expect(transfers(seen).filter((url) => url === src)).toHaveLength(1);
 
       await expect(page.locator('.water-host')).toHaveAttribute('data-state', 'on');
