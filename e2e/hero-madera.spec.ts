@@ -28,11 +28,12 @@ const still = (control: Locator) =>
 const shown = (control: Locator) => carving(control).evaluate((element) => ({ display: getComputedStyle(element).display, opacity: Number(getComputedStyle(element).opacity) }));
 
 test.describe('hero controls in palafito wood (S7)', () => {
-  test('keep their roles, names and destinations; the >_ glyph is decorative', async ({ page }, info) => {
+  test('keep their roles, names and destinations; the >_ glyph is decorative', async ({ page }) => {
     await openHero(page, '?hora=dia&clima=despejado');
     await expect(explorar(page)).toHaveAttribute('href', '/#proyectos');
     await expect(github(page)).toHaveAttribute('href', /^https:\/\/github\.com\//);
-    const opener = info.project.name === 'mobile' ? navConsole(page) : heroConsole(page);
+    // Over the Hero the opener is the hero's on both (M6.3 S5); the navbar's (phone, past the Hero) is the same button.
+    const opener = heroConsole(page);
     await expect(opener).toHaveAttribute('aria-controls', 'console');
     await expect(opener).toHaveAttribute('aria-expanded', 'false');
     await expect(opener).toHaveAccessibleName('Abrir consola');
@@ -59,13 +60,17 @@ test.describe('hero controls in palafito wood (S7)', () => {
     await expect(heroConsole(page)).toHaveCSS('border-radius', '8px');
   });
 
-  test('one console entry point: the hero on a desktop, the navbar (148x44, clear of the brand) on a phone', async ({ page }, info) => {
+  test('one console entry point: the hero on a desktop; on a phone the hero (the >_ alone, 44x44, M6.3 L17) over the Hero, the navbar (148x44, clear of the brand) past it', async ({ page }, info) => {
     await openHero(page, '?hora=dia&clima=despejado');
-    if (info.project.name !== 'mobile') {
-      await expect(navConsole(page)).toBeHidden();
-      await expect(heroConsole(page)).toBeVisible();
-      return;
-    }
+    await expect(navConsole(page)).toBeHidden();
+    await expect(heroConsole(page)).toBeVisible();
+    if (info.project.name !== 'mobile') return;
+    const hero = await rect(heroConsole(page));
+    expect(hero.right - hero.left).toBeCloseTo(44, 0);
+    expect(hero.bottom - hero.top).toBeCloseTo(44, 0);
+    // Past the Hero (the threshold of the solid bar, M6.3 S4) the bar's button takes over.
+    await page.evaluate(() => window.scrollTo({ top: (document.querySelector<HTMLElement>('#hero')?.offsetHeight ?? 0) - 60, behavior: 'instant' }));
+    await expect(page.locator('.navbar')).toHaveClass(/\bsolid\b/);
     await expect(heroConsole(page)).toBeHidden();
     await expect(navConsole(page)).toBeVisible();
     const button = await rect(navConsole(page));
@@ -78,7 +83,8 @@ test.describe('hero controls in palafito wood (S7)', () => {
     for (const hora of PHASES) {
       await openHero(page, `?hora=${hora}&clima=despejado`);
       await settled(page);
-      const labels = [explorar(page), info.project.name === 'mobile' ? navConsole(page) : heroConsole(page)].map((control) => control.locator('.madera-label'));
+      // On a phone the hero console shows only its >_ (M6.3 L17): that is the engraving read there; its label is only the accessible name.
+      const labels = [explorar(page).locator('.madera-label'), heroConsole(page).locator(info.project.name === 'mobile' ? '.madera-glyph' : '.madera-label').first()];
       for (const label of labels) {
         const ratio = await contrast(page, label);
         console.log(`rest ${info.project.name} ${hora} ${await label.textContent()}: ${JSON.stringify(ratio)}`);
@@ -198,10 +204,10 @@ test.describe('hover and focus scenes (S8)', () => {
   });
 });
 
-test('Tab reaches each control with a visible focus ring and its scene', async ({ page }, info) => {
+test('Tab reaches each control with a visible focus ring and its scene', async ({ page }) => {
   await openHero(page, '?hora=dia&clima=despejado');
   await settled(page);
-  const controls = info.project.name === 'mobile' ? [explorar(page), github(page)] : [explorar(page), heroConsole(page), github(page)];
+  const controls = [explorar(page), heroConsole(page), github(page)];
   for (const control of controls) {
     for (let i = 0; i < 40 && !(await control.evaluate((element) => element === document.activeElement)); i++) await page.keyboard.press('Tab');
     await expect(control).toBeFocused();

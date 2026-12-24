@@ -5,8 +5,13 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { ConsoleMadera } from '@/components/hero-madera';
 import type { NavSection } from '@/lib/sections';
+import './navbar.css';
 
-/** Section anchors always point at the home page, so they work from /proyectos too. */
+/**
+ * Section anchors always point at the home page, so they work from /proyectos too.
+ * Over the Hero of / (M6.3 S4) the bar is not `.solid`: only the brand shows, in its capsule (navbar.css); the links and the console
+ * button are hidden until the Hero is behind. Without a Hero (/proyectos) it is solid from the server render on.
+ */
 export function Navbar({ sections }: { sections: NavSection[] }) {
   const pathname = usePathname();
   const navbarRef = useRef<HTMLElement>(null);
@@ -23,7 +28,11 @@ export function Navbar({ sections }: { sections: NavSection[] }) {
   }, [pathname]);
 
   return (
-    <header className='navbar' ref={navbarRef}>
+    <header className={pathname === '/' ? 'navbar' : 'navbar solid'} ref={navbarRef}>
+      {/* Without JavaScript `solid` never comes: the bar keeps its links and the solid background on every scroll (navbar.css hides them otherwise). */}
+      <noscript>
+        <style>{'.navbar:not(.solid) .nav-links { opacity: 1; visibility: visible; } .navbar:not(.solid) { background: color-mix(in srgb, var(--bg) 84%, transparent); backdrop-filter: blur(14px); }'}</style>
+      </noscript>
       <Link className='brand' href='/'>
         {/* The palafito of app/icon.svg (the favicon), inline so its strokes take the header's tone (currentColor, D2); the window stays orange.
             Decorative: the link is named by the alias next to it. */}
@@ -56,7 +65,7 @@ export function Navbar({ sections }: { sections: NavSection[] }) {
           </Link>
         ))}
       </nav>
-      {/* The console's opener on a phone only; on a desktop it is the hero's (hero-madera.css). */}
+      {/* The console's opener on a phone past the Hero only; over it and on a desktop it is the hero's (hero-madera.css). */}
       {pathname === '/' ? <ConsoleMadera className='nav-console' /> : null}
     </header>
   );

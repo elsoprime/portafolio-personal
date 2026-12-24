@@ -29,13 +29,13 @@ const contrast = (a: number[], b: number[]) => {
 const rgb = (color: string) => (color.match(/\d+/g) ?? []).slice(0, 3).map(Number);
 
 /**
- * Lowest contrast of `color` against what is behind `target` (sky + the header's own gradient): the same frame with only the brand
- * hidden, every pixel of the target's box (as .atl/marca-palafito/contrast.json measures it).
+ * Lowest contrast of `color` against what is behind `target` (over the Hero, its dark capsule over the sky): the same frame with only
+ * the icon and the alias hidden, every pixel of the target's box (as .atl/marca-palafito/contrast.json measures it).
  */
 async function lowestContrastBehind(page: Page, target: Locator, color: string): Promise<number> {
   const box = await target.boundingBox();
   if (!box) throw new Error('no box');
-  const hide = await page.addStyleTag({ content: '.navbar .brand { visibility: hidden !important; }' });
+  const hide = await page.addStyleTag({ content: '.navbar .brand > * { visibility: hidden !important; }' });
   const shot = await page.screenshot({ clip: box, scale: 'css', animations: 'disabled' });
   await hide.evaluate((style) => style.parentNode?.removeChild(style));
   const { data } = await sharp(shot).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -61,34 +61,46 @@ const colorRuns = (page: Page) =>
     return runs;
   });
 
+/** Past the Hero, where the bar turns solid (M6.3 S4: the Hero's height − 80 px). */
+const pastHero = (page: Page) =>
+  page.evaluate(() => window.scrollTo({ top: (document.querySelector<HTMLElement>('#hero')?.offsetHeight ?? 0) - 60, behavior: 'instant' }));
+
 test.describe('brand in the header', () => {
-  test('shows the palafito icon and, next to it, <elsoprime> as HTML text', async ({ page }) => {
-    await page.goto('/');
-    const link = brand(page);
-    await expect(link).toBeVisible();
-    await expect(link).toHaveText('<elsoprime>');
-    // The palafito drawn inline (its strokes follow the header's tone, D2), with the same shapes as app/icon.svg (the favicon).
-    const mark = icon(page);
-    await expect(mark).toHaveCount(1);
-    await expect(mark).toBeVisible();
-    expect(shapesOf(await mark.evaluate((svg) => svg.outerHTML))).toEqual(shapesOf(APPROVED_SVG));
-    await expect(mark).toHaveAttribute('viewBox', '0 0 388 360');
-    expect(await mark.locator('circle').evaluate((c) => ['cx', 'cy', 'r'].map((name) => c.getAttribute(name)))).toEqual(['270', '149', '49']);
-    // The alias is HTML text, not part of the picture: the SVG carries no text.
-    await expect(mark.locator('text')).toHaveCount(0);
-    expect(await mark.textContent()).toBe('');
-    const iconBox = await mark.boundingBox();
-    const textBox = await link.locator('.brand-name').boundingBox();
-    expect(iconBox).not.toBeNull();
-    expect(textBox).not.toBeNull();
-    if (!iconBox || !textBox) return;
-    // Next to each other: the icon on the left, the text right after it, on the same line.
-    expect(iconBox.x + iconBox.width).toBeLessThanOrEqual(textBox.x);
-    expect(textBox.x - (iconBox.x + iconBox.width)).toBeLessThan(24);
-    const iconMiddle = iconBox.y + iconBox.height / 2;
-    expect(iconMiddle).toBeGreaterThan(textBox.y);
-    expect(iconMiddle).toBeLessThan(textBox.y + textBox.height);
-  });
+  // Over the Hero the brand sits alone in its capsule, 16 px (M6.3 S5); past it, in the solid bar, 20 px as before.
+  for (const where of ['over the Hero', 'in the solid bar'] as const) {
+    test(`${where}: shows the palafito icon and, next to it, <elsoprime> as HTML text`, async ({ page }) => {
+      await openHero(page);
+      if (where === 'in the solid bar') {
+        await pastHero(page);
+        await expect(page.locator('.navbar')).toHaveClass(/\bsolid\b/);
+      }
+      const link = brand(page);
+      await expect(link).toHaveCSS('font-size', where === 'over the Hero' ? '16px' : '20px');
+      await expect(link).toBeVisible();
+      await expect(link).toHaveText('<elsoprime>');
+      // The palafito drawn inline (its strokes follow the header's tone, D2), with the same shapes as app/icon.svg (the favicon).
+      const mark = icon(page);
+      await expect(mark).toHaveCount(1);
+      await expect(mark).toBeVisible();
+      expect(shapesOf(await mark.evaluate((svg) => svg.outerHTML))).toEqual(shapesOf(APPROVED_SVG));
+      await expect(mark).toHaveAttribute('viewBox', '0 0 388 360');
+      expect(await mark.locator('circle').evaluate((c) => ['cx', 'cy', 'r'].map((name) => c.getAttribute(name)))).toEqual(['270', '149', '49']);
+      // The alias is HTML text, not part of the picture: the SVG carries no text.
+      await expect(mark.locator('text')).toHaveCount(0);
+      expect(await mark.textContent()).toBe('');
+      const iconBox = await mark.boundingBox();
+      const textBox = await link.locator('.brand-name').boundingBox();
+      expect(iconBox).not.toBeNull();
+      expect(textBox).not.toBeNull();
+      if (!iconBox || !textBox) return;
+      // Next to each other: the icon on the left, the text right after it, on the same line.
+      expect(iconBox.x + iconBox.width).toBeLessThanOrEqual(textBox.x);
+      expect(textBox.x - (iconBox.x + iconBox.width)).toBeLessThan(24);
+      const iconMiddle = iconBox.y + iconBox.height / 2;
+      expect(iconMiddle).toBeGreaterThan(textBox.y);
+      expect(iconMiddle).toBeLessThan(textBox.y + textBox.height);
+    });
+  }
 
   test('at night the strokes keep the ivory of the icon, <, elso and > are white and prime and the window are #F69B4A', async ({ page }) => {
     await openHero(page, '?hora=noche&clima=despejado');
@@ -102,25 +114,26 @@ test.describe('brand in the header', () => {
     await expect(icon(page).locator('path[fill="#f69b4a"]')).toHaveCSS('fill', ORANGE);
   });
 
-  // D2 (owner): on a light sky the strokes and the alias take the dark tone of the menu; prime and the window stay #F69B4A.
+  // M6.3 S5 (owner: «Cápsula oscura, como en la vista») replaces D2's dark tone on a light sky: over the Hero the brand keeps the
+  // colours of the night in its dark capsule, and stands out from it.
   for (const hora of ['dia', 'atardecer'] as const) {
-    test(`on the light sky (${hora}) the strokes, <, elso and > take the menu's dark tone and stand out from the sky`, async ({ page }) => {
+    test(`on the light sky (${hora}) the brand keeps the ivory strokes, white <, elso and > and #F69B4A prime in its dark capsule`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await openHero(page, `?hora=${hora}&clima=despejado`);
       await expect(page.locator('html')).toHaveAttribute('data-hero-tone', 'light');
-      const menu = await page.locator('nav[aria-label="Principal"] a').first().evaluate((a) => getComputedStyle(a).color);
-      expect(menu).not.toBe(WHITE);
       await expect.poll(() => colorRuns(page)).toEqual([
-        ['<elso', menu],
+        ['<elso', WHITE],
         ['prime', ORANGE],
-        ['>', menu],
+        ['>', WHITE],
       ]);
-      await expect(icon(page).locator('g')).toHaveCSS('fill', menu);
+      const ivory = 'rgb(246, 240, 228)';
+      await expect(icon(page).locator('g')).toHaveCSS('fill', ivory);
       await expect(icon(page).locator('path[fill="#f69b4a"]')).toHaveCSS('fill', ORANGE);
-      // Let the scene settle on the forced hour before reading the sky.
+      // Let the scene settle on the forced hour before reading what is behind.
       await page.waitForTimeout(1500);
-      expect(await lowestContrastBehind(page, icon(page), menu), 'icon strokes (graphics, WCAG 3:1)').toBeGreaterThanOrEqual(3);
-      expect(await lowestContrastBehind(page, brand(page).locator('.brand-name'), menu), 'alias text (WCAG 4.5:1)').toBeGreaterThanOrEqual(4.5);
+      expect(await lowestContrastBehind(page, icon(page), ivory), 'icon strokes (graphics, WCAG 3:1)').toBeGreaterThanOrEqual(3);
+      expect(await lowestContrastBehind(page, brand(page).locator('.brand-name'), WHITE), 'alias text (WCAG 4.5:1)').toBeGreaterThanOrEqual(4.5);
+      expect(await lowestContrastBehind(page, brand(page).locator('.brand-prime'), ORANGE), 'prime (WCAG 4.5:1)').toBeGreaterThanOrEqual(4.5);
     });
   }
 

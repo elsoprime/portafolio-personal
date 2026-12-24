@@ -2,12 +2,11 @@
 
 /*
  * Design system ported from the accepted artboard (06-chiloe-en-vivo).
- * The page is dark (D17); only the hero and the navbar over it take the light palette, by the tone of the scene (html[data-hero-tone]).
+ * The page is dark (D17); only the hero takes the light palette, by the tone of the scene (html[data-hero-tone]). Over it the navbar shows only the brand, in a dark capsule (M6.3 S5, navbar.css).
  * Font families come from next/font in layout.tsx (--font-display, --font-body, --font-mono).
  */
 :root,
-html[data-hero-tone='dark'] .hero,
-html[data-hero-tone='dark'] .navbar:not(.solid) {
+html[data-hero-tone='dark'] .hero {
   color-scheme: dark;
   --ease: cubic-bezier(.2, .75, .2, 1);
   --bg: #0a0a0f; --surface: #12121a; --surface-hover: #1a1a27;
@@ -17,9 +16,8 @@ html[data-hero-tone='dark'] .navbar:not(.solid) {
   /* Text variants of the accent colors: identical in dark, darker in the light hero so text keeps WCAG AA contrast. */
   --accent-text: var(--accent); --primary-text: var(--primary-light);
 }
-/* The hero, and the navbar while it floats over it, take the palette of the sky of the moment (html[data-hero-tone], set by the HUD): dark text on a bright day sky, whatever the page theme. */
-html[data-hero-tone='light'] .hero,
-html[data-hero-tone='light'] .navbar:not(.solid) {
+/* The hero takes the palette of the sky of the moment (html[data-hero-tone], set by the HUD): dark text on a bright day sky, whatever the page theme. */
+html[data-hero-tone='light'] .hero {
   --bg: #f3f6fb; --surface: #ffffff; --surface-hover: #eef2ff;
   --primary: #5b44d9; --primary-light: #816cf0; --accent: #0f9f7f;
   --text: #0f172a; --text-strong: #020617; --muted: #475569; --border: #c8d4e3;
@@ -40,13 +38,12 @@ img { max-width: 100%; }
 .scroll-progress { position: fixed; inset: 0 0 auto 0; z-index: 45; height: 2px; transform-origin: 0 50%; scale: 0 1; background: linear-gradient(90deg, var(--primary-light), var(--accent)); pointer-events: none; }
 
 /* ---------- Navbar ---------- */
-.navbar { position: fixed; inset: 0 0 auto 0; z-index: 40; display: flex; align-items: center; gap: 28px; padding: 18px 40px; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 70%, transparent), transparent); transition: background-color .3s, box-shadow .3s; }
+.navbar { position: fixed; inset: 0 0 auto 0; z-index: 40; display: flex; align-items: center; gap: 28px; padding: 18px 40px; transition: background-color .3s, box-shadow .3s; }
 .navbar.solid { background: color-mix(in srgb, var(--bg) 84%, transparent); backdrop-filter: blur(14px); box-shadow: 0 1px 0 var(--glass-line); }
 /* Brand (marca-palafito): the palafito icon + `<elsoprime>`; `<`, `elso` and `>` white, `prime` in the icon's window color.
-   On a light sky (the light tone of the navbar, as its links) the strokes and the alias take the menu's dark text (D2); prime and the window stay. */
+   Over the Hero it sits in a dark capsule at any hour (M6.3 S5, navbar.css), so it keeps these colours. */
 .brand { --brand-prime: #f69b4a; display: inline-flex; align-items: center; gap: 8px; font: 700 20px var(--font-display), ui-sans-serif, sans-serif; color: #fff; text-decoration: none; letter-spacing: -.02em; }
 .brand-icon { width: 30px; height: 28px; color: #f6f0e4; }
-html[data-hero-tone='light'] .navbar:not(.solid) :is(.brand, .brand-icon) { color: var(--text); }
 .brand-prime { color: var(--brand-prime); }
 .nav-links { display: flex; gap: 22px; margin-left: auto; font: 14px var(--font-mono), ui-monospace, monospace; }
 .nav-links a { color: var(--text); text-decoration: none; }
@@ -480,12 +477,14 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .nav-links { order: 3; width: 100%; margin-left: 0; gap: 18px; overflow-x: auto; white-space: nowrap; padding-bottom: 2px; }
   .nav-links a { display: inline-block; padding: 6px 0; }
   .hero { height: max(760px, 100svh); }
-  .hero-copy { left: 18px; right: 18px; top: 110px; width: auto; }
+  /* The block sits high and tight (M6.3 L15, L17): the compact row clears the houses down to 360 × 780 and the full moon at its apex at 390. */
+  .hero-copy { left: 18px; right: 18px; top: 72px; width: auto; }
   .title { font-size: 38px; }
   .headline { font-size: 22px; }
-  .desc { font-size: 16px; max-width: 30ch; }
+  .desc { margin-top: 10px; font-size: 16px; }
   .hint { display: none; }
-  .status { display: block; line-height: 1.5; }
+  .status { display: block; margin-top: 12px; line-height: 1.5; }
+  .cta-row { margin-top: 16px; }
   .status .dot { display: inline-block; margin-right: 6px; vertical-align: 1px; }
   .about-portrait { position: static; order: -1; justify-self: center; max-width: 300px; }
   .whoami dl { grid-template-columns: 1fr; }
@@ -516,6 +515,19 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .b-front, .b-back, .b-cms, .b-desk, .b-site { grid-column: auto; }
   .tiles { grid-template-columns: 1fr; }
   footer { padding: 26px 18px 50px; }
+}
+/*
+ * Narrow phones (M6.3 L18): under 390 px the compact copy reaches the sky where the moon climbs and the stars fall at 390, so both move to
+ * the free column right of GitHub (its right edge is 18 + 197 + 12 + 44 + 12 + 44 = 327 px). The moon's apex (x .65 of its arc) goes to the
+ * middle of that column, its arc shifted by the same amount, and climbs to 59 % of its height (apex at about .25 of the picture, under the
+ * description and the faded band); the streaks fall steeply in the column under it, from the screen's right edge. The row is only as wide as its buttons, so its box
+ * does not reach the column. 390 px and up keep the rules above.
+ */
+@media (max-width: 389px) {
+  .cta-row { width: fit-content; }
+  .moon-glow { left: calc(var(--moon-x) - 65% + 163.5px + 50cqw - var(--left) + 6px); top: calc(42% - (42% - var(--moon-y)) * .59); }
+  .meteors i:nth-child(1) { --x: calc(100cqw - 4px); --y: 28%; --a: 125deg; --l: 4cqw; }
+  .meteors i:nth-child(2) { --x: calc(100cqw - 6px); --y: 28.5%; --a: 125deg; --l: 3.8cqw; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -638,7 +650,6 @@ kbd { font: .85em var(--font-mono), ui-monospace, monospace; padding: 1px 6px; b
 .console-help { margin: 0; padding: 0 18px 10px; color: #9aa7b8; font-size: 11px; }
 @media (max-width: 900px) {
   .console { height: 60vh; }
-  .hero-console { display: none; }
   .navbar .nav-console { margin-left: auto; }
   .nav-console kbd { display: none; }
 }

@@ -1,5 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+/** The navbar links show once the Hero is behind (M6.3 S4: past the solid bar's threshold, the Hero's height − 80 px). */
+const pastHero = (page: Page) =>
+  page.evaluate(() => window.scrollTo({ top: (document.querySelector<HTMLElement>('#hero')?.offsetHeight ?? 0) - 60, behavior: 'instant' }));
 
 test.describe('home', () => {
   test('shows the hero heading and the static hero copy', async ({ page }) => {
@@ -37,6 +41,8 @@ test.describe('home', () => {
 
   test('every navbar anchor points at a rendered section', async ({ page }) => {
     await page.goto('/');
+    await pastHero(page);
+    await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible();
     const hrefs = await page.locator('nav[aria-label="Principal"] a').evaluateAll((links) =>
       links.map((link) => link.getAttribute('href') ?? ''),
     );
@@ -125,6 +131,7 @@ test.describe('home', () => {
 
   test('the navbar anchors scroll to their section', async ({ page }) => {
     await page.goto('/');
+    await pastHero(page);
     await page.locator('nav[aria-label="Principal"] a', { hasText: 'Stack' }).click();
     await expect(page).toHaveURL(/#stack$/);
     await expect(page.locator('#stack')).toBeInViewport();
