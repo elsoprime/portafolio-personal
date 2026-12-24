@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SWAN_RANGE, SwanPair } from '@/lib/hero-swans';
+import { ACTION_GAP, ACTION_SECONDS, SWAN_RANGE, SwanPair, isChickSeason, type SwanAction } from '@/lib/hero-swans';
 import { mulberry32 } from '@/lib/hero-birds';
 
 /** Runs the pair for `seconds` in steps of 1/60 s and hands every step to `each`. */
@@ -118,7 +118,7 @@ describe('swans (stage A2, T1: the pair of cisnes.html)', () => {
     expect(new SwanPair(mulberry32(9)).poses()).toEqual(new SwanPair(mulberry32(9)).poses());
   });
 
-  it('a swan never drifts against its facing for long: under 1.6 s and 4 units (small) and 1.3 units (big)', () => {
+  it('a swan never drifts against its facing for long: under 1.8 s and 4 units (small) and 1.3 units (big)', () => {
     const pair = new SwanPair(mulberry32(11));
     let ft = 0, fd = 0, ld = 0, maxT = 0, maxD = 0, maxL = 0;
     for (let i = 0; i < 600 * 60; i++) {
@@ -140,7 +140,8 @@ describe('swans (stage A2, T1: the pair of cisnes.html)', () => {
       maxD = Math.max(maxD, fd);
       maxL = Math.max(maxL, ld);
     }
-    expect(maxT).toBeLessThan(1.6);
+    // With actions a busy small swan follows slower, so the same drift (about 3.3 units) lasts a little longer (1.65 s measured).
+    expect(maxT).toBeLessThan(1.8);
     expect(maxD).toBeLessThan(4);
     expect(maxL).toBeLessThan(1.3);
   });
@@ -151,5 +152,125 @@ describe('swans (stage A2, T1: the pair of cisnes.html)', () => {
     pair.step(0);
     pair.step(-1);
     expect(JSON.stringify(pair.poses())).toBe(before);
+  });
+});
+
+describe('swans (stage A2, T2: the actions and the chick of cisnes.html)', () => {
+  /** Every action start: [time, swan (0 big, 1 small), kind]. */
+  function starts(pair: SwanPair, seconds: number): [number, number, SwanAction][] {
+    const out: [number, number, SwanAction][] = [];
+    let time = 0;
+    run(pair, seconds, (p) => {
+      time += 1 / 60;
+      [p.lead, p.foll].forEach((swan, i) => {
+        if (swan.action && swan.actionTime === 0) out.push([time, i, swan.action]);
+      });
+    });
+    return out;
+  }
+
+  it('an action every 15 to 35 s (owner, 2026-12-24), on either swan, never two at once on one swan', () => {
+    expect(ACTION_GAP).toEqual([15, 35]);
+    const list = starts(new SwanPair(mulberry32(7)), 900);
+    expect(list[0]![0]).toBeGreaterThanOrEqual(15);
+    expect(list[0]![0]).toBeLessThanOrEqual(35.1);
+    for (let i = 1; i < list.length; i++) expect(list[i]![0] - list[i - 1]![0]).toBeGreaterThanOrEqual(15 - 1e-6);
+    // 900 s at one every 15-35 s (a due time with both swans busy or turning waits for the next one).
+    expect(list.length).toBeGreaterThanOrEqual(900 / 70);
+    expect(list.length).toBeLessThanOrEqual(900 / 15);
+    expect(new Set(list.map(([, i]) => i))).toEqual(new Set([0, 1]));
+    expect(new Set(list.map(([, , kind]) => kind))).toEqual(new Set(['feed', 'stretch', 'preen']));
+  });
+
+  it('replays the same actions with the same seed', () => {
+    expect(starts(new SwanPair(mulberry32(5)), 300)).toEqual(starts(new SwanPair(mulberry32(5)), 300));
+  });
+
+  it('each action eases in, holds and eases out, then the swan swims again (feed 4.5 s, stretch 3.5 s, preen 4.8 s)', () => {
+    expect(ACTION_SECONDS).toEqual({ feed: [1, 2.4, 1.1], stretch: [0.8, 1.8, 0.9], preen: [0.9, 3, 0.9] });
+    for (const kind of ['feed', 'stretch', 'preen'] as const) {
+      const pair = new SwanPair(mulberry32(1));
+      expect(pair.start(0, kind)).toBe(true);
+      expect(pair.start(0, 'feed'), 'one action at a time').toBe(false);
+      const total = ACTION_SECONDS[kind].reduce((a, b) => a + b, 0);
+      run(pair, total - 0.1);
+      expect(pair.lead.action).toBe(kind);
+      run(pair, 0.2);
+      expect(pair.lead.action).toBeNull();
+    }
+  });
+
+  it('feeding dips the head under the water and makes rings as it goes in and comes out', () => {
+    const pair = new SwanPair(mulberry32(1));
+    pair.start(0, 'feed');
+    let deepest = -Infinity;
+    let rings = 0;
+    run(pair, 4.6, (p) => {
+      const neck = p.poses()[0]!.neck;
+      deepest = Math.max(deepest, -8 + neck.h[1]);
+      rings += p.newRipples;
+    });
+    // The head (relative to the waterline) goes below it.
+    expect(deepest).toBeGreaterThan(0);
+    expect(rings).toBe(3);
+  });
+
+  it('stretching lifts the swan and opens both wings, with a ring', () => {
+    const pair = new SwanPair(mulberry32(1));
+    pair.start(0, 'stretch');
+    let wing = 0;
+    let far = 0;
+    let lift = 0;
+    let rings = 0;
+    run(pair, 3.6, (p) => {
+      const pose = p.poses()[0]!;
+      wing = Math.max(wing, pose.wing);
+      far = Math.max(far, pose.farWing);
+      lift = Math.min(lift, pose.lift);
+      rings += p.newRipples;
+    });
+    expect(wing).toBeGreaterThan(50);
+    expect(far).toBeCloseTo(1, 1);
+    expect(lift).toBeLessThan(-2);
+    expect(rings).toBe(1);
+  });
+
+  it('preening takes the head back over the body', () => {
+    const pair = new SwanPair(mulberry32(1));
+    pair.start(1, 'preen');
+    let back = Infinity;
+    run(pair, 4.9, (p) => {
+      back = Math.min(back, 14 + p.poses()[1]!.neck.h[0]);
+    });
+    expect(back).toBeLessThan(0);
+  });
+
+  it('a swan busy with an action slows the pair: the big one swims at a quarter of its speed', () => {
+    const pair = new SwanPair(mulberry32(1));
+    pair.start(0, 'feed');
+    const before = pair.lead.x;
+    pair.step(1);
+    expect(Math.abs(pair.lead.x - before)).toBeCloseTo(9 * 0.25, 5);
+  });
+
+  it('rings grow and fade out', () => {
+    const pair = new SwanPair(mulberry32(1));
+    pair.start(0, 'feed');
+    run(pair, 2);
+    expect(pair.ripples.length).toBeGreaterThan(0);
+    const ring = pair.ripples[0]!;
+    const rx = ring.rx;
+    run(pair, 0.3);
+    expect(ring.rx).toBeGreaterThan(rx);
+    run(pair, 10);
+    expect(pair.ripples).toEqual([]);
+  });
+
+  it('the chick rides on the big swan only, from September to February (owner, 2026-12-24)', () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter(isChickSeason)).toEqual([1, 2, 9, 10, 11, 12]);
+    const pair = new SwanPair(mulberry32(1));
+    expect(pair.poses().map((pose) => pose.chick)).toEqual([false, false]);
+    pair.chick = true;
+    expect(pair.poses().map((pose) => pose.chick)).toEqual([true, false]);
   });
 });

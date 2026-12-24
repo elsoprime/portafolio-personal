@@ -382,3 +382,74 @@ test('the whimbrels cross the free sky and never over the hero copy (owner, 2026
     expect(over, `whimbrels over the copy at ${size.width}x${size.height}`).toEqual([]);
   }
 });
+
+// Stage Aves A2 · the swans' idle actions (S4) and the season of the chick (S8). Each swan marker carries `data-act` (feed | stretch | preen, empty while swimming) and `data-chick`.
+test('each swan action (feed, stretch, preen) starts on some swan and then ends', async ({ page }) => {
+  await openHero(page, '?hora=dia&clima=despejado&aves=7&avesx=20');
+  await expect(page.locator(SWANS)).toHaveCount(2);
+  // Record every change of data-act per swan: a poll would miss an action of a few tenths of a real second.
+  await page.evaluate(() => {
+    const log: string[] = [];
+    (window as unknown as { __acts: string[] }).__acts = log;
+    const last = new Map<Element, string>();
+    const read = (node: Element): void => {
+      const act = node.getAttribute('data-act') ?? '';
+      if (last.get(node) === act) return;
+      last.set(node, act);
+      log.push(`${node.getAttribute('data-swan')}:${act}`);
+    };
+    document.querySelectorAll('#hero .coast-birds [data-swan]').forEach((node) => {
+      read(node);
+      new MutationObserver(() => read(node)).observe(node, { attributes: true, attributeFilter: ['data-act'] });
+    });
+  });
+  const acts = (): Promise<string[]> => page.evaluate(() => (window as unknown as { __acts: string[] }).__acts);
+  await expect
+    .poll(async () => {
+      const log = await acts();
+      return ['feed', 'stretch', 'preen'].every((a) => {
+        const swan = log.find((e) => e.endsWith(`:${a}`))?.split(':')[0];
+        const at = log.findIndex((e) => e.endsWith(`:${a}`));
+        // It ends: the same swan goes back to an empty act afterwards.
+        return swan !== undefined && log.slice(at + 1).includes(`${swan}:`);
+      });
+    }, { timeout: 60_000 })
+    .toBe(true);
+});
+
+test('the chick rides the big swan only in the chick season, by the month of Ancud', async ({ page }) => {
+  const chicks = async (): Promise<(string | null)[]> => {
+    await expect(page.locator(SWANS)).toHaveCount(2);
+    return page.locator(SWANS).evaluateAll((nodes) => nodes.map((node) => `${node.getAttribute('data-swan')}=${node.getAttribute('data-chick')}`));
+  };
+  const open = async (iso: string): Promise<void> => {
+    await page.clock.setFixedTime(new Date(iso));
+    await openHero(page, '?hora=dia&clima=despejado&aves=7&avesx=20');
+  };
+
+  await open('2026-12-15T15:00:00Z');
+  expect(await chicks()).toEqual(['grande=true', 'chico=false']);
+
+  // 22:00 of 28 February in Ancud is already 1 March in UTC: still the chick season there.
+  await open('2027-03-01T01:00:00Z');
+  expect(await chicks()).toEqual(['grande=true', 'chico=false']);
+
+  await open('2026-07-15T15:00:00Z');
+  expect(await chicks()).toEqual(['grande=false', 'chico=false']);
+
+  // 12:00 of 1 March in Ancud: March, out of season.
+  await open('2026-03-01T15:00:00Z');
+  expect(await chicks()).toEqual(['grande=false', 'chico=false']);
+});
+
+test('with reduced motion no swan action starts', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openHero(page, '?hora=dia&clima=despejado&aves=7&avesx=20');
+  await expect(page.locator(SWANS)).toHaveCount(2);
+  const seen: string[][] = [];
+  for (let i = 0; i < 6; i += 1) {
+    seen.push(await page.locator(SWANS).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-act'))).then((a) => a.map((v) => v ?? 'null')));
+    await page.waitForTimeout(500);
+  }
+  expect(seen.flat().filter((v) => v !== '')).toEqual([]);
+});
