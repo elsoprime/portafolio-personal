@@ -1,58 +1,15 @@
 /* La cocina sureña (S1–S4): the scene the /cocina route mounts full-size. Same palette, fonts and pills as globals.css.
-   Geometry (interior-lab/room.css): the stage always keeps the plate's 1672/941 aspect ratio, so the hotspots (percent
-   of the stage) sit over the painted carvings at any viewport. Narrow screens: the stage is as tall as the screen and
-   pans horizontally (the component scrolls it to the shelf). Aspect >= 13/10: the stage fits the width, centred.
-   Aspect >= 19/10: the stage width is capped at 190svh. */
+   The room itself (a CSS 3D box, first person, M7) is kitchen-room.css; this file is the frame around it: the title,
+   the honest empty state and the exits. */
 .kitchen-scene { position: relative; height: 100svh; width: 100%; overflow: hidden; background: #110e10; color: #ffedd3; animation: kitchen-in .5s ease both; }
-.kitchen-world, .kitchen-pan { position: absolute; inset: 0; }
-.kitchen-pan { overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
-.kitchen-pan:focus-visible { outline: 3px solid #fff4ae; outline-offset: -3px; }
-.kitchen-stage { position: relative; height: 100svh; aspect-ratio: 1672 / 941; margin-inline: auto; }
-.kitchen-plate { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
-@media (min-aspect-ratio: 13/10) {
-  .kitchen-pan { overflow: clip; }
-  .kitchen-stage { width: 100%; height: auto; top: 50%; translate: 0 -50%; }
-}
-/* From 19/10 the stage stops at 190svh wide, so its height stays <= ~107svh (190 x 941/1672) and very wide screens do not
-   crop the plate top and bottom (dark bands on the sides instead). At exactly 19/10, 100vw = 190svh: no jump. */
-@media (min-aspect-ratio: 19/10) {
-  .kitchen-stage { width: 190svh; }
-}
+.kitchen-world { position: absolute; inset: 0; }
 /* Starts at .01, not 0: Chrome does not count content painted fully transparent, and the compositor-run fade never repaints, so the page had no FCP. */
 @keyframes kitchen-in { from { opacity: .01; } to { opacity: 1; } }
 /* Soft shade under the title and over the floor, as in the lab. */
 .kitchen-world::before, .kitchen-world::after { content: ''; position: absolute; inset: 0 0 auto; height: 20%; pointer-events: none; z-index: 1; background: linear-gradient(#080811a6, transparent); }
 .kitchen-world::after { top: auto; bottom: 0; transform: rotate(180deg); height: 13%; }
-
-/* Hotspots: transparent buttons over the painted carvings, the interior-lab geometry (room.css). Only the lift effect, the
-   ember and «Ver» are painted. Only assigned-and-on-shelf projects get one; an empty repisa has none (S4). The wide invisible hit box
-   keeps a touch target near 44px even on a phone, where the carving itself is ~36px. */
-.kitchen-hotspot { --hx: 76.9; --hw: 9.2; --hy: 16; --hh: 23; position: absolute; left: calc(var(--hx) * 1%); top: calc(var(--hy) * 1%); width: calc(var(--hw) * 1%); height: calc(var(--hh) * 1%); min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
-.kitchen-hotspot[data-carving='pincoya'] { --hx: 87.3; }
-.kitchen-hotspot:focus-visible { outline: 3px solid #fff4ae; outline-offset: 2px; border-radius: 12px; }
-
-/* S2/S5 — the painted carving of the plate lifts toward the viewer. .kitchen-lift-art shows the same plate region as the
-   stage (same image; size and position derive from the same --hx/--hw/--hy/--hh that place the hotspot above), so its
-   pixels coincide with the plate; a soft elliptical mask feathers the cut. Idle it is invisible (identical pixels). */
-.kitchen-hotspot { perspective: 500px; }
-.kitchen-lift { position: absolute; inset: 0; pointer-events: none; opacity: 0; transform-origin: 50% 90%; transition: transform .32s ease, opacity .26s ease, filter .32s ease; }
-.kitchen-lift-art { position: absolute; inset: 0; background: url('/interior/cocina-1672.webp') no-repeat; background-size: calc(10000% / var(--hw)) calc(10000% / var(--hh)); background-position: calc(var(--hx) / (100 - var(--hw)) * 100%) calc(var(--hy) / (100 - var(--hh)) * 100%); -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 52%, #000 55%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 52%, #000 55%, transparent 100%); }
-.kitchen-hotspot:hover .kitchen-lift, .kitchen-hotspot:focus-visible .kitchen-lift, .kitchen-hotspot.is-selected .kitchen-lift { opacity: 1; transform: translateY(-1%) translateZ(8px) scale(1.025); filter: drop-shadow(0 0 4px rgba(255, 176, 80, .45)) drop-shadow(0 3px 5px rgba(0, 0, 0, .35)); }
-.kitchen-hotspot.is-selected:not(:hover):not(:focus-visible) .kitchen-lift { transform: translateY(-.5%) translateZ(4px) scale(1.012); }
-
-/* The ember marker at the base of the carving: a warm lantern coal that pulses slowly. */
-.kitchen-ember { position: absolute; left: 50%; bottom: 3%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fff1c2 0 25%, #ffb04f 55%, #d9531e 100%); box-shadow: 0 0 8px 2px rgba(255, 150, 60, .75); animation: kitchen-ember 2.8s ease-in-out infinite; }
-@keyframes kitchen-ember { 0%, 100% { opacity: .6; transform: scale(.92); } 50% { opacity: .9; transform: scale(1.05); } }
-.kitchen-ver { position: absolute; left: 50%; top: 100%; translate: -50% 4px; padding: 2px 11px; border-radius: 14px; font: 600 12px Georgia, serif; letter-spacing: .08em; color: #ffedd3; background: color-mix(in srgb, #150e0d 90%, transparent); border: 1px solid #ffda9788; opacity: 0; transition: opacity .18s ease; pointer-events: none; }
-.kitchen-hotspot:hover .kitchen-ver, .kitchen-hotspot:focus-visible .kitchen-ver { opacity: 1; }
-@media (hover: none) { .kitchen-ver { opacity: 1; } }
-
-/* Reduced motion: glow only (no travel), no pulse. */
 @media (prefers-reduced-motion: reduce) {
   .kitchen-scene { animation: none; }
-  .kitchen-lift { transition: none; }
-  .kitchen-hotspot:hover .kitchen-lift, .kitchen-hotspot:focus-visible .kitchen-lift, .kitchen-hotspot.is-selected .kitchen-lift, .kitchen-hotspot.is-selected:not(:hover):not(:focus-visible) .kitchen-lift { transform: none; }
-  .kitchen-ember { animation: none; opacity: .9; }
 }
 
 /* The overlay: title, honest empty state (no CMS/admin wording — what belongs here and where everything is) and the
