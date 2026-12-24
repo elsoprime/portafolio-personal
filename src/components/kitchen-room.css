@@ -1,0 +1,45 @@
+/* The first-person kitchen (M7): a CSS 3D box around a fixed point of view, port of the prototype cocina-pala.html.
+   The camera is a transform written by the component; the planes are empty divs (see kitchen-box.tsx). */
+.kroom-stage { position: absolute; inset: 0; }
+/* touch-action: pan-y — a horizontal drag turns the view (pointer events), a vertical one stays with the page. */
+.kroom { position: absolute; inset: 0; overflow: hidden; isolation: isolate; background: #281a13; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.kroom:active { cursor: grabbing; }
+.kroom:focus-visible { outline: 3px solid #fff4ae; outline-offset: -3px; }
+/* The still picture until the room has been drawn from the plate. */
+.kroom-fallback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.kroom[data-ready] .kroom-fallback { display: none; }
+.kroom-eye { position: absolute; inset: 0; overflow: hidden; perspective-origin: 50% 50%; pointer-events: none; }
+.kroom-camera, .kroom-surface, .kroom-plane { position: absolute; transform-style: preserve-3d; }
+.kroom-camera { left: 50%; top: 50%; width: 0; height: 0; }
+.kroom-surface { left: 0; top: 0; width: 0; height: 0; }
+.kroom-plane { left: 0; top: 0; background-size: 100% 100%; backface-visibility: hidden; transform: translate(-50%, -50%); }
+
+/* A carving of the shelf: a real button laid on the left wall; the sprite is its background. */
+.kitchen-hotspot { pointer-events: auto; padding: 0; border: 0; background-color: transparent; background-repeat: no-repeat; cursor: pointer; transition: filter .25s ease; }
+.kitchen-hotspot:hover, .kitchen-hotspot:focus-visible, .kitchen-hotspot.is-selected { filter: drop-shadow(0 0 7px #ffb050b3) brightness(1.1); }
+.kitchen-hotspot:focus-visible { outline: 3px solid #fff4ae; outline-offset: 4px; border-radius: 12px; }
+
+/* Where the visitor is looking, and the turn buttons (plain for now; the pala de dalca comes in a later step). */
+.kroom-where { position: absolute; z-index: 2; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); translate: -50% 0; pointer-events: none; padding: 6px 12px; border: 1px solid #b3956e88; border-radius: 18px; background: #251a14aa; font: 12px/1.3 system-ui, sans-serif; color: #fff0d9; white-space: nowrap; }
+.kroom-turn { position: absolute; z-index: 2; top: 52%; translate: 0 -50%; display: flex; align-items: center; gap: .65em; min-height: 46px; padding: 6px 14px; border: 1px solid #ceaf84aa; border-radius: 24px; background: #241a13df; box-shadow: 0 3px 12px #14090365; color: #ffefd1; font: 560 15px/1.2 system-ui, sans-serif; text-shadow: 0 1px 3px #170e07; cursor: pointer; transition: background .2s ease; }
+.kroom-turn[hidden] { display: none; }
+.kroom-turn b { font: 24px/1 Georgia, serif; }
+.kroom-turn:hover { background: #433123; }
+.kroom-turn:focus-visible { outline: 3px solid #ffd27f; outline-offset: 5px; }
+#kroom-turn-left { left: clamp(9px, 2.4vw, 36px); }
+#kroom-turn-right { right: clamp(9px, 2.4vw, 36px); }
+
+@media (max-width: 600px) {
+  .kroom-turn { top: 67%; padding: 7px 10px; font-size: 13px; white-space: nowrap; max-width: 48vw; }
+  .kroom-turn b { font-size: 20px; }
+  #kroom-turn-left { left: 6px; }
+  #kroom-turn-right { right: 6px; }
+  /* Above the exits that sit on the bottom edge of a phone. */
+  .kroom-where { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 108px); font-size: 11px; }
+}
+@media (max-height: 470px) {
+  .kroom-turn { top: 54%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kroom-turn, .kitchen-hotspot { transition: none; }
+}

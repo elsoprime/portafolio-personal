@@ -4,7 +4,7 @@ import { demoShelfAssignments } from './project-shelf-demo';
 import type { ProjectObject } from '@/types/house';
 
 /**
- * The shelf of the cocina sureña (S1, S3, S4): at most two plazas, the Trauco and the Pincoya. The association
+ * The shelf of the cocina sureña (S1, S3, S4; M7 S5): at most three plazas, the Trauco, the Pincoya and the Camahueto. The association
  * figura–proyecto is optional and lives in the CMS (carving/onShelf on each ProjectObject); nothing is invented
  * here. The kitchen exhibits a selection: every published project stays reachable in the catalogue (/proyectos) and
  * the panel list, with or without a carving.
@@ -28,9 +28,9 @@ const make = (slug: string, patch: Partial<ProjectObject> = {}): ProjectObject =
 });
 
 describe('SHELF_CARVINGS / SHELF_PLAZAS', () => {
-  it('names the two carvings of the repisa and its two plazas', () => {
-    expect([...SHELF_CARVINGS]).toEqual(['trauco', 'pincoya']);
-    expect(SHELF_PLAZAS).toBe(2);
+  it('names the three carvings of the repisa and its three plazas', () => {
+    expect([...SHELF_CARVINGS]).toEqual(['trauco', 'pincoya', 'camahueto']);
+    expect(SHELF_PLAZAS).toBe(3);
   });
 });
 
@@ -71,11 +71,12 @@ describe('shelfSelection', () => {
     expect(shelfSelection([make('a'), make('b')])).toEqual([]);
   });
 
-  it('orders the plazas deterministically: the Trauco first, the Pincoya second, whatever the CMS order', () => {
-    const objects = [make('b', { carving: 'pincoya', onShelf: true }), make('a', { carving: 'trauco', onShelf: true })];
+  it('orders the plazas deterministically: Trauco, Pincoya, Camahueto, whatever the CMS order', () => {
+    const objects = [make('c', { carving: 'camahueto', onShelf: true }), make('b', { carving: 'pincoya', onShelf: true }), make('a', { carving: 'trauco', onShelf: true })];
     expect(shelfSelection(objects).map((object) => [object.slug, object.carving])).toEqual([
       ['a', 'trauco'],
       ['b', 'pincoya'],
+      ['c', 'camahueto'],
     ]);
   });
 
@@ -86,9 +87,16 @@ describe('shelfSelection', () => {
     expect(selected[0]?.slug).toBe('primero');
   });
 
-  it('caps the selection at the two plazas of the repisa (S3: the kitchen exhibits a selection)', () => {
-    const objects = [make('a', { carving: 'trauco', onShelf: true }), make('b', { carving: 'pincoya', onShelf: true }), make('c', { carving: 'trauco', onShelf: true })];
-    expect(shelfSelection(objects)).toHaveLength(SHELF_PLAZAS);
+  it('never exceeds the three plazas of the repisa (S3: the kitchen exhibits a selection): a carving claimed again does not add one', () => {
+    const objects = [
+      make('a', { carving: 'trauco', onShelf: true }),
+      make('b', { carving: 'pincoya', onShelf: true }),
+      make('c', { carving: 'camahueto', onShelf: true }),
+      make('d', { carving: 'trauco', onShelf: true }),
+    ];
+    const selected = shelfSelection(objects);
+    expect(selected).toHaveLength(SHELF_PLAZAS);
+    expect(selected.map((object) => object.slug)).toEqual(['a', 'b', 'c']);
   });
 
   it('leaves out a project assigned but not on the shelf (onShelf false): it stays in the catalogue (S3)', () => {
@@ -100,20 +108,25 @@ describe('shelfSelection', () => {
   });
 });
 
-describe('a project assigned the Camahueto (S6, before its plaza exists: T2g/T2h)', () => {
-  it('stays in the catalogue but does not stand on the shelf: the plate paints only the Trauco and the Pincoya', () => {
+describe('a project assigned the Camahueto (M7 S5: the third plaza)', () => {
+  it('stands on the shelf like the other two carvings', () => {
     const objects = [make('camahueto', { carving: 'camahueto', onShelf: true }), make('otro')];
-    expect(shelfSelection(objects)).toEqual([]);
-    expect(shelfForPanel(objects)).toEqual([]);
+    expect(shelfSelection(objects).map((object) => [object.slug, object.carving])).toEqual([['camahueto', 'camahueto']]);
+    expect(shelfForPanel(objects).map((object) => object.slug)).toEqual(['camahueto']);
     expect(objects.map((object) => object.slug)).toEqual(['camahueto', 'otro']);
   });
 
-  it('does not take one of the two plazas from the Trauco and the Pincoya', () => {
+  it('keeps the Trauco and the Pincoya in their plazas', () => {
     const objects = [make('c', { carving: 'camahueto', onShelf: true }), make('a', { carving: 'trauco', onShelf: true }), make('b', { carving: 'pincoya', onShelf: true })];
     expect(shelfSelection(objects).map((object) => [object.slug, object.carving])).toEqual([
       ['a', 'trauco'],
       ['b', 'pincoya'],
+      ['c', 'camahueto'],
     ]);
+  });
+
+  it('is left out when assigned but off the shelf (onShelf false)', () => {
+    expect(shelfSelection([make('c', { carving: 'camahueto', onShelf: false })])).toEqual([]);
   });
 });
 
@@ -149,11 +162,12 @@ describe('shelfForPanel', () => {
 describe('demoShelfAssignments (datos explícitos solo para pruebas, L4)', () => {
   const objects = [make('a'), make('b'), make('c')];
 
-  it('assigns the first published projects, in CMS order, to the two plazas — only in development with ?repisa=demo', () => {
+  it('assigns the first published projects, in CMS order, to the three plazas — only in development with ?repisa=demo', () => {
     const assignments = demoShelfAssignments({ search: '/?repisa=demo', objects, isDevelopment: true });
     expect(assignments).toEqual([
       { slug: 'a', carving: 'trauco', onShelf: true },
       { slug: 'b', carving: 'pincoya', onShelf: true },
+      { slug: 'c', carving: 'camahueto', onShelf: true },
     ]);
   });
 
@@ -169,6 +183,28 @@ describe('demoShelfAssignments (datos explícitos solo para pruebas, L4)', () =>
   it('assigns only what exists: fewer published projects, fewer plazas dressed', () => {
     const assignments = demoShelfAssignments({ search: '/?repisa=demo', objects: [make('unica')], isDevelopment: true });
     expect(assignments).toEqual([{ slug: 'unica', carving: 'trauco', onShelf: true }]);
+  });
+
+  it('leaves the plazas the CMS already fills to their project: only the free carvings are dressed, on unassigned projects', () => {
+    const catalogue = [make('a'), make('real', { carving: 'trauco', onShelf: true }), make('c')];
+    expect(demoShelfAssignments({ search: '/?repisa=demo', objects: catalogue, isDevelopment: true })).toEqual([
+      { slug: 'a', carving: 'pincoya', onShelf: true },
+      { slug: 'c', carving: 'camahueto', onShelf: true },
+    ]);
+  });
+
+  it('keeps the carving of a draft (assigned, not on the shelf) free, and never dresses the draft itself', () => {
+    const catalogue = [make('borrador', { carving: 'trauco', onShelf: false }), make('b'), make('c'), make('d')];
+    expect(demoShelfAssignments({ search: '/?repisa=demo', objects: catalogue, isDevelopment: true })).toEqual([
+      { slug: 'b', carving: 'trauco', onShelf: true },
+      { slug: 'c', carving: 'pincoya', onShelf: true },
+      { slug: 'd', carving: 'camahueto', onShelf: true },
+    ]);
+  });
+
+  it('adds nothing when the CMS already fills the three plazas', () => {
+    const catalogue = [make('a', { carving: 'trauco', onShelf: true }), make('b', { carving: 'pincoya', onShelf: true }), make('c', { carving: 'camahueto', onShelf: true }), make('d')];
+    expect(demoShelfAssignments({ search: '/?repisa=demo', objects: catalogue, isDevelopment: true })).toEqual([]);
   });
 
   it('does not mutate the catalogue', () => {

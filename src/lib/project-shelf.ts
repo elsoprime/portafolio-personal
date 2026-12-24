@@ -12,19 +12,19 @@ import type { ProjectObject } from '@/types/house';
  * opening one goes through the same `ProjectDetail` as every other object.
  *
  * Assignment handling (deterministic): a carving claimed by two projects stays with the first in CMS order; the
- * shelf shows at most `SHELF_PLAZAS` projects; the plazas always read Trauco left, Pincoya right; `onShelf: false`
- * keeps an assignment recorded but not exhibited (an editorial draft, S4). A carving without a plaza on the plate (the
- * Camahueto, until the plate is repainted: T2g/T2h) stays in the catalogue and never takes a plaza.
+ * shelf shows at most `SHELF_PLAZAS` projects; the plazas always read Trauco, Pincoya, Camahueto (left to right on the
+ * shelf of the left wall of the kitchen, M7); `onShelf: false` keeps an assignment recorded but not exhibited (an
+ * editorial draft, S4). Every carving of the CMS has a plaza: the three of them stand on the shelf.
  */
 
-export const SHELF_CARVINGS = ['trauco', 'pincoya'] as const satisfies readonly Carving[];
-/** A carving painted on the shelf of the plate: the ones with a plaza. */
+export const SHELF_CARVINGS = ['trauco', 'pincoya', 'camahueto'] as const satisfies readonly Carving[];
+/** A carving that stands on the shelf: the ones with a plaza. */
 export type ShelfCarving = (typeof SHELF_CARVINGS)[number];
 
 function hasPlaza(carving: Carving): carving is ShelfCarving {
   return SHELF_CARVINGS.some((shelfCarving) => shelfCarving === carving);
 }
-/** The repisa has two plazas: one per carving. */
+/** The repisa has three plazas: one per carving. */
 export const SHELF_PLAZAS = SHELF_CARVINGS.length;
 
 /** An explicit figura–proyecto association (real ones come from the CMS; the demo helper builds test data, L4). */
@@ -46,7 +46,7 @@ export function applyShelfAssignments(objects: readonly ProjectObject[], assignm
 
 /**
  * The exhibited selection: assigned (a carving) and on the shelf, deduped by carving (first in the given, CMS, order
- * wins), capped at the two plazas, and ordered Trauco then Pincoya whatever the CMS listed. Deterministic: the same
+ * wins), capped at the three plazas, and ordered Trauco, Pincoya, Camahueto whatever the CMS listed. Deterministic: the same
  * data always yields the same shelf.
  */
 export function shelfSelection(objects: readonly ProjectObject[]): ProjectObject[] {

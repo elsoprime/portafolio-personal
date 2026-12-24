@@ -1,25 +1,68 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openHero } from './hero-helpers';
 
 test.setTimeout(120_000);
 
 /**
  * La cocina sureña (S1–S4, L6): the red house of the pier zooms and navigates to the /cocina route, where each carved
- * figure is a project. Houses 2-4 keep their panel (house-panel.spec.ts). The populated shelf uses the dev-only
- * `?repisa=demo` test data, never real assignments, and nothing here depends on what the CMS has published.
+ * figure is a project, standing on the shelf of the left wall of the first-person room (M7). Houses 2-4 keep their panel
+ * (house-panel.spec.ts). The populated shelf uses the dev-only `?repisa=demo` test data, which only fills the plazas the CMS
+ * leaves free: nothing here depends on what the CMS has published.
  */
 
-/** S7 texts of the two carvings painted on the shelf, verbatim (the Camahueto has no plaza until T2h). */
+/** S7 texts of the three carvings of the shelf, verbatim. */
 const SHELF_MYTHS = {
   trauco: 'Duende de los bosques de Chiloé, pequeño y recio, vestido de quilineja y con un hacha de piedra, el pahueldún. Con tres golpes derriba un árbol y con la mirada puede torcer a quien se le cruza en el monte.',
   pincoya: 'Espíritu del mar, de cabellos largos y dorados. Si danza mirando al mar, la marea trae peces y mariscos; si danza hacia la costa, anuncia escasez. Protege a los pescadores y devuelve a la orilla a los náufragos.',
+  camahueto: 'Ternero mítico con un cuerno de oro en la frente. Nace en los esteros y, al crecer, baja hacia el mar abriendo zanjas en la tierra. Los machis lo lazan con cuerdas de sargazo para raspar su cuerno, que cura los males.',
 } as const;
+/** The name each carving takes in its hotspot's accessible name. */
+const CARVING_LABELS: Record<string, string> = { trauco: 'Trauco', pincoya: 'Pincoya', camahueto: 'Camahueto' };
 
 const label = (page: Page) => page.locator('#hero .labels').getByRole('button', { name: /Proyectos/ });
 /** The console's only visible opener (botones-pala-dalca, S7): the hero «Abrir consola» on a desktop, the navbar one on a phone. */
 const consoleOpener = (page: Page) => ((page.viewportSize()?.width ?? 0) > 900 ? page.locator('#hero') : page.getByRole('banner')).getByRole('button', { name: /Abrir consola/ });
 const hotspots = (page: Page) => page.locator('.kitchen-hotspot');
+const room = (page: Page) => page.locator('.kroom');
+/** The view of the first-person room, in degrees of yaw (the window is -3, the left wall -86, the right wall 87). */
+const yawOf = async (page: Page): Promise<number> => Number(await room(page).getAttribute('data-yaw'));
+const turnButton = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+/** Turns to the left wall with the visible button and waits for the view to settle there. */
+async function lookAtShelf(page: Page): Promise<void> {
+  await turnButton(page, 'Ver las tallas').click();
+  await expect.poll(() => yawOf(page)).toBe(-86);
+}
+/**
+ * Brings a carving into view the way a visitor without a pointer would: turning with the arrow keys. On a phone the shelf is
+ * wider than the screen, so the carvings at its ends are reached by turning (dragging does the same).
+ */
+async function reveal(page: Page, target: Locator): Promise<void> {
+  const view = page.viewportSize();
+  if (!view) throw new Error('no viewport');
+  await room(page).focus();
+  for (let step = 0; step < 60; step++) {
+    const box = await target.boundingBox();
+    if (box && box.x >= 8 && box.x + box.width <= view.width - 8) return;
+    await page.keyboard.press(box && box.x + box.width / 2 > view.width / 2 ? 'ArrowRight' : 'ArrowLeft');
+  }
+  throw new Error('the carving never came into view');
+}
+/** Starts writing down every `data-yaw` the room paints (the view in between turns included). */
+async function recordYaw(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const target = document.querySelector('.kroom');
+    if (!target) return;
+    const seen: string[] = [];
+    Reflect.set(window, '__yaws', seen);
+    new MutationObserver(() => seen.push(target.getAttribute('data-yaw') ?? '')).observe(target, { attributes: true, attributeFilter: ['data-yaw'] });
+  });
+}
+const recordedYaws = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const seen: unknown = Reflect.get(window, '__yaws');
+    return Array.isArray(seen) ? seen.map(String) : [];
+  });
 
 /** Records what the pier did before leaving: the zoom variables on the hero and the dark curtain. Survives the navigation. */
 async function recordLeaving(page: Page): Promise<void> {
@@ -39,6 +82,8 @@ const saw = (page: Page, key: 'saw-curtain' | 'saw-zoom') => page.evaluate((name
 async function openKitchen(page: Page, query = ''): Promise<void> {
   await page.goto(`/cocina${query}`);
   await expect(page.getByRole('heading', { level: 1, name: /La cocina/ })).toBeVisible({ timeout: 30_000 });
+  // The room is drawn from the plate once it has loaded: the walls and the carvings exist from then on.
+  await expect(page.locator('.kroom[data-ready]')).toBeAttached({ timeout: 60_000 });
 }
 
 test.describe('entering the kitchen from the red house', () => {
@@ -189,26 +234,6 @@ test.describe('/cocina', () => {
     await expect(page).toHaveURL(/\/proyectos$/);
   });
 
-  test('the stage keeps the plate ratio and the shelf is in view by default (hotspots sit over the carvings)', async ({ page }) => {
-    await openKitchen(page, '?repisa=demo');
-    await expect(hotspots(page).first()).toBeVisible({ timeout: 30_000 });
-    const stage = await page.locator('.kitchen-stage').boundingBox();
-    const view = page.viewportSize();
-    expect(stage).not.toBeNull();
-    if (!stage || !view) return;
-    expect(stage.width / stage.height).toBeCloseTo(1672 / 941, 1);
-    // The hotspots are percentages of the stage: the painted carvings are at 76.9% and 87.3% of it.
-    const spots = await hotspots(page).evaluateAll((nodes) => nodes.map((node) => ({ carving: node.getAttribute('data-carving'), box: node.getBoundingClientRect().toJSON() as { x: number; y: number; width: number; height: number } })));
-    expect(spots.length).toBeGreaterThan(0);
-    for (const spot of spots) {
-      const wanted = spot.carving === 'trauco' ? 0.769 : 0.873;
-      expect((spot.box.x - stage.x) / stage.width).toBeCloseTo(wanted, 2);
-      expect((spot.box.y - stage.y) / stage.height).toBeCloseTo(0.16, 2);
-      expect(spot.box.x).toBeGreaterThanOrEqual(0);
-      expect(spot.box.x + spot.box.width).toBeLessThanOrEqual(view.width + 1);
-    }
-  });
-
   test('«Volver al muelle» returns to the pier and the focus lands on the red-house label', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHero(page);
@@ -224,10 +249,12 @@ test.describe('/cocina', () => {
   test('a populated shelf: a talla opens its ficha with title and stack; Esc closes it and the focus returns to the talla', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openKitchen(page, '?repisa=demo');
+    await lookAtShelf(page);
     const talla = hotspots(page).first();
     await expect(talla).toBeVisible({ timeout: 30_000 });
     const title = ((await talla.locator('.sr-only').textContent()) ?? '').replace(/^[^:]+:\s*/, '').trim();
     expect(title).not.toBe('');
+    await reveal(page, talla);
     await talla.click();
     const ficha = page.getByRole('dialog', { name: title, exact: true });
     await expect(ficha).toBeVisible();
@@ -239,7 +266,7 @@ test.describe('/cocina', () => {
     await expect(ficha.getByRole('list', { name: 'Tecnologías' }).locator('li').first()).toBeVisible();
     // S6–S7: the figure's mythological description, beside the project and part of the dialog content.
     const carving = await ficha.getAttribute('data-carving');
-    const myth = carving === 'trauco' || carving === 'pincoya' ? SHELF_MYTHS[carving] : '';
+    const myth = carving === 'trauco' || carving === 'pincoya' || carving === 'camahueto' ? SHELF_MYTHS[carving] : '';
     expect(myth).not.toBe('');
     await expect(ficha.getByText(myth, { exact: true })).toBeVisible();
     await expect(ficha.locator('.ficha-figure')).toHaveAccessibleDescription(myth);
@@ -254,9 +281,12 @@ test.describe('/cocina', () => {
   });
 
   test('ficha: Esc closes it even when the focus has left the dialog', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await openKitchen(page, '?repisa=demo');
+    await lookAtShelf(page);
     const talla = hotspots(page).first();
     await expect(talla).toBeVisible({ timeout: 30_000 });
+    await reveal(page, talla);
     await talla.click();
     const ficha = page.getByRole('dialog');
     await expect(ficha).toBeVisible();
@@ -269,94 +299,11 @@ test.describe('/cocina', () => {
     await expect(talla).toBeFocused();
   });
 
-  test('shelf: no title label, no sprite img; «Ver» on hover/focus; accessible name keeps figure and project; touch target ≥44px', async ({ page }) => {
-    await openKitchen(page, '?repisa=demo');
-    const talla = hotspots(page).first();
-    await expect(talla).toBeVisible({ timeout: 30_000 });
-    const hidden = ((await talla.locator('.sr-only').textContent()) ?? '').trim();
-    const title = hidden.replace(/^[^:]+:\s*/, '');
-    expect(title).not.toBe('');
-    await expect(talla).toHaveAccessibleName(/^(Trauco|Pincoya): .+/);
-    await expect(talla).toHaveAccessibleName(hidden);
-    await expect(page.locator('.kitchen-label')).toHaveCount(0);
-    await expect(page.locator('.kitchen-figure')).toHaveCount(0);
-    await expect(page.locator('.kitchen-hotspot img')).toHaveCount(0);
-    // The project title is only the hidden accessible text: no visible element of the shelf paints it.
-    const painted = await talla.evaluate((node) => Array.from(node.querySelectorAll('*')).filter((el) => !el.classList.contains('sr-only')).map((el) => el.textContent ?? '').join(''));
-    expect(painted).not.toContain(title);
-    const box = await talla.boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-    const ver = talla.locator('.kitchen-ver');
-    await expect(ver).toHaveText('Ver');
-    // Touch devices without hover keep «Ver» visible; with hover it appears on hover/focus.
-    const canHover = await page.evaluate(() => window.matchMedia('(hover: hover)').matches);
-    if (!canHover) {
-      await expect(ver).toHaveCSS('opacity', '1');
-      return;
-    }
-    await expect(ver).toHaveCSS('opacity', '0');
-    await talla.hover();
-    await expect(ver).toHaveCSS('opacity', '1');
-    await expect(talla.locator('.kitchen-lift')).toHaveCSS('opacity', '1');
-    await page.mouse.move(0, 0);
-    await expect(ver).toHaveCSS('opacity', '0');
-    await page.keyboard.press('Tab');
-    await talla.focus();
-    await page.keyboard.press('Shift+Tab');
-    await page.keyboard.press('Tab');
-    await expect(talla).toBeFocused();
-    await expect(ver).toHaveCSS('opacity', '1');
-  });
-
-  test('the lifted carving shows the plate region at the hotspot, aligned at the stage ratio', async ({ page }) => {
-    await openKitchen(page, '?repisa=demo');
-    const talla = hotspots(page).first();
-    await expect(talla).toBeVisible({ timeout: 30_000 });
-    const geometry = await talla.evaluate((node) => {
-      const stage = node.closest('.kitchen-stage')?.getBoundingClientRect();
-      const art = node.querySelector('.kitchen-lift-art');
-      if (!stage || !art) return null;
-      const style = getComputedStyle(art);
-      const box = art.getBoundingClientRect();
-      // Resolve "N%" (or px) against a length.
-      const resolve = (value: string, whole: number) => (value.endsWith('%') ? (parseFloat(value) / 100) * whole : parseFloat(value));
-      const [bw = '0'] = style.backgroundSize.split(' ');
-      const imageWidth = resolve(bw, box.width);
-      const offsetX = resolve(style.backgroundPositionX, box.width - imageWidth);
-      return { size: imageWidth / stage.width, offset: -offsetX / stage.width, wanted: (box.x - stage.x) / stage.width };
-    });
-    expect(geometry).not.toBeNull();
-    expect(geometry?.size).toBeCloseTo(1, 2);
-    expect(geometry?.offset).toBeCloseTo(geometry?.wanted ?? -1, 2);
-  });
-
-  test('reduced motion: the marker does not pulse and the lifted carving does not move, only glows', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openKitchen(page, '?repisa=demo');
-    const talla = hotspots(page).first();
-    await expect(talla).toBeVisible({ timeout: 30_000 });
-    await expect(talla.locator('.kitchen-ember')).toHaveCSS('animation-name', 'none');
-    await talla.hover();
-    const lift = talla.locator('.kitchen-lift');
-    await expect(lift).toHaveCSS('opacity', '1');
-    await expect(lift).toHaveCSS('transform', 'none');
-    await expect(lift).toHaveCSS('filter', /drop-shadow/);
-  });
-
-  test('motion allowed: the marker pulses and the lifted carving moves toward the viewer', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await openKitchen(page, '?repisa=demo');
-    const talla = hotspots(page).first();
-    await expect(talla).toBeVisible({ timeout: 30_000 });
-    await expect(talla.locator('.kitchen-ember')).toHaveCSS('animation-name', 'kitchen-ember');
-    await talla.hover();
-    await expect.poll(() => talla.locator('.kitchen-lift').evaluate((node) => getComputedStyle(node).transform)).not.toBe('none');
-  });
-
   test('the ficha keeps its large figure', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openKitchen(page, '?repisa=demo');
+    await lookAtShelf(page);
+    await reveal(page, hotspots(page).first());
     await hotspots(page).first().click();
     await expect(page.locator('.ficha-figure')).toBeVisible();
     await expect(page.locator('.ficha-figure img').first()).toBeVisible();
@@ -365,6 +312,8 @@ test.describe('/cocina', () => {
   test('the carving in the ficha is a relief: reduced motion = static posed figure, no spin', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openKitchen(page, '?repisa=demo');
+    await lookAtShelf(page);
+    await reveal(page, hotspots(page).first());
     await hotspots(page).first().click();
     const stage = page.locator('.ficha-stage');
     await expect(stage).toHaveAttribute('data-reduced', 'true');
@@ -376,6 +325,8 @@ test.describe('/cocina', () => {
 
   test('the carving follows the pointer and a tap or key press tilts it briefly; the shadow moves on its own layer', async ({ page }) => {
     await openKitchen(page, '?repisa=demo');
+    await lookAtShelf(page);
+    await reveal(page, hotspots(page).first());
     await hotspots(page).first().click();
     const figure = page.locator('.ficha-figure');
     await expect(figure).toBeVisible();
@@ -399,17 +350,219 @@ test.describe('/cocina', () => {
     expect(Math.abs(parseFloat((await rotation()).ry))).toBeLessThanOrEqual(14);
   });
 
-  test('axe: no critical or serious violations on the scene and with a ficha open', async ({ page }) => {
+  test('axe: no critical or serious violations on the scene, on the left wall and with a ficha open', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openKitchen(page, '?repisa=demo');
-    await expect(hotspots(page).first()).toBeVisible({ timeout: 30_000 });
     const blocking = async () =>
       (await new AxeBuilder({ page }).analyze()).violations
         .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
         .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`);
     expect(await blocking()).toEqual([]);
+    await lookAtShelf(page);
+    await expect(hotspots(page).first()).toBeVisible({ timeout: 30_000 });
+    expect(await blocking()).toEqual([]);
+    await reveal(page, hotspots(page).first());
     await hotspots(page).first().click();
     await expect(page.getByRole('dialog')).toBeVisible();
     expect(await blocking()).toEqual([]);
+  });
+});
+
+/**
+ * The first-person room (M7-a): a CSS 3D box around a fixed point of view, ported from the owner-approved prototype.
+ * The view is read from `data-yaw` of `.kroom` (degrees; the window is -3, the left wall -86, the right wall 87).
+ */
+test.describe('the first-person room', () => {
+  test('renders the room around the plate: the box of planes, the caption and the way to turn', async ({ page }) => {
+    await openKitchen(page);
+    // The still picture gives way to the room, drawn from the plate.
+    await expect(page.locator('.kroom-fallback')).toBeHidden();
+    expect(await page.locator('.kroom-plane').count()).toBeGreaterThan(40);
+    expect(await yawOf(page)).toBe(-3);
+    await expect(page.locator('.kroom-camera')).toHaveCSS('transform-style', 'preserve-3d');
+    await expect(page.locator('.kroom-camera')).toHaveCSS('transform', /^matrix3d\(/);
+    await expect(page.locator('.kroom-where')).toHaveText('Frente · ventana');
+    await expect(turnButton(page, 'Ver las tallas')).toBeVisible();
+    await expect(turnButton(page, 'Ver puerta')).toBeVisible();
+    await expect(turnButton(page, 'Volver a la ventana')).toHaveCount(0);
+    await expect(page).toHaveTitle(/La cocina/);
+    await expect(page.getByRole('heading', { level: 1, name: /La cocina/ })).toBeVisible();
+  });
+
+  test('the turn buttons carry the view to each wall and back; with reduced motion the turn is instant (one step)', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openKitchen(page);
+    await recordYaw(page);
+    await turnButton(page, 'Ver las tallas').click();
+    await expect.poll(() => yawOf(page)).toBe(-86);
+    await expect(page.locator('.kroom-where')).toHaveText('Pared izquierda · tallas');
+    // Only the way back is offered from a wall.
+    await expect(turnButton(page, 'Ver las tallas')).toHaveCount(0);
+    await expect(turnButton(page, 'Ver puerta')).toHaveCount(0);
+    await turnButton(page, 'Volver a la ventana').click();
+    await expect.poll(() => yawOf(page)).toBe(-3);
+    await turnButton(page, 'Ver puerta').click();
+    await expect.poll(() => yawOf(page)).toBe(87);
+    await expect(page.locator('.kroom-where')).toHaveText('Pared derecha · puerta');
+    await turnButton(page, 'Volver a la ventana').click();
+    await expect.poll(() => yawOf(page)).toBe(-3);
+    // Instant: every turn painted exactly its destination, never a view in between.
+    expect(new Set(await recordedYaws(page))).toEqual(new Set(['-86.0', '-3.0', '87.0']));
+  });
+
+  test('motion allowed: a turn glides through intermediate views and lands on the wall', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await openKitchen(page);
+    await recordYaw(page);
+    await turnButton(page, 'Ver puerta').click();
+    await expect.poll(() => yawOf(page), { timeout: 5_000 }).toBe(87);
+    const seen = (await recordedYaws(page)).map(Number);
+    expect(seen.length).toBeGreaterThan(5);
+    // Smoothstep: monotonic from the window to the wall, with views in between.
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    expect(seen.filter((yaw) => yaw > -3 && yaw < 87).length).toBeGreaterThan(3);
+  });
+
+  test('the arrow keys turn the view, Home returns to the window, and the limits hold', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openKitchen(page);
+    await room(page).focus();
+    await page.keyboard.press('ArrowLeft');
+    expect(await yawOf(page)).toBe(-7);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    expect(await yawOf(page)).toBe(1);
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator('.kroom-camera')).toHaveAttribute('style', /rotateX\(2deg\)/);
+    await page.keyboard.press('Home');
+    await expect.poll(() => yawOf(page)).toBe(-3);
+    await expect(page.locator('.kroom-camera')).toHaveAttribute('style', /rotateX\(0deg\)/);
+    for (let step = 0; step < 40; step++) await page.keyboard.press('ArrowLeft');
+    expect(await yawOf(page)).toBe(-105);
+    for (let step = 0; step < 60; step++) await page.keyboard.press('ArrowRight');
+    expect(await yawOf(page)).toBe(105);
+  });
+
+  test('dragging turns the view toward the drag', async ({ page }) => {
+    await openKitchen(page);
+    const view = page.viewportSize();
+    if (!view) throw new Error('no viewport');
+    const y = view.height / 2;
+    await page.mouse.move(view.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(view.width / 2 + 60, y, { steps: 6 });
+    await page.mouse.up();
+    expect(await yawOf(page)).toBeGreaterThan(-3);
+    await page.mouse.move(view.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(view.width / 2 - 120, y, { steps: 6 });
+    await page.mouse.up();
+    expect(await yawOf(page)).toBeLessThan(-3);
+  });
+
+  test('phone: the room leaves the vertical gesture to the page (pan-y) and a horizontal touch drag turns the view', async ({ page }) => {
+    test.skip((page.viewportSize()?.width ?? 0) > 600, 'phone viewport only');
+    await openKitchen(page);
+    await expect(room(page)).toHaveCSS('touch-action', 'pan-y');
+    const cdp = await page.context().newCDPSession(page);
+    const swipe = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+      for (let step = 1; step <= 8; step++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + ((to.x - from.x) * step) / 8, y: from.y + ((to.y - from.y) * step) / 8 }] });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    // Vertical: the browser takes the gesture for the page, so the view does not turn.
+    await swipe({ x: 195, y: 300 }, { x: 195, y: 520 });
+    expect(await yawOf(page)).toBe(-3);
+    // Horizontal: it is ours.
+    await swipe({ x: 100, y: 300 }, { x: 300, y: 300 });
+    await expect.poll(() => yawOf(page)).toBeGreaterThan(-3);
+  });
+
+  test('the focus walks the window, the carvings (left to right) and the buttons; reaching a carving brings the view to the shelf', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openKitchen(page, '?repisa=demo');
+    const count = await hotspots(page).count();
+    test.skip(count < 1, 'the CMS holds no project to put on the shelf');
+    await room(page).focus();
+    await expect(room(page)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(hotspots(page).first()).toBeFocused();
+    await expect.poll(() => yawOf(page)).toBe(-86);
+    for (let index = 1; index < count; index++) {
+      await page.keyboard.press('Tab');
+      await expect(hotspots(page).nth(index)).toBeFocused();
+    }
+    await page.keyboard.press('Tab');
+    await expect(turnButton(page, 'Volver a la ventana')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: /Ver todos los proyectos/ })).toBeFocused();
+  });
+
+  test('a turn button that disappears hands the focus to the room', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openKitchen(page);
+    await turnButton(page, 'Ver las tallas').focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => yawOf(page)).toBe(-86);
+    await expect(room(page)).toBeFocused();
+  });
+
+  test('the three carvings stand on the left wall, left to right; each opens its ficha and Esc returns the focus to it', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openKitchen(page, '?repisa=demo');
+    test.skip((await hotspots(page).count()) < 3, 'the CMS holds fewer than three published projects');
+    await lookAtShelf(page);
+    await expect(hotspots(page)).toHaveCount(3);
+    expect(await hotspots(page).evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-carving')))).toEqual(['pincoya', 'camahueto', 'trauco']);
+    const boxes = await hotspots(page).evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON() as { x: number; y: number; width: number; height: number }));
+    const wide = (page.viewportSize()?.width ?? 0) > 900;
+    for (const [index, box] of boxes.entries()) {
+      // Big enough to touch, left to right in their plazas; on a desktop the whole shelf is in view (a phone shows part of it: it turns).
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      if (index > 0) expect(box.x).toBeGreaterThan(boxes[index - 1]?.x ?? Infinity);
+      if (wide) {
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual((page.viewportSize()?.width ?? 0) + 1);
+      }
+    }
+    for (const carving of ['pincoya', 'camahueto', 'trauco']) {
+      const talla = page.locator(`.kitchen-hotspot[data-carving="${carving}"]`);
+      const name = ((await talla.locator('.sr-only').textContent()) ?? '').trim();
+      expect(name).toMatch(new RegExp(`^${CARVING_LABELS[carving]}: .+`));
+      await reveal(page, talla);
+      await talla.click();
+      const ficha = page.getByRole('dialog');
+      await expect(ficha).toBeVisible();
+      await expect(ficha).toHaveAttribute('data-carving', carving);
+      await page.keyboard.press('Escape');
+      await expect(ficha).toHaveCount(0);
+      await expect(talla).toBeFocused();
+    }
+  });
+
+  test('a carving: named by figure and project, no painted title, no sprite img, a touch target of 44px', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openKitchen(page, '?repisa=demo');
+    await lookAtShelf(page);
+    const talla = hotspots(page).first();
+    await expect(talla).toBeVisible({ timeout: 30_000 });
+    const hidden = ((await talla.locator('.sr-only').textContent()) ?? '').trim();
+    const title = hidden.replace(/^[^:]+:\s*/, '');
+    expect(title).not.toBe('');
+    await expect(talla).toHaveAccessibleName(/^(Trauco|Pincoya|Camahueto): .+/);
+    await expect(talla).toHaveAccessibleName(hidden);
+    await expect(page.locator('.kitchen-label')).toHaveCount(0);
+    await expect(page.locator('.kitchen-figure')).toHaveCount(0);
+    await expect(page.locator('.kitchen-hotspot img')).toHaveCount(0);
+    // The project title is only the hidden accessible text: no visible element of the shelf paints it.
+    const painted = await talla.evaluate((node) => Array.from(node.querySelectorAll('*')).filter((el) => !el.classList.contains('sr-only')).map((el) => el.textContent ?? '').join(''));
+    expect(painted).not.toContain(title);
+    const box = await talla.boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect(talla).toHaveAttribute('aria-haspopup', 'dialog');
   });
 });
