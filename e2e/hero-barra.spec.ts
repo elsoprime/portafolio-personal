@@ -171,18 +171,14 @@ test.describe('the console over the Hero and after it (criterion 5)', () => {
     { width: 375, height: 812 },
     { width: 360, height: 780 },
   ]) {
-    // 390 and up: the labelled console (145x44) and GitHub on a second row. Under 390 (M6.3 L15, owner: «Consola solo «>_» 44 × 44, fila
-    // compacta»): only the >_ in a 44x44 board, the three in one row, and the copy a little higher.
-    const compact = size.width < 390;
-    const title = compact
-      ? 'Explorar, the >_ console (44x44, still named Abrir consola) and GitHub in one row'
-      : 'Abrir consola 145x44 next to Explorar, GitHub alone below on the left';
-    test(`phone ${size.width}x${size.height}: ${title}, clear of every house`, async ({ page }) => {
+    // Every phone width (M6.3 L15, L17, owner: «Consola solo «>_» 44 × 44, fila compacta» and «A · Fila compacta también a 390»): only the
+    // >_ in a 44x44 board, the three in one row, and the copy block higher by spacing only.
+    test(`phone ${size.width}x${size.height}: Explorar, the >_ console (44x44, still named Abrir consola) and GitHub in one row, clear of every house`, async ({ page }) => {
       test.skip(!isMobile(page), 'the phone row');
       await page.setViewportSize(size);
       await openHero(page, '?hora=dia&clima=despejado');
       await settled(page);
-      await expect(page.locator('#hero .hero-copy')).toHaveCSS('top', compact ? '72px' : '96px');
+      await expect(page.locator('#hero .hero-copy')).toHaveCSS('top', '72px');
       // Type sizes are not what moves the copy up.
       await expect(page.locator('#hero .title')).toHaveCSS('font-size', '38px');
       await expect(page.locator('#hero .desc')).toHaveCSS('font-size', '16px');
@@ -192,34 +188,20 @@ test.describe('the console over the Hero and after it (criterion 5)', () => {
       console.log(`cta ${size.width}: explorar ${JSON.stringify(cta)} consola ${JSON.stringify(button)} github ${JSON.stringify(disc)}`);
       expect(cta.right - cta.left).toBeCloseTo(197, 0);
       expect(cta.bottom - cta.top).toBeCloseTo(48, 0);
-      expect(button.right - button.left).toBeCloseTo(compact ? 44 : 145, 0);
+      expect(button.right - button.left).toBeCloseTo(44, 0);
       expect(button.bottom - button.top).toBeCloseTo(44, 0);
       await expect(heroConsole(page)).toHaveAccessibleName('Abrir consola');
-      // Same row as Explorar, to its right.
+      // Same row as Explorar, to its right; only the >_ shows, inside the board; GitHub closes the same row.
       expect((button.top + button.bottom) / 2).toBeCloseTo((cta.top + cta.bottom) / 2, 0);
       expect(button.left).toBeGreaterThan(cta.right);
-      expect(button.right).toBeLessThanOrEqual(size.width);
+      await expect(heroConsole(page).locator('.madera-label')).toHaveCSS('clip', 'rect(0px, 0px, 0px, 0px)');
+      const glyph = await rect(heroConsole(page).locator('.madera-glyph').first());
+      expect(glyph.left).toBeGreaterThanOrEqual(button.left);
+      expect(glyph.right).toBeLessThanOrEqual(button.right);
       expect(disc.right - disc.left).toBeCloseTo(44, 0);
-      if (compact) {
-        // Only the >_ shows, inside the board; GitHub closes the same row.
-        await expect(heroConsole(page).locator('.madera-label')).toHaveCSS('clip', 'rect(0px, 0px, 0px, 0px)');
-        const glyph = await rect(heroConsole(page).locator('.madera-glyph').first());
-        expect(glyph.left).toBeGreaterThanOrEqual(button.left);
-        expect(glyph.right).toBeLessThanOrEqual(button.right);
-        expect((disc.top + disc.bottom) / 2).toBeCloseTo((cta.top + cta.bottom) / 2, 0);
-        expect(disc.left).toBeGreaterThan(button.right);
-        expect(disc.right).toBeLessThanOrEqual(size.width);
-      } else {
-        await expect(heroConsole(page)).toHaveCSS('font-size', '14px');
-        // The label inside the button, not clipped.
-        const label = await rect(heroConsole(page).locator('.madera-label'));
-        expect(label.left).toBeGreaterThanOrEqual(button.left);
-        expect(label.right).toBeLessThanOrEqual(button.right);
-        expect(await heroConsole(page).locator('.madera-label').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-        // GitHub alone on the second row, at the left.
-        expect(disc.left).toBeCloseTo(cta.left, 0);
-        expect(disc.top).toBeGreaterThanOrEqual(cta.bottom);
-      }
+      expect((disc.top + disc.bottom) / 2).toBeCloseTo((cta.top + cta.bottom) / 2, 0);
+      expect(disc.left).toBeGreaterThan(button.right);
+      expect(disc.right).toBeLessThanOrEqual(size.width);
       const spots = page.locator('#hero .hotspot');
       await expect(spots).toHaveCount(4);
       const houses = await Promise.all([0, 1, 2, 3].map((i) => rect(spots.nth(i))));

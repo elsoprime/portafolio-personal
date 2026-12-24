@@ -60,13 +60,13 @@ test.describe('hero controls in palafito wood (S7)', () => {
     await expect(heroConsole(page)).toHaveCSS('border-radius', '8px');
   });
 
-  test('one console entry point: the hero on a desktop; on a phone the hero (145x44) over the Hero, the navbar (148x44, clear of the brand) past it', async ({ page }, info) => {
+  test('one console entry point: the hero on a desktop; on a phone the hero (the >_ alone, 44x44, M6.3 L17) over the Hero, the navbar (148x44, clear of the brand) past it', async ({ page }, info) => {
     await openHero(page, '?hora=dia&clima=despejado');
     await expect(navConsole(page)).toBeHidden();
     await expect(heroConsole(page)).toBeVisible();
     if (info.project.name !== 'mobile') return;
     const hero = await rect(heroConsole(page));
-    expect(hero.right - hero.left).toBeCloseTo(145, 0);
+    expect(hero.right - hero.left).toBeCloseTo(44, 0);
     expect(hero.bottom - hero.top).toBeCloseTo(44, 0);
     // Past the Hero (the threshold of the solid bar, M6.3 S4) the bar's button takes over.
     await page.evaluate(() => window.scrollTo({ top: (document.querySelector<HTMLElement>('#hero')?.offsetHeight ?? 0) - 60, behavior: 'instant' }));
@@ -83,7 +83,8 @@ test.describe('hero controls in palafito wood (S7)', () => {
     for (const hora of PHASES) {
       await openHero(page, `?hora=${hora}&clima=despejado`);
       await settled(page);
-      const labels = [explorar(page), heroConsole(page)].map((control) => control.locator('.madera-label'));
+      // On a phone the hero console shows only its >_ (M6.3 L17): that is the engraving read there; its label is only the accessible name.
+      const labels = [explorar(page).locator('.madera-label'), heroConsole(page).locator(info.project.name === 'mobile' ? '.madera-glyph' : '.madera-label').first()];
       for (const label of labels) {
         const ratio = await contrast(page, label);
         console.log(`rest ${info.project.name} ${hora} ${await label.textContent()}: ${JSON.stringify(ratio)}`);

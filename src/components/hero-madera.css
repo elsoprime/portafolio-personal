@@ -50,16 +50,14 @@
    and the navbar's once the bar is solid. Over the Hero the bar's is display: none, so the console's Esc finds the hero's. */
 .navbar:not(.solid) .madera.nav-console { display: none; }
 @media (min-width: 901px) { .navbar .madera.nav-console { display: none; } }
+/* On a phone the hero console keeps only its >_ in a 44 × 44 board, so Explorar, the console and GitHub share one row (M6.3 L15, L17,
+   owner: «Consola solo «>_» 44 × 44, fila compacta» and «A · Fila compacta también a 390»). The label stays as the accessible name, only clipped. */
 @media (max-width: 900px) {
-  .hero .madera.hero-console { width: 145px; height: 44px; font-size: 14px; }
   :root:has(.navbar.solid) .hero .madera.hero-console { display: none; }
   .navbar .madera.nav-console { width: 148px; height: 44px; font-size: 14px; }
-}
-/* Under 390 px the row of 354 px does not fit (M6.3 L15, owner: «Consola solo «>_» 44 × 44, fila compacta»): the hero console keeps only
-   its >_ in a 44 × 44 board, so Explorar, the console and GitHub share one row. The label stays as the accessible name, only clipped. */
-@media (max-width: 389px) {
-  .hero .madera.hero-console { width: 44px; gap: 0; }
-  .hero .madera.hero-console > .madera-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .hero .madera.hero-console { width: 44px; height: 44px; gap: 0; }
+  /* Pinned to the board's corner: the clipped text still has its full-width boxes, kept over the board and the row, not out in the sky. */
+  .hero .madera.hero-console > .madera-label { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .hero .madera.hero-console .madera-gold > :not(.madera-glyph) { display: none; }
 }
 

@@ -477,12 +477,14 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .nav-links { order: 3; width: 100%; margin-left: 0; gap: 18px; overflow-x: auto; white-space: nowrap; padding-bottom: 2px; }
   .nav-links a { display: inline-block; padding: 6px 0; }
   .hero { height: max(760px, 100svh); }
-  .hero-copy { left: 18px; right: 18px; top: 96px; width: auto; }
+  /* The block sits high and tight (M6.3 L15, L17): the compact row clears the houses down to 360 × 780 and the full moon at its apex at 390. */
+  .hero-copy { left: 18px; right: 18px; top: 72px; width: auto; }
   .title { font-size: 38px; }
   .headline { font-size: 22px; }
-  .desc { font-size: 16px; max-width: 30ch; }
+  .desc { margin-top: 10px; font-size: 16px; }
   .hint { display: none; }
-  .status { display: block; line-height: 1.5; }
+  .status { display: block; margin-top: 12px; line-height: 1.5; }
+  .cta-row { margin-top: 16px; }
   .status .dot { display: inline-block; margin-right: 6px; vertical-align: 1px; }
   .about-portrait { position: static; order: -1; justify-self: center; max-width: 300px; }
   .whoami dl { grid-template-columns: 1fr; }
@@ -514,13 +516,18 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .tiles { grid-template-columns: 1fr; }
   footer { padding: 26px 18px 50px; }
 }
-/* Under 390 px the houses rise toward the copy (M6.3 L15): the block moves up by tighter spacing only, same type sizes, so the compact
-   row (Explorar, the >_ console, GitHub) stays clear of the houses down to 360 × 780. */
+/*
+ * Narrow phones (M6.3 L18): under 390 px the compact copy reaches the sky where the moon climbs and the stars fall at 390, so both move to
+ * the free column right of GitHub (its right edge is 18 + 197 + 12 + 44 + 12 + 44 = 327 px). The moon's apex (x .65 of its arc) goes to the
+ * middle of that column, its arc shifted by the same amount, and climbs to 59 % of its height (apex at about .25 of the picture, under the
+ * description and the faded band); the streaks fall steeply in the column under it, from the screen's right edge. The row is only as wide as its buttons, so its box
+ * does not reach the column. 390 px and up keep the rules above.
+ */
 @media (max-width: 389px) {
-  .hero-copy { top: 72px; }
-  .status { margin-top: 12px; }
-  .desc { margin-top: 10px; }
-  .cta-row { margin-top: 16px; }
+  .cta-row { width: fit-content; }
+  .moon-glow { left: calc(var(--moon-x) - 65% + 163.5px + 50cqw - var(--left) + 6px); top: calc(42% - (42% - var(--moon-y)) * .59); }
+  .meteors i:nth-child(1) { --x: calc(100cqw - 4px); --y: 28%; --a: 125deg; --l: 4cqw; }
+  .meteors i:nth-child(2) { --x: calc(100cqw - 6px); --y: 28.5%; --a: 125deg; --l: 3.8cqw; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
