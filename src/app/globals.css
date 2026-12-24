@@ -208,24 +208,12 @@ img { max-width: 100%; }
 @keyframes windStreak { from { translate: -40% 0; } to { translate: 360% 0; } }
 
 /*
- * Coast layer (hero-coast.tsx): the swans, from hero-lab/coast.css (S17). --sunlight and --life come from the hero (coastVars in hero-fx.ts):
- * the day life dims in the golden hour and fades out at night. The launches and the Caleuche left the hero in stage M6.3 (S8).
+ * Coast layer (hero-coast.tsx): every bird by day, the swans included (stage A2), on one canvas the size of the picture, redrawn by script (an SVG or a moving
+ * box would re-layerize the whole page every frame). --sunlight and --life come from the hero (coastVars in hero-fx.ts): the day life dims in the golden hour
+ * and fades out at night, where the script also stops its loop. The launches and the Caleuche left the hero in stage M6.3 (S8).
  */
-.coast, .coast-birds { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
-/* The dimming is a filter on the SVG root (compositor): on a group inside the animated SVG it cost 250 ms/s of main thread. */
-.coast { filter: brightness(var(--sunlight, 1)); }
-.coast .daylife { opacity: var(--life, 1); }
-/* The birds: one canvas the size of the picture, redrawn by script (an SVG or a moving box would re-layerize the whole page every frame). */
-.coast-birds { overflow: hidden; filter: brightness(var(--sunlight, 1)); opacity: var(--life, 1); }
+.coast-birds { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; overflow: hidden; filter: brightness(var(--sunlight, 1)); opacity: var(--life, 1); }
 .coast-birds canvas { display: block; width: 100%; height: 100%; }
-.coast .swan { animation: swim 26s ease-in-out infinite alternate; }
-/* In the full night the day life is invisible (--life = 0, no 'daylife' in data-fx): paused, it costs nothing. */
-.hero:not([data-fx~='daylife']) .coast .daylife * { animation-play-state: paused; }
-@keyframes swim { from { transform: translate(-75px, 12px); } to { transform: translate(133px, -8px); } }
-@media (max-width: 900px) {
-  .coast .swan { translate: 91px 0; animation-name: channel; }
-}
-@keyframes channel { from { transform: translate(0, 0); } to { transform: translate(33px, 4px); } }
 
 /*
  * Night cast (hero-myth.tsx), from hero-lab/coast.css: the Brujo and the Voladora cross the sky, the Pincoya rises with the tide, the Trauco and the

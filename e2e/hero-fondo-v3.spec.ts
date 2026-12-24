@@ -35,7 +35,7 @@ for (const hora of ['dia', 'noche'] as const) {
       await expect(page.locator(`#escena ${selector}`), selector).toHaveCount(0);
     }
     // The swans stay.
-    await expect(page.locator('#escena .coast .swan')).toHaveCount(1);
+    await expect(page.locator('#escena .coast-birds [data-swan]')).toHaveCount(2);
     expect(requested).toEqual([]);
   });
 }

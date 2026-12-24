@@ -6,6 +6,7 @@ import { getAncudClock } from '@/lib/ancud-time';
 import { SPECIES, isAustralSummer, mulberry32, newScheduler, startEvent, stepScheduler, type Floater, type Pose, type Stage } from '@/lib/hero-birds';
 import { getHeroScene, subscribeHeroScene } from '@/lib/hero-scene-store';
 import { HERO_ASSETS } from '@/lib/hero-assets';
+import { NECK_BASE, SWAN_RANGE, SwanPair, type SwanPose } from '@/lib/hero-swans';
 import { loadSceneOverride } from '@/lib/load-scene-override';
 
 /* Side-view silhouettes of the prototype (index.html), facing +x: an arm, a hand that lags behind it, a body, and a far wing behind. Same paths as the prototype's SVG, drawn on a canvas. */
@@ -262,6 +263,91 @@ function drawWater(ctx: CanvasRenderingContext2D, stage: Stage): void {
   ctx.globalAlpha = 1;
 }
 
+/* The black-necked swans of cisnes.html, in pieces (body, wing, neck, head) so each one moves; facing +x, waterline at y = 0. */
+const swanParts = memo(() => ({
+  body: new Path2D('M-23 -3Q-26 -10 -28 -12L-17 -9Q-5 -14 9 -12Q20 -10 21 -2Q21 0 19 1L-20 1Q-23 0 -23 -3Z'),
+  wing: new Path2D('M-18 -6Q-6 -13 11 -9Q4 -4 -6 -3Q-14 -2 -18 -6Z'),
+  waterline: new Path2D('M-22 .9Q0 2.3 21 .9'),
+  wakeNear: new Path2D('M-19 1.2L-78 6'),
+  wakeFar: new Path2D('M-19 .6L-72 -1.6'),
+  stripe: new Path2D('M-1 -1.5Q-3 -.9 -4.2 .6'),
+  beak: new Path2D('M2.2 -1.1L9.2 .3L2.4 1.5Z'),
+}));
+
+function drawSwanBody(ctx: CanvasRenderingContext2D, pose: SwanPose): void {
+  const p = swanParts();
+  const [bx, by] = NECK_BASE;
+  const { c1, c2, h, a } = pose.neck;
+  ctx.save();
+  ctx.rotate((pose.roll * Math.PI) / 180);
+  ctx.lineWidth = 0.5;
+  ctx.fillStyle = '#fff7e3';
+  ctx.strokeStyle = '#c9d6dc';
+  ctx.fill(p.body);
+  ctx.stroke(p.body);
+  ctx.fillStyle = '#adbfca';
+  ctx.strokeStyle = '#8fa3ae';
+  ctx.fill(p.wing);
+  ctx.stroke(p.wing);
+  ctx.beginPath();
+  ctx.moveTo(bx, by);
+  ctx.bezierCurveTo(bx + c1[0], by + c1[1], bx + c2[0], by + c2[1], bx + h[0], by + h[1]);
+  ctx.strokeStyle = '#0d202a';
+  ctx.lineWidth = 3.6;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+  ctx.translate(bx + h[0], by + h[1]);
+  ctx.rotate((a * Math.PI) / 180);
+  ctx.fillStyle = '#0d202a';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 3.3, 2.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#f4f1e8';
+  ctx.lineWidth = 0.7;
+  ctx.stroke(p.stripe);
+  ctx.fillStyle = '#e74e26';
+  ctx.fill(p.beak);
+  dot(ctx, 3.1, -1.5, 1.05, '#e74e26');
+  ctx.restore();
+}
+
+/** A swan as the prototype layers it: the V wake (dashes that run with the distance swum), the reflection, the waterline glint and the swan cut at the waterline. */
+function drawSwan(ctx: CanvasRenderingContext2D, pose: SwanPose): void {
+  const p = swanParts();
+  const { above } = floats();
+  ctx.save();
+  ctx.translate(pose.x, pose.y + pose.bob * pose.s);
+  ctx.scale(pose.sx * pose.s, pose.s);
+  if (pose.wake > 0) {
+    ctx.save();
+    ctx.globalAlpha = pose.wake;
+    ctx.setLineDash([7, 5]);
+    ctx.lineDashOffset = pose.dash;
+    ctx.strokeStyle = '#d8eef3';
+    ctx.lineWidth = 1.1;
+    ctx.stroke(p.wakeNear);
+    ctx.lineWidth = 0.9;
+    ctx.stroke(p.wakeFar);
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.globalAlpha = 0.26;
+  ctx.scale(1, -0.55);
+  ctx.clip(above);
+  drawSwanBody(ctx, pose);
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha = 0.65;
+  ctx.strokeStyle = '#eef8fb';
+  ctx.lineWidth = 1.1;
+  ctx.stroke(p.waterline);
+  ctx.restore();
+  ctx.clip(above);
+  drawSwanBody(ctx, pose);
+  ctx.restore();
+}
+
 /** One bird: far wing, body, near wing, with the pose of the moment, in picture units (the context carries the picture-to-pixel scale). */
 function draw(ctx: CanvasRenderingContext2D, look: Look, pose: Pose): void {
   ctx.save();
@@ -287,9 +373,10 @@ type Event = { key: string; stage: Stage };
  * The hero's birds (stage Aves · Vuelo del prototipo): the engine (`hero-birds.ts`) schedules them and a rAF loop draws them on a canvas the size of the picture
  * (1921 x 819 units stretched to the hero as the coast SVG is). A canvas on purpose: any per-frame change in an SVG or in the `transform` of an HTML box makes the browser
  * re-layerize this heavy page (about 100 ms/s of main thread measured, 2 ms per frame); redrawing a canvas costs nothing of that. Each bird also has a hidden marker
- * (`data-species`, `data-event`, `data-pose`, and `data-state="float"` for a bird afloat) for the e2e. With no bird in the sky there is no frame loop: a timer wakes at the scheduler's next spawn. The layer dims with `--sunlight` and `--life`.
+ * (`data-species`, `data-event`, `data-pose`, and `data-state="float"` for a bird afloat) for the e2e. The pair of swans (`hero-swans.ts`, stage A2) is always on the water by day,
+ * so the loop runs while the day life is seen; each swan has its own marker (`data-swan`, `data-pose`, `data-dir`, `data-turn`). The layer dims with `--sunlight` and `--life`.
  * The CSS rules that pause animations do not reach a JS loop, so it stops itself: scene paused, hero off screen or tab hidden (`data-offscreen`, `data-hidden`) and night
- * (`data-fx` without 'daylife'). With reduced motion there are no birds at all. `?aves=<seed>&avesx=<speed>&avesk=<species>` (dev only) fixes the random seed, speeds up the clock and offers one species only, for the e2e.
+ * (`data-fx` without 'daylife'). With reduced motion no bird flies and the swans are one still frame. `?aves=<seed>&avesx=<speed>&avesk=<species>` (dev only) fixes the random seed, speeds up the clock and offers one species only, for the e2e.
  */
 export function HeroBirds() {
   const reduced = useReducedMotion();
@@ -301,12 +388,11 @@ export function HeroBirds() {
     const cv = canvas.current;
     const ctx = cv?.getContext('2d');
     const hero = box?.closest<HTMLElement>('.hero');
-    if (reduced || !box || !cv || !ctx || !hero) return;
+    if (!box || !cv || !ctx || !hero) return;
     let disposed = false;
     let ready = false;
     let speed = 1;
     let raf = 0;
-    let idle = 0;
     let last = 0;
     let clock = 0;
     let rng = mulberry32(1);
@@ -314,12 +400,33 @@ export function HeroBirds() {
     let only: string | undefined;
     const events: Event[] = [];
     const markers = new Map<number, HTMLElement>();
+    // Phones crop the picture from about x 623: the big swan's stretch starts further right there (same breakpoint as the hero's phone layout).
+    const phone = window.matchMedia('(max-width: 900px)');
+    const range = (): readonly [number, number] => (phone.matches ? SWAN_RANGE.phone : SWAN_RANGE.wide);
+    let pair = new SwanPair(mulberry32(1), range());
+    const swanMarkers = (['grande', 'chico'] as const).map((name) => {
+      const marker = document.createElement('i');
+      marker.hidden = true;
+      marker.dataset.swan = name;
+      box.appendChild(marker);
+      return marker;
+    });
+    const markSwans = (): void => {
+      const swans = [pair.lead, pair.foll];
+      pair.poses().forEach((pose, i) => {
+        const marker = swanMarkers[i]!;
+        marker.dataset.pose = `translate(${pose.x.toFixed(1)} ${pose.y.toFixed(1)})`;
+        marker.dataset.dir = String(pose.dir);
+        marker.dataset.turn = String(swans[i]!.turning);
+      });
+    };
 
     const fit = (): void => {
       // Sharp on dense screens, but never more than ~16 Mpx of canvas.
       const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1, Math.sqrt(16e6 / Math.max(1, box.clientWidth * box.clientHeight))));
       cv.width = Math.max(1, Math.round(box.clientWidth * dpr));
       cv.height = Math.max(1, Math.round(box.clientHeight * dpr));
+      pair.range = range();
       render();
     };
     const render = (): void => {
@@ -327,6 +434,7 @@ export function HeroBirds() {
       ctx.clearRect(0, 0, cv.width, cv.height);
       ctx.setTransform(cv.width / HERO_ASSETS.width, 0, 0, cv.height / HERO_ASSETS.height, 0, 0);
       for (const { stage } of events) drawWater(ctx, stage);
+      for (const pose of pair.poses()) drawSwan(ctx, pose);
       for (const { stage } of events) {
         for (const fl of stage.floaters) drawFloat(ctx, fl);
         for (const flight of stage.flights) {
@@ -337,6 +445,13 @@ export function HeroBirds() {
     };
     const resize = new ResizeObserver(fit);
     resize.observe(box);
+    markSwans();
+    // Reduced motion: no bird flies, the swans stay as one still frame (drawn on every resize).
+    if (reduced)
+      return () => {
+        resize.disconnect();
+        for (const marker of swanMarkers) marker.remove();
+      };
 
     const spawn = (key: string): void => {
       const species = SPECIES[key];
@@ -375,7 +490,9 @@ export function HeroBirds() {
     const step = (dt: number): void => {
       clock += dt;
       for (const event of [...events]) if (!event.stage.update(dt)) events.splice(events.indexOf(event), 1);
+      pair.step(dt);
       mark();
+      markSwans();
       render();
       const t = getHeroScene()?.t ?? 1;
       // The season is read from Ancud's calendar only when a new appearance is due, not every frame.
@@ -387,46 +504,31 @@ export function HeroBirds() {
       if (key) spawn(key);
     };
 
-    /** With no event running there are no frames: a timer wakes at the scheduler's next possible spawn (at most 250 ms away, so a scene change is noticed). */
-    const sleep = (): void => {
-      const from = performance.now();
-      const wait = Math.min(250, Math.max(16, ((scheduler.nextAt - clock) / speed) * 1000));
-      idle = window.setTimeout(() => {
-        idle = 0;
-        step(((performance.now() - from) / 1000) * speed);
-        if (events.length > 0) {
-          last = 0;
-          raf = requestAnimationFrame(frame);
-        } else sleep();
-      }, wait);
-    };
-
     const frame = (now: number): void => {
       raf = 0;
       if (last === 0) last = now;
       const dt = Math.min(0.05, (now - last) / 1000) * speed;
       last = now;
       step(dt);
-      if (events.length > 0) raf = requestAnimationFrame(frame);
-      else sleep();
+      raf = requestAnimationFrame(frame);
     };
 
     const sync = (): void => {
       cancelAnimationFrame(raf);
-      clearTimeout(idle);
       raf = 0;
-      idle = 0;
       const scene = getHeroScene();
       const shows = (hero.dataset.fx ?? '').split(' ').includes('daylife') && hero.dataset.offscreen !== 'true' && hero.dataset.hidden !== 'true';
       if (disposed || !ready || !scene || scene.paused || !shows) return;
       last = 0;
-      if (events.length > 0) raf = requestAnimationFrame(frame);
-      else sleep();
+      raf = requestAnimationFrame(frame);
     };
 
     void loadSceneOverride(window.location.search).then((override) => {
       if (disposed) return;
-      rng = mulberry32(override?.aves?.seed ?? Math.floor(Math.random() * 2 ** 32));
+      const seed = override?.aves?.seed ?? Math.floor(Math.random() * 2 ** 32);
+      rng = mulberry32(seed);
+      // Their own generator, so the swans do not shift the schedule of the birds that a seed replays.
+      pair = new SwanPair(mulberry32((seed ^ 0x51a7) >>> 0), range());
       speed = override?.aves?.speed ?? 1;
       only = override?.aves?.only;
       scheduler = newScheduler(rng);
@@ -440,15 +542,15 @@ export function HeroBirds() {
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
-      clearTimeout(idle);
       unsubscribe();
       watch.disconnect();
       resize.disconnect();
       for (const marker of markers.values()) marker.remove();
+      for (const marker of swanMarkers) marker.remove();
     };
   }, [reduced]);
 
-  return reduced ? null : (
+  return (
     <div ref={layer} className='coast-birds' aria-hidden='true'>
       <canvas ref={canvas} />
     </div>

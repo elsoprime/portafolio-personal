@@ -336,13 +336,13 @@ test.describe('water falls back to the static picture', () => {
     await expect(page.locator('#escena .fx-shimmer')).toBeVisible();
   });
 
-  test('with reduced motion: the water is never mounted, so there is no canvas at all', async ({ page }) => {
+  test('with reduced motion: the water is never mounted, so there is no water canvas (the birds canvas only holds the still swans)', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await simulateDevice(page, 'fast');
     await openHero(page);
     await page.waitForTimeout(4000);
     await expect(page.locator('#escena .water-host')).toHaveCount(0);
-    await expect(page.locator('canvas')).toHaveCount(0);
+    await expect(page.locator('canvas:not(.coast-birds canvas)')).toHaveCount(0);
     expect(await draws(page)).toBe(0);
   });
 });
