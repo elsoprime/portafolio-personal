@@ -4,9 +4,9 @@
  * public/interior/cocina/ and the manifest src/lib/kitchen-walls.ts (files, sizes, blur placeholders and measured zones).
  *
  *   npm run kitchen:assets
- *   npm run kitchen:assets -- <dir>        (or KITCHEN_SOURCE_DIR=<dir>; default Imagenes/propuestas-cocina-definitiva, read only)
+ *   npm run kitchen:assets -- <dir>        (or KITCHEN_SOURCE_DIR=<dir>; default Imagenes/cocina, read only)
  *
- * Inputs (outside the frontend, never published): `01 - Frente.png`, `02 - Izquierda.png`, `03 - Derecha.png`, `04 - Salida.png`
+ * Inputs (outside the frontend, never published): `paredes/01 - Frente.png`, `paredes/02 - Izquierda.png`, `paredes/03 - Derecha.png`, `paredes/04 - Salida.png`
  * (5376 x 3024 each, 16:9) and the five `marcos/` photos chosen in D5.
  *
  * Outputs (names carry the first 8 hex of the SHA-256 of the file: a new picture is a new name, so next.config.ts can serve them immutable):
@@ -46,7 +46,7 @@ import sharp from 'sharp';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, 'public', 'interior', 'cocina');
 const MANIFEST = path.join(ROOT, 'src', 'lib', 'kitchen-walls.ts');
-const DEFAULT_SOURCE = 'H:/PORTAFOLIO-PERSONAL/Imagenes/propuestas-cocina-definitiva';
+const DEFAULT_SOURCE = 'H:/PORTAFOLIO-PERSONAL/Imagenes/cocina';
 const PUBLIC_PATH = '/interior/cocina/';
 
 const MASTER = { width: 5376, height: 3024 };
@@ -274,7 +274,7 @@ async function buildFaces(sourceDir, outDir, bytes) {
   const faces = {};
   let front = null;
   for (const [name, file] of Object.entries(FACE_FILES)) {
-    const image = await loadRaw(path.join(sourceDir, file));
+    const image = await loadRaw(path.join(sourceDir, 'paredes', file));
     if (image.width !== MASTER.width || image.height !== MASTER.height) throw new Error(`${file}: ${image.width}x${image.height}, expected ${MASTER.width}x${MASTER.height}`);
     if (name === 'frente') front = image;
     const variants = [];
@@ -315,7 +315,7 @@ async function buildWindowView(front, box, outDir, bytes) {
 }
 
 async function buildCeiling(sourceDir, outDir, bytes) {
-  const master = await loadRaw(path.join(sourceDir, FACE_FILES[CEILING.file]));
+  const master = await loadRaw(path.join(sourceDir, 'paredes', FACE_FILES[CEILING.file]));
   const [x0, y0, x1, y1] = CEILING.box;
   const gap = await sharp(master.data, rawOf(master, 3)).extract({ left: x0, top: y0, width: x1 - x0, height: y1 - y0 }).raw().toBuffer({ resolveWithObject: true });
   const w = gap.info.width;
@@ -335,7 +335,7 @@ async function buildCeiling(sourceDir, outDir, bytes) {
 }
 
 async function buildFloor(sourceDir, outDir, bytes) {
-  const master = await loadRaw(path.join(sourceDir, FACE_FILES[FLOOR.file]));
+  const master = await loadRaw(path.join(sourceDir, 'paredes', FACE_FILES[FLOOR.file]));
   const height = master.height - FLOOR.y0;
   const strip = await sharp(master.data, rawOf(master, 3)).extract({ left: 0, top: FLOOR.y0, width: master.width, height }).raw().toBuffer();
   const base = await flatten(seamless({ data: strip, width: master.width, height }), FLOOR.blur);

@@ -3,10 +3,10 @@ import { CARVING_ILLUSTRATIONS, DECORATIVE_PRINTS } from '@/lib/carving-illustra
 import { CARVING_NAMES } from '@/lib/carving-myths';
 
 describe('the illustration of each myth (M7-c, D9)', () => {
-  it('gives every carving of the shelf its own illustration of the hero-lab designs', () => {
+  it('uses the new shelf carvings for Trauco and Pincoya, retaining Camahueto', () => {
     expect(CARVING_ILLUSTRATIONS).toEqual({
-      trauco: '/hero/marea/trauco.webp',
-      pincoya: '/hero/marea/pincoya.webp',
+      trauco: '/interior/trauco.webp',
+      pincoya: '/interior/pincoya.webp',
       camahueto: '/hero/mitos/camahueto.webp',
     });
     expect(Object.keys(CARVING_ILLUSTRATIONS).sort()).toEqual(Object.keys(CARVING_NAMES).sort());
