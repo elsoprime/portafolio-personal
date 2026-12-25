@@ -80,7 +80,7 @@ export function ProjectKitchen({ projects }: { projects: readonly ProjectObject[
   return (
     <section className='kitchen-scene' aria-labelledby='kitchen-title'>
       <div className='kitchen-world' inert={selected !== undefined}>
-        <KitchenRoom shelf={shelf} selectedSlug={selected?.slug ?? null} onSelect={open} />
+        <KitchenRoom shelf={shelf} selectedSlug={selected?.slug ?? null} onSelect={open} onLeave={returnToPier} />
         <div className='kitchen-overlay'>
           <h1 id='kitchen-title'>
             <small>MAREA / PALAFITO ROJO</small>
