@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import {
   KITCHEN_BASE_PATH,
+  KITCHEN_CALEUCHE,
   KITCHEN_CEILING,
   KITCHEN_DOOR,
   KITCHEN_FACES,
@@ -45,6 +47,7 @@ describe('kitchen walls manifest (T1)', () => {
       ...KITCHEN_CEILING.variants,
       ...KITCHEN_FLOOR.variants,
       ...Object.values(KITCHEN_FRAME_PHOTOS),
+      ...KITCHEN_CALEUCHE.variants,
     ];
     const names = variants.flatMap(namesOf);
     expect(names.length).toBeGreaterThan(40);
@@ -115,5 +118,26 @@ describe('kitchen walls manifest (T1)', () => {
     expect(leaf.y).toBeGreaterThanOrEqual(rect.y);
     expect(leaf.x + leaf.w).toBeLessThanOrEqual(rect.x + rect.w);
     expect(leaf.y + leaf.h).toBeLessThanOrEqual(rect.y + rect.h);
+  });
+
+  it('the Caleuche (T3): a glass bottle with alpha, trimmed to its box, in ascending widths capped at the 1344 px source, for the top shelf', async () => {
+    expect(KITCHEN_CALEUCHE.shelf).toBe('estante-1');
+    expect(KITCHEN_SHELVES.find((shelf) => shelf.id === KITCHEN_CALEUCHE.shelf)?.purpose).toBe('caleuche');
+    const widths = KITCHEN_CALEUCHE.variants.map((v) => v.width);
+    expect(widths).toEqual([...widths].sort((a, b) => a - b));
+    expect(Math.max(...widths)).toBeLessThanOrEqual(1344);
+    expect(widths.length).toBeGreaterThanOrEqual(2);
+    for (const v of KITCHEN_CALEUCHE.variants) {
+      // Every size has the aspect of the trimmed bottle.
+      expect(Math.abs(v.width / v.height - KITCHEN_CALEUCHE.aspect) / KITCHEN_CALEUCHE.aspect).toBeLessThan(0.01);
+      for (const name of namesOf(v)) {
+        const meta = await sharp(fileOf(name)).metadata();
+        expect([meta.width, meta.height], name).toEqual([v.width, v.height]);
+        // The glass is semi-transparent alpha, kept; the corners of the trimmed box are empty.
+        expect(meta.hasAlpha, name).toBe(true);
+        const { data } = await sharp(fileOf(name)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        expect(data[3], `${name} top-left corner`).toBeLessThan(40);
+      }
+    }
   });
 });

@@ -434,6 +434,32 @@ export const KITCHEN_SHELVES = [
   }
 ] as const satisfies readonly KitchenShelf[];
 
+/** The Caleuche in its bottle (T3, the owner's art): a picture with alpha, trimmed to `sourceBox` (source pixels), `aspect` = width / height. It stands on the shelf `shelf` (the top one). */
+export const KITCHEN_CALEUCHE = {
+  "shelf": "estante-1",
+  "sourceBox": [
+    168,
+    57,
+    1261,
+    726
+  ],
+  "aspect": 1.6338,
+  "variants": [
+    {
+      "width": 640,
+      "height": 392,
+      "avif": "caleuche-640.77428dda.avif",
+      "webp": "caleuche-640.8c9570e6.webp"
+    },
+    {
+      "width": 1093,
+      "height": 669,
+      "avif": "caleuche-1093.5f78d733.avif",
+      "webp": "caleuche-1093.ed7e7637.webp"
+    }
+  ]
+} as const satisfies { readonly shelf: string; readonly sourceBox: readonly number[]; readonly aspect: number; readonly variants: readonly KitchenVariant[] };
+
 /** The surface under the fourth shelf (a fifth place nobody counted). */
 export const KITCHEN_SHELF_BASE: KitchenRect = {
   "x": 35.454,

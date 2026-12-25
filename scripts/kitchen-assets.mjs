@@ -16,6 +16,9 @@
  *    (scaled like that face), painted BEHIND the front face. Front-over-view is pixel-identical to the master (checked on the lossless frames, every run).
  *  - techo-<width> / piso-<width>: seamless tiles for the box's ceiling and floor, built from the master's own strips (see CEILING and FLOOR).
  *  - marco-<id>.<hash>.* the four D5 photos cropped to the aspect of the frame they hang in, 600 px on the long side.
+ *  - caleuche.<width>.<hash>.* the Caleuche in a glass bottle on its stand (T3, the owner's art, `caleuche/image_6f5abf53.png`, 1344 x 756 with alpha): trimmed to the
+ *    alpha bounding box (alpha > 8), kept with its alpha (the glass is semi-transparent) at 640 px and at the trimmed source width (the cap: never enlarged). It goes
+ *    on the top shelf (kitchen-pictures.ts sizes it by the shelf's height). `image_cba1c19a.png` next to it is the ship alone and is not used.
  *  - the manifest also has a ~24 px wide blur placeholder per face (WebP data URL), and the measured zones (frames, shelves, door) in % of the face.
  *
  * Window (D2, S2). The window of `01 - Frente.png` has six panes (3 x 2). The clear glass is each pane minus the lace curtains: the panes are
@@ -109,6 +112,11 @@ const PHOTOS = {
   dalcahue: { file: '003 - Amanecer Muelle Dalcahue.jpg', frame: 'marco-6', top: 0, height: 3000, centerX: 2490 },
 };
 const PHOTO_LONG_SIDE = 600;
+
+/** The Caleuche in its bottle: source (relative to the source dir), alpha level that counts as part of the picture, and the widths offered (the last is capped at the trimmed source). */
+const CALEUCHE = { file: path.join('caleuche', 'image_6f5abf53.png'), alphaThreshold: 8, widths: [640, Infinity], shelf: 'estante-1' };
+/** WebP keeps the alpha of the glass at full quality (the colour channels use WEBP's). */
+const WEBP_ALPHA = { ...WEBP, alphaQuality: 100 };
 
 const sha8 = (buffer) => createHash('sha256').update(buffer).digest('hex').slice(0, HASH_LENGTH);
 const rawOf = (image, channels) => ({ raw: { width: image.width, height: image.height, channels } });
@@ -355,7 +363,54 @@ async function buildPhotos(sourceDir, outDir, bytes) {
   return photos;
 }
 
-function manifestSource({ faces, windowView, ceiling, floor, photos }) {
+/** Alpha bounding box [x0, y0, x1, y1) of a picture: the pixels over `threshold` (the faint halo of the glass stays out of the box). */
+async function alphaBox(file, threshold) {
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  let x0 = info.width;
+  let y0 = info.height;
+  let x1 = -1;
+  let y1 = -1;
+  for (let y = 0; y < info.height; y++) {
+    for (let x = 0; x < info.width; x++) {
+      if (data[(y * info.width + x) * 4 + 3] <= threshold) continue;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+  }
+  if (x1 < 0) throw new Error(`${file}: no pixel over alpha ${threshold}`);
+  return [x0, y0, x1 + 1, y1 + 1];
+}
+
+async function buildCaleuche(sourceDir, outDir, bytes) {
+  const file = path.join(sourceDir, CALEUCHE.file);
+  const box = await alphaBox(file, CALEUCHE.alphaThreshold);
+  const [x0, y0, x1, y1] = box;
+  const trimmedWidth = x1 - x0;
+  const trimmedHeight = y1 - y0;
+  const trimmed = await sharp(file).ensureAlpha().extract({ left: x0, top: y0, width: trimmedWidth, height: trimmedHeight }).png().toBuffer();
+  const variants = [];
+  for (const wanted of CALEUCHE.widths) {
+    const width = Math.min(wanted, trimmedWidth);
+    if (variants.some((v) => v.width === width)) continue;
+    const height = Math.round((trimmedHeight * width) / trimmedWidth);
+    const pipeline = width === trimmedWidth ? sharp(trimmed) : sharp(trimmed).resize(width, height, { kernel: 'lanczos3' });
+    const files = {};
+    for (const [format, encoded] of [['avif', pipeline.clone().avif(AVIF)], ['webp', pipeline.clone().webp(WEBP_ALPHA)]]) {
+      const data = await encoded.toBuffer();
+      const name = `caleuche-${width}.${sha8(data)}.${format}`;
+      await writeFile(path.join(outDir, name), data);
+      bytes[name] = data.length;
+      files[format] = name;
+    }
+    variants.push({ width, height, ...files });
+  }
+  variants.sort((a, b) => a.width - b.width);
+  return { shelf: CALEUCHE.shelf, sourceBox: box, aspect: Number((trimmedWidth / trimmedHeight).toFixed(4)), variants };
+}
+
+function manifestSource({ faces, windowView, ceiling, floor, photos, caleuche }) {
   const faceData = Object.fromEntries(Object.entries(faces).map(([name, face]) => [name, { variants: face.variants, blur: face.blur }]));
   const frames = MEASURES.frames.map((f) => {
     const [x0, y0, x1, y1] = f.box;
@@ -389,6 +444,8 @@ function manifestSource({ faces, windowView, ceiling, floor, photos }) {
     `export const KITCHEN_FRAME_PHOTOS = ${json(photos)} as const satisfies Readonly<Record<string, KitchenVariant & { readonly frame: string; readonly crop: { readonly x: number; readonly y: number; readonly w: number; readonly h: number } }>>;\n\n` +
     `/** Left wall bookshelf, top shelf first: the usable surface (items stand on its bottom edge); \`obstacles\` are the books the master already paints. The top shelf is the Caleuche's (S3). */\n` +
     `export const KITCHEN_SHELVES = ${json(shelves)} as const satisfies readonly KitchenShelf[];\n\n` +
+    `/** The Caleuche in its bottle (T3, the owner's art): a picture with alpha, trimmed to \`sourceBox\` (source pixels), \`aspect\` = width / height. It stands on the shelf \`shelf\` (the top one). */\n` +
+    `export const KITCHEN_CALEUCHE = ${json(caleuche)} as const satisfies { readonly shelf: string; readonly sourceBox: readonly number[]; readonly aspect: number; readonly variants: readonly KitchenVariant[] };\n\n` +
     `/** The surface under the fourth shelf (a fifth place nobody counted). */\nexport const KITCHEN_SHELF_BASE: KitchenRect = ${json(rectOf(MEASURES.base))};\n\n` +
     `/** Exit wall (S4): \`rect\` the door with frame and lintel (the click target), \`leaf\` the leaf alone. */\n` +
     `export const KITCHEN_DOOR = ${json(door)} as const satisfies { readonly rect: KitchenRect; readonly leaf: KitchenRect };\n`
@@ -404,7 +461,8 @@ export async function buildKitchenAssets({ sourceDir = DEFAULT_SOURCE, outDir = 
   const ceiling = await buildCeiling(sourceDir, outDir, bytes);
   const floor = await buildFloor(sourceDir, outDir, bytes);
   const photos = await buildPhotos(sourceDir, outDir, bytes);
-  await writeFile(manifestFile, manifestSource({ faces, windowView, ceiling, floor, photos }));
+  const caleuche = await buildCaleuche(sourceDir, outDir, bytes);
+  await writeFile(manifestFile, manifestSource({ faces, windowView, ceiling, floor, photos, caleuche }));
   return { bytes, windowCheck: faces.frente.window.check, windowBox: faces.frente.window.box };
 }
 
