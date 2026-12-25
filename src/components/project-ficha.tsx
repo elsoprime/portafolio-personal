@@ -64,7 +64,7 @@ function CarvingRelief({ carving, title }: { carving: Carving; title: string }) 
   return (
     <div className='ficha-stage' ref={stageRef} data-reduced={reduced ? 'true' : 'false'}>
       <button className='ficha-figure' type='button' onPointerMove={follow} onPointerLeave={rest} onClick={tilt} aria-label={`Inclinar la ilustración de ${CARVING_NAMES[carving]}: ${title}`} aria-describedby={MYTH_ID}>
-        {/* M7-c (D9): the myth's illustration (hero-lab card design) instead of the carving; the shadow is the same picture, darkened, on its own layer. */}
+        {/* The shadow uses the same image as the figure, darkened on its own layer. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className='ficha-shadow' src={CARVING_ILLUSTRATIONS[carving]} alt='' width={ILLUSTRATION_RATIO.width} height={ILLUSTRATION_RATIO.height} draggable={false} aria-hidden='true' />
         {/* eslint-disable-next-line @next/next/no-img-element */}

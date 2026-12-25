@@ -280,11 +280,11 @@ test.describe('/cocina', () => {
     await expect(talla).toBeFocused();
   });
 
-  test('M7-c: the ficha shows the myth\'s illustration (hero-lab design), not the carving, with the rest of the ficha intact', async ({ page }) => {
+  test('the ficha shows the selected figure at sufficient resolution with the rest of the ficha intact', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openKitchen(page, '?repisa=demo');
     await lookAtShelf(page);
-    const illustrations: Record<string, string> = { trauco: '/hero/marea/trauco.webp', pincoya: '/hero/marea/pincoya.webp', camahueto: '/hero/mitos/camahueto.webp' };
+    const illustrations: Record<string, string> = { trauco: '/interior/trauco.webp', pincoya: '/interior/pincoya.webp', camahueto: '/hero/mitos/camahueto.webp' };
     const seen: string[] = [];
     const count = await hotspots(page).count();
     expect(count).toBe(3);
@@ -300,7 +300,19 @@ test.describe('/cocina', () => {
       await expect(art).toHaveAttribute('alt', `Ilustración de ${CARVING_LABELS[carving]}`);
       await expect(art).toBeVisible();
       await expect.poll(() => art.evaluate((img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0)).toBe(true);
-      await expect(ficha.locator('img[src^="/interior/"]')).toHaveCount(0);
+      await expect(ficha.locator('.ficha-shadow')).toHaveAttribute('src', illustrations[carving] ?? 'missing');
+      if (carving === 'trauco' || carving === 'pincoya') {
+        const size = await art.evaluate((img) => {
+          if (!(img instanceof HTMLImageElement)) throw new Error('figure is not an image');
+          return { naturalWidth: img.naturalWidth, renderedWidth: img.getBoundingClientRect().width, currentSrc: img.currentSrc };
+        });
+        expect(size.currentSrc).toContain(illustrations[carving]);
+        expect(size.naturalWidth).toBe(1320);
+        expect(size.renderedWidth).toBeGreaterThan(0);
+        expect(size.naturalWidth).toBeGreaterThanOrEqual(size.renderedWidth);
+      } else {
+        await expect(ficha.locator('img[src^="/interior/"]')).toHaveCount(0);
+      }
       const myth = carving === 'trauco' || carving === 'pincoya' || carving === 'camahueto' ? SHELF_MYTHS[carving] : '';
       expect(myth).not.toBe('');
       await expect(ficha.getByText(myth, { exact: true })).toBeVisible();
