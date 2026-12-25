@@ -42,8 +42,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // A copy of the plan (and its PDF script), not code of the site.
-    "docs/**",
   ]),
 ]);
 
