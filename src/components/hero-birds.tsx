@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { getAncudClock } from '@/lib/ancud-time';
 import { SPECIES, isAustralSummer, mulberry32, newScheduler, startEvent, stepScheduler, type Floater, type Pose, type Stage } from '@/lib/hero-birds';
+import { BODY_ABOVE_FEET, PERCH_DIR, boatGullDue, handover, newBoatGullScheduler, perchFor, startBoatGull, type Perch } from '@/lib/hero-boat-gull';
 import { getHeroScene, subscribeHeroScene } from '@/lib/hero-scene-store';
 import { HERO_ASSETS } from '@/lib/hero-assets';
 import { NECK_BASE, SWAN_RANGE, SwanPair, isChickSeason, type SwanPose } from '@/lib/hero-swans';
@@ -211,6 +212,22 @@ function drawGullFloat(ctx: CanvasRenderingContext2D): void {
 }
 
 const FLOAT_DRAWS: Record<string, (ctx: CanvasRenderingContext2D) => void> = { yeco: drawYecoFloat, gaviota: drawGullFloat };
+
+/** The gull standing on the yellow launch (hero-boat-gull.ts): the floating gull on two short legs, its feet at (0, 0), facing +x (flipped to PERCH_DIR). */
+function drawGullStanding(ctx: CanvasRenderingContext2D): void {
+  ctx.strokeStyle = '#e3b53c';
+  ctx.lineWidth = 1.1;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-4, -4.2);
+  ctx.lineTo(-4.6, 0);
+  ctx.moveTo(0, -4.2);
+  ctx.lineTo(0.4, 0);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+  ctx.translate(0, -4);
+  drawGullFloat(ctx);
+}
 
 /** A floater: its reflection (flipped, half height, clipped at the waterline), the waterline glint, and the bird cut at the waterline so it can sink. */
 function drawFloat(ctx: CanvasRenderingContext2D, fl: Floater): void {
@@ -425,6 +442,8 @@ type Event = { key: string; stage: Stage };
  * so the loop runs while the day life is seen; each swan has its own marker (`data-swan`, `data-pose`, `data-dir`, `data-turn`, `data-act`, `data-chick`). The layer dims with `--sunlight` and `--life`.
  * The CSS rules that pause animations do not reach a JS loop, so it stops itself: scene paused, hero off screen or tab hidden (`data-offscreen`, `data-hidden`) and night
  * (`data-fx` without 'daylife'). With reduced motion no bird flies and the swans are one still frame. `?aves=<seed>&avesx=<speed>&avesk=<species>` (dev only) fixes the random seed, speeds up the clock and offers one species only, for the e2e.
+ * The gull that lands on the yellow launch (hero-boat-gull.ts, T4) has its own schedule and generator, so it does not shift the other birds': it flies here and,
+ * standing, is drawn on the launch's own canvas (hero-boats.tsx, `data-gull="perched"` on the launch); its marker is `data-boat-gull` (in, perched, out).
  */
 export function HeroBirds() {
   const reduced = useReducedMotion();
@@ -455,6 +474,12 @@ export function HeroBirds() {
     const chick = isChickSeason(getAncudClock(new Date()).month);
     let pair = new SwanPair(mulberry32(1), range());
     pair.chick = chick;
+    // The gull of the yellow launch: the launch (hidden on narrow heroes) and the canvas it stands on.
+    const launch = hero.querySelector<HTMLElement>(".lancha[data-boat='lancha-amarilla']");
+    const perchCanvas = launch?.querySelector<HTMLCanvasElement>('canvas.lancha-gaviota') ?? null;
+    let gullRng = mulberry32(1);
+    let gullScheduler = newBoatGullScheduler(gullRng);
+    let gull: { stage: Stage; perch: Perch; leg: 'in' | 'perched' | 'out'; marker: HTMLElement } | null = null;
     const swanMarkers = (['grande', 'chico'] as const).map((name) => {
       const marker = document.createElement('i');
       marker.hidden = true;
@@ -480,7 +505,66 @@ export function HeroBirds() {
       cv.width = Math.max(1, Math.round(box.clientWidth * dpr));
       cv.height = Math.max(1, Math.round(box.clientHeight * dpr));
       pair.range = range();
+      if (gull) {
+        // A visit ends if the launch was hidden or moved to another placement; standing, the gull is redrawn at the new size.
+        const perch = shownPerch();
+        if (!perch || perch.x !== gull.perch.x) endGull();
+        else if (gull.leg === 'perched') paintPerched();
+      }
       render();
+    };
+    /** The perch on the launch the screen shows, or null when it is hidden (narrow heroes and phones, globals.css). */
+    const shownPerch = (): Perch | null => {
+      const parent = launch?.offsetParent;
+      if (!launch || !perchCanvas || !(parent instanceof HTMLElement) || parent.clientWidth === 0 || getComputedStyle(launch).display === 'none') return null;
+      return perchFor((launch.offsetLeft / parent.clientWidth) * HERO_ASSETS.width);
+    };
+    /** Where the standing gull's feet are now, in picture px of this canvas: the centre of its canvas, with the swell and the parallax between the layers. */
+    const liveFeet = (perch: Perch): { x: number; y: number } => {
+      const r = perchCanvas?.getBoundingClientRect();
+      const b = box.getBoundingClientRect();
+      if (!r || r.width === 0 || b.width === 0) return perch;
+      return { x: ((r.left + r.width / 2 - b.left) / b.width) * HERO_ASSETS.width, y: ((r.top + r.height / 2 - b.top) / b.height) * HERO_ASSETS.height };
+    };
+    const paintPerched = (): void => {
+      const pctx = perchCanvas?.getContext('2d');
+      if (!gull || !perchCanvas || !pctx) return;
+      const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+      perchCanvas.width = Math.max(1, Math.round(perchCanvas.clientWidth * dpr));
+      perchCanvas.height = Math.max(1, Math.round(perchCanvas.clientHeight * dpr));
+      const k = (perchCanvas.width / gull.perch.box) * gull.perch.s;
+      pctx.setTransform(k * PERCH_DIR, 0, 0, k, perchCanvas.width / 2, perchCanvas.height / 2);
+      drawGullStanding(pctx);
+    };
+    /** The marker of the standing gull: the point of its body where the flights hand over (feet, raised as the flying gull's body). */
+    const markPerched = (): void => {
+      if (!gull) return;
+      const feet = liveFeet(gull.perch);
+      gull.marker.dataset.pose = `translate(${feet.x.toFixed(1)} ${(feet.y - BODY_ABOVE_FEET * gull.perch.s).toFixed(1)})`;
+    };
+    const startGull = (perch: Perch): void => {
+      const marker = document.createElement('i');
+      marker.hidden = true;
+      box.appendChild(marker);
+      gull = {
+        perch,
+        leg: 'in',
+        marker,
+        stage: startBoatGull(gullRng, perch, (on) => {
+          if (!gull || !launch) return;
+          gull.leg = on ? 'perched' : 'out';
+          if (on) {
+            launch.dataset.gull = 'perched';
+            paintPerched();
+          } else delete launch.dataset.gull;
+          markPerched();
+        }),
+      };
+    };
+    const endGull = (): void => {
+      gull?.marker.remove();
+      gull = null;
+      if (launch) delete launch.dataset.gull;
     };
     const render = (): void => {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -504,6 +588,8 @@ export function HeroBirds() {
           if (look && flight.pose.opacity > 0) draw(ctx, look, flight.pose);
         }
       }
+      const gullLook = LOOKS.gaviota;
+      if (gull && gullLook) for (const flight of gull.stage.flights) if (flight.pose.opacity > 0) draw(ctx, gullLook, flight.pose);
     };
     const resize = new ResizeObserver(fit);
     resize.observe(box);
@@ -511,6 +597,7 @@ export function HeroBirds() {
     // Reduced motion: no bird flies, the swans stay as one still frame (drawn on every resize).
     if (reduced)
       return () => {
+        endGull();
         resize.disconnect();
         for (const marker of swanMarkers) marker.remove();
       };
@@ -552,6 +639,21 @@ export function HeroBirds() {
     const step = (dt: number): void => {
       clock += dt;
       for (const event of [...events]) if (!event.stage.update(dt)) events.splice(events.indexOf(event), 1);
+      if (gull && !gull.stage.update(dt)) endGull();
+      if (gull) {
+        // Flying near the launch it follows the perch where the standing gull is really drawn (handover in hero-boat-gull.ts).
+        const { perch, leg, marker } = gull;
+        for (const flight of gull.stage.flights) {
+          const w = handover(leg === 'in' ? 'in' : 'out', flight.u);
+          if (w > 0) {
+            const feet = liveFeet(perch);
+            flight.pose.x += (feet.x - perch.x) * w;
+            flight.pose.y += (feet.y - perch.y) * w;
+          }
+          if (flight.pose.opacity > 0) marker.dataset.pose = `translate(${flight.pose.x.toFixed(1)} ${flight.pose.y.toFixed(1)})`;
+        }
+        marker.dataset.boatGull = leg;
+      }
       pair.step(dt);
       mark();
       markSwans();
@@ -564,6 +666,11 @@ export function HeroBirds() {
       const table = only && forced ? { [only]: forced } : SPECIES;
       const key = stepScheduler(scheduler, { clock, t, busy: events.map((event) => event.key), summer, rng, table });
       if (key) spawn(key);
+      // The launch is looked up only when a visit is due.
+      if (clock >= gullScheduler.nextAt) {
+        const perch = gull ? null : shownPerch();
+        if (boatGullDue(gullScheduler, { clock, t, launch: perch !== null, rng: gullRng }) && perch) startGull(perch);
+      }
     };
 
     const frame = (now: number): void => {
@@ -592,6 +699,8 @@ export function HeroBirds() {
       // Their own generator, so the swans do not shift the schedule of the birds that a seed replays.
       pair = new SwanPair(mulberry32((seed ^ 0x51a7) >>> 0), range());
       pair.chick = chick;
+      gullRng = mulberry32((seed ^ 0xb0a7) >>> 0);
+      gullScheduler = newBoatGullScheduler(gullRng);
       speed = override?.aves?.speed ?? 1;
       only = override?.aves?.only;
       scheduler = newScheduler(rng);
@@ -604,6 +713,7 @@ export function HeroBirds() {
     sync();
     return () => {
       disposed = true;
+      endGull();
       cancelAnimationFrame(raf);
       unsubscribe();
       watch.disconnect();
