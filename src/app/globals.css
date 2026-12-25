@@ -161,7 +161,7 @@ img { max-width: 100%; }
 .meteors i:nth-child(2) { --x: 77cqw; --y: 12%; --a: 35deg; --l: 6cqw; animation-delay: 210s; }
 @keyframes meteor { 0% { opacity: 0; transform: rotate(var(--a)) translateX(0); } .04% { opacity: 1; } .29%, 100% { opacity: 0; transform: rotate(var(--a)) translateX(200%); } }
 /*
- * The two launches (hero-boats.tsx, stage lanchas-realistas): in the back layer right over the water, so they share its parallax and the dusk
+ * The boats (hero-boats.tsx, stage lanchas-realistas): in the back layer right over the water, so they share its parallax and the dusk
  * veils after them darken them too; the birds (front layer) pass in front. --x-N/--y-N/--w-N/--h-N place each boat's box in the picture in its
  * placement N, its bottom on the waterline; --img-* place the sprite in it, going on --img-below under the waterline (boatGeometry). The hull's box masks it at the waterline with
  * a short fade, so the swell shows more or less of the wet bottom instead of lifting the boat off the water. The reflection is the same box mirrored
@@ -177,17 +177,16 @@ img { max-width: 100%; }
 .lancha i { position: absolute; display: block; }
 .lancha-casco, .lancha-reflejo { inset: 0; }
 .lancha-casco { mask-image: linear-gradient(to top, transparent, #000 3%); -webkit-mask-image: linear-gradient(to top, transparent, #000 3%); }
-/* The green launch is cut along its own bottom (L25, L26): no straight clip and no straight foam line; its sprite's alpha is the waterline from
-   bow to stern, with its own foam along it. */
-.lancha[data-boat='lancha-verde'] .lancha-casco { mask-image: none; -webkit-mask-image: none; }
-.lancha[data-boat='lancha-verde'] .lancha-ondas i:first-child { display: none; }
+/* The sailboat is clipped at the waterline like the yellow launch (L49, L51), but its box is tall (the mast): 3 % of it would fade away the band
+   of red bottom kept above the cut, so it fades over 1 %. */
+.lancha[data-boat='velero'] .lancha-casco { mask-image: linear-gradient(to top, transparent, #000 1%); -webkit-mask-image: linear-gradient(to top, transparent, #000 1%); }
 .lancha .lancha-img { left: var(--img-x); width: var(--img-w); bottom: calc(var(--img-below) * -1); height: var(--img-h); background-size: 100% 100%; background-repeat: no-repeat;
   transform-origin: 50% var(--wl);
   animation: lancha-heave var(--period) ease-in-out infinite alternate, lancha-pitch var(--period) ease-in-out calc(var(--period) / -2) infinite alternate; }
 .lancha-reflejo { transform: scaleY(var(--mirror)); transform-origin: 50% 100%; opacity: .28;
   mask-image: linear-gradient(to top, #000 10%, transparent), repeating-linear-gradient(to bottom, #000 0 6px, transparent 6px 8px);
   -webkit-mask-image: linear-gradient(to top, #000 10%, transparent), repeating-linear-gradient(to bottom, #000 0 6px, transparent 6px 8px);
-  mask-composite: intersect; -webkit-mask-composite: source-in; }
+  mask-composite: intersect; -webkit-mask-composite: source-in; clip-path: inset(var(--refl-clip, 0) 0 0 0); }
 /* On the waterline: a foam line that brightens as the hull settles, and two rings spreading out from the hull, half a swell apart. */
 .lancha-ondas { left: 6%; right: 6%; bottom: 0; height: 9%; translate: 0 50%; }
 .lancha-ondas i { inset: 0; border-radius: 50%; border: 1px solid rgb(240 248 255 / .5); opacity: 0; animation: lancha-onda calc(var(--period) * 2) ease-out infinite; }
@@ -199,15 +198,26 @@ img { max-width: 100%; }
    life at night like the other birds, and the launch's own filter darkens it with the hull. Hidden, not undisplayed: its box is measured for the handover. */
 .lancha-gaviota { position: absolute; left: var(--gx); top: var(--gy); width: var(--gw); height: var(--gh); visibility: hidden; opacity: var(--life, 1); }
 .lancha[data-gull='perched'] .lancha-gaviota { visibility: visible; }
-.lancha[data-boat='lancha-verde'] .lancha-img { background-image: url(/hero/marea/lancha-verde.webp); background-image: image-set(url(/hero/marea/lancha-verde.avif) type('image/avif'), url(/hero/marea/lancha-verde.webp) type('image/webp')); }
+.lancha[data-boat='velero'] .lancha-img { background-image: url(/hero/marea/velero.webp); background-image: image-set(url(/hero/marea/velero.avif) type('image/avif'), url(/hero/marea/velero.webp) type('image/webp')); }
+.lancha[data-boat='lancha-ancud'] .lancha-img { background-image: url(/hero/marea/lancha-ancud.webp); background-image: image-set(url(/hero/marea/lancha-ancud.avif) type('image/avif'), url(/hero/marea/lancha-ancud.webp) type('image/webp')); }
 /* The yellow launch only where it fits whole and clear of the swans (its placements in hero-boats.ts, checked by its test): narrower heroes, phones
    included, would show it cut or over the swans' water. From 1.95 it takes its second placement, bigger and further left (L16). */
 .lancha[data-boat='lancha-amarilla'] { display: none; }
 @container (min-aspect-ratio: 16/9) {
   .lancha[data-boat='lancha-amarilla'] { display: block; }
 }
+/* ANCUD (T3) on the right only where it is whole (its placement in hero-boats.ts, checked by its test): 1024 x 768 and phones would cut it. */
+.lancha[data-boat='lancha-ancud'] { display: none; }
+@container (min-aspect-ratio: 158/100) {
+  .lancha[data-boat='lancha-ancud'] { display: block; }
+}
 @container (min-aspect-ratio: 195/100) {
   .lancha[data-boat='lancha-amarilla'] { left: var(--x-1); top: var(--y-1); width: var(--w-1); height: var(--h-1); --heave: var(--heave-1); }
+}
+/* The sailboat smaller on desktop heroes under 900 px tall, where at its size the sails meet the hero's buttons and hint (its second placement
+   in hero-boats.ts, `maxHeight`). Phones keep the first. */
+@container (min-width: 901px) and (max-height: 899px) {
+  .lancha[data-boat='velero'] { left: var(--x-1); top: var(--y-1); width: var(--w-1); height: var(--h-1); --heave: var(--heave-1); }
 }
 @keyframes lancha-heave { from { translate: 0 calc(var(--heave) * -1); } to { translate: 0 var(--heave); } }
 @keyframes lancha-pitch { from { rotate: calc(var(--pitch) * -1); } to { rotate: var(--pitch); } }

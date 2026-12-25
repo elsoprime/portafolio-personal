@@ -17,9 +17,10 @@
  * tarde and night are not stored: they are baked here from day.webp with scripts/marea/solar.frag (a headless browser
  * runs the shader once per phase, at the master's full size), so the pipeline reproduces them and the halo fix is part of the source.
  * Every published width is cut from those full-size frames (any width up to the master's can be made by adding it to WIDTHS).
- * The two launches of the hero (stage lanchas-realistas, T0, redone after L11/L13): lancha-amarilla.png and lancha-verde.png are the owner's redraws
- * (hero-lab/assets/lancha-amarilla-v2.png and lancha-verde-v2.png, AI illustrations, D10) on a transparent background, levelled and cut at the
- * waterline here (LAUNCHES).
+ * The boats of the hero (stage lanchas-realistas): lancha-amarilla.png is the owner's redraw (hero-lab/assets/lancha-amarilla-v2.png, T0 after
+ * L11/L13), lancha-ancud.png the launch seen from astern (hero-lab/assets/Lancha-vista-popa.png, T3) and velero.png the sailboat that replaced the
+ * green launch in the channel (hero-lab/assets/Velero-chiloe.png, T5, L40); AI illustrations (D10) on a transparent background, levelled and cut
+ * at the waterline here (LAUNCHES).
  *
  * Outputs: <phase>-<width>.<hash>.webp for day, tarde, night at 960, 1921, 2560 and 3840 px wide (<hash>: the first 8 hex of the SHA-256 of
  * the file, listed in the manifest's HERO_FILES; a new picture is a new name, so next.config.ts serves them immutable); caleuche.avif at its
@@ -94,7 +95,17 @@ const LAUNCHES = [
   // above it (from ~60 % of the length to the rudder, measured from x 300 to 1155) the cut follows the bottom 8 px up, with a foam line 8 px
   // wide along it. Of the variants compared in the scene (.atl/lanchas-realistas/v5/comparar-verde.png) it is the closest to the reference.
   // `wet`: the last 14 px above the cut are darkened to half at it, the wet line of a boat afloat.
-  { name: 'lancha-verde', waterline: [[200, 661], [1120, 573.6]], contour: { from: 300, to: 1155, draft: 8, foam: 8 }, feather: 5, wet: 14, width: 640 },
+  // (The green launch C, cut that way, left the scene in T5: the sailboat below took its place, L40.)
+  // ANCUD (T3), seen from astern: the hull is symmetric and its waterline a row, so no shear. Cut at y 855, just under the white strake below the
+  // red band (the hull is 427 px wide there, of 562 at the gunwale): keel, rudder and propeller go; 14 px kept under it for the swell.
+  { name: 'lancha-ancud', waterline: [[0, 855], [864, 855]], below: 14, feather: 3, width: 400 },
+  // The sailboat (T5), bow to the right, levelled like B (L49: «replica la posición que tiene la embarcación en la cual se posa el ave ... alineada
+  // correctamente popa y proa con el nivel del mar»). The top of its red bottom, measured at (160, 940), (260, 962), (460, 987) and (610, 992),
+  // is a slightly curved line; the least-squares line through the four (slope 0.115, y 945.9 at x 160) is levelled by the vertical shear (the
+  // mast stays plumb) and the hull is cut straight 25 px under it, so a band of red shows from stern to bow, as on B. Of three cuts compared
+  // in the scene next to B (.atl/lanchas-realistas/t3-t5/v3/comparar-velero.png) the owner chose this one (L51). The tall box (the mast) makes
+  // the stage's fade at the waterline a sailboat-only 1 % (globals.css), or it would hide the band.
+  { name: 'velero', waterline: [[160, 970.9], [650, 1027.25]], below: 30, feather: 5, width: 480 },
 ];
 const LAUNCH_AVIF = { quality: 80, effort: 6, chromaSubsampling: '4:4:4' };
 const LAUNCH_WEBP = { quality: 88, alphaQuality: 90, effort: 6 };
