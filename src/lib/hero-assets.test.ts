@@ -138,10 +138,12 @@ describe('hero manifest', () => {
     expect(readdirSync(PUBLIC_HERO).filter((file) => /^(day|tarde|night)-/.test(file)).sort()).toEqual([...listed].sort());
   });
 
-  it('has the lab sprites (S17): the islets and the five night figures, each in AVIF and in the lab WebP as the fallback', () => {
-    for (const name of ['islotes', 'brujo', 'voladora', 'pincoya', 'trauco', 'invunche']) {
-      for (const format of ['avif', 'webp']) expect(existsSync(path.join(PUBLIC_HERO, `${name}.${format}`)), `${name}.${format}`).toBe(true);
+  it('keeps the five figures only as the kitchen prints (lanchas-realistas T2): their lab WebP stays, the hero\'s AVIF and the islets are gone', () => {
+    for (const name of ['brujo', 'voladora', 'pincoya', 'trauco', 'invunche']) {
+      expect(existsSync(path.join(PUBLIC_HERO, `${name}.webp`)), `${name}.webp`).toBe(true);
+      expect(existsSync(path.join(PUBLIC_HERO, `${name}.avif`)), `${name}.avif`).toBe(false);
     }
+    expect(readdirSync(PUBLIC_HERO).filter((file) => file.startsWith('islote'))).toEqual([]);
   });
 
   it('has no separate Corcovado layer any more (M6.3): the volcano is painted in the background', () => {

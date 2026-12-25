@@ -175,12 +175,12 @@ test.describe('hero picture', () => {
     }
   });
 
-  test('the old broom brujos are gone from the coast SVG (S17): the night figures are the cast of hero-myth, and none of our own silhouettes remains (D11)', async ({ page }) => {
+  test('the old broom brujos are gone from the coast SVG (S17) and none of our own silhouettes remains (D11)', async ({ page }) => {
     await openHero(page, '?hora=noche&clima=despejado');
+    await expect(page.locator('#hero')).toHaveAttribute('data-fx', /\bmyth\b/);
     await expect(page.locator('#escena .brujo, #escena #marea-brujo, #escena .coast-legend .legend .place')).toHaveCount(0);
     const own = await page.evaluate(() => document.querySelectorAll('#escena .night-sky, #escena [data-figure], #escena [class~="pincoya"], #escena [class~="trauco"]').length);
     expect(own).toBe(0);
-    await expect(page.locator('#escena .myth-cast')).toHaveCSS('opacity', '1');
   });
 
   test('with reduced motion nothing in the page is animating', async ({ page }) => {

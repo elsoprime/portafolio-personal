@@ -40,8 +40,8 @@ async function discInPicture(page: Page) {
 }
 
 /**
- * Brightness of the left half of the disc on screen over the right half's. The night cast and the weather layers are hidden over it (the
- * Brujo and the Voladora of the cast fly across the sky and the clouds drift over the disc), so only the moon itself is measured.
+ * Brightness of the left half of the disc on screen over the right half's. The weather layers are hidden over it (the clouds drift over the
+ * disc), so only the moon itself is measured.
  */
 async function leftOverRight(page: Page): Promise<number> {
   const box = await disc(page).boundingBox();
@@ -60,7 +60,7 @@ async function leftOverRight(page: Page): Promise<number> {
   return left / right;
 }
 
-const HIDE_OVERLAYS = '#escena .myth-cast, #escena .fx { visibility: hidden !important; }';
+const HIDE_OVERLAYS = '#escena .fx { visibility: hidden !important; }';
 
 test('by day the moon is not rendered and its image is not requested, even with ?luna and after the slider moves before the night', async ({ page }) => {
   const requested = moonRequests(page);

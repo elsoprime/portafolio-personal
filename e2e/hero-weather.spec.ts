@@ -44,15 +44,17 @@ test.describe('weather layers', () => {
     await expect(layer(page, 'rain')).toBeHidden();
   });
 
-  test('the rain falls, wind drifts the clouds faster, and the night cast only shows at night', async ({ page }) => {
+  test('the rain falls, wind drifts the clouds faster, and the night layers only switch on at night', async ({ page }) => {
     await openHero(page, '?hora=dia&clima=lluvia');
-    await expect(page.locator('#escena .myth-cast')).toBeHidden();
+    const night = (): Promise<string> => page.locator('#hero').evaluate((el) => getComputedStyle(el).getPropertyValue('--myth').trim());
+    await expect(page.locator('#hero')).not.toHaveAttribute('data-fx', /\bmyth\b/);
+    await expect.poll(night).toBe('0');
     const rain = layer(page, 'rain').locator('i').first();
     await expect.poll(() => rain.evaluate((el) => el.getAnimations().some((a) => a.playState === 'running'))).toBe(true);
 
     await hud(page).getByRole('slider', { name: 'Hora de la escena' }).fill('100');
-    await expect(page.locator('#escena .myth-cast')).toBeVisible();
-    await expect(page.locator('#escena .myth-cast')).toHaveCSS('opacity', '1');
+    await expect(page.locator('#hero')).toHaveAttribute('data-fx', /\bmyth\b/);
+    await expect.poll(night).toBe('1');
   });
 });
 
@@ -69,7 +71,7 @@ test.describe('pause', () => {
     await expect.poll(() => runningInScene(page)).toBeGreaterThan(5);
   });
 
-  test('what is off stays off: by day nothing of the night cast, the wind or the rain runs, and the cast crosses the sky at night', async ({ page }) => {
+  test('what is off stays off: by day nothing of the shooting stars, the wind or the rain runs, and the shooting stars run at night', async ({ page }) => {
     await openHero(page, '?hora=dia&clima=despejado');
     await heroImagesLoaded(page);
     const running = (selector: string): Promise<number> =>
@@ -80,12 +82,12 @@ test.describe('pause', () => {
     const before = await swans();
     await expect.poll(swans).not.toBe(before);
     // The live weather may still be settling into the chosen one: what is off must be paused as soon as the layers are switched.
-    await expect.poll(() => running('#hero .myth-cast')).toBe(0);
+    await expect.poll(() => running('#hero .meteors')).toBe(0);
     await expect.poll(() => running('#hero .fx-wind')).toBe(0);
     await expect.poll(() => running('#hero .fx-rain')).toBe(0);
     await hud(page).getByRole('slider', { name: 'Hora de la escena' }).fill('100');
-    // Brujo and Voladora cross the sky, the Pincoya rises with the tide; the Trauco and the Invunche stand still.
-    await expect.poll(() => running('#hero .myth-cast')).toBe(3);
+    // The two streaks of the clear night sky (hero-meteors.spec.ts); the night cast of the sea and the sky left in lanchas-realistas T2.
+    await expect.poll(() => running('#hero .meteors')).toBe(2);
   });
 
   test('a hidden tab pauses every animation of the hero (not only the scene) and a visible one brings them back', async ({ page }) => {

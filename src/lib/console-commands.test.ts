@@ -128,14 +128,15 @@ describe('runCommand', () => {
     expect(texts('ubicacion', { ...CONTEXT, visitorTime: null })[1]).toBe('Hora en Ancud: 12:01');
   });
 
-  it('mitos lists the night cast on the hero (S17; the Caleuche is out of the hero since M6.3 S8), and by day says they only appear at the end of the night', () => {
+  it('mitos lists only the Voladora that crosses the moon (lanchas-realistas T2, D6; the Caleuche is out of the hero since M6.3 S8), and by day says it only appears at the end of the night', () => {
     const day = texts('mitos');
     expect(day[0]).toBe('Leyendas de la noche chilota:');
-    expect(day.slice(1, 6).map((text) => text.split(/\s{2,}/)[0])).toEqual(['• Brujo', '• Voladora', '• Pincoya', '• Trauco', '• Invunche']);
-    expect(day[6]).toContain('Ahora no es de noche: solo aparecen al final de la noche.');
-    expect(day.join('\n')).not.toMatch(/caleuche/i);
+    expect(day[1]).toBe('• Voladora        · cruza el cielo frente a la luna');
+    expect(day[2]).toContain('Ahora no es de noche: solo aparecen al final de la noche.');
+    expect(day).toHaveLength(3);
+    expect(day.join('\n')).not.toMatch(/caleuche|brujo|pincoya|trauco|invunche|islote/i);
     const night = texts('mitos', { ...CONTEXT, night: true });
-    expect(night).toHaveLength(6);
+    expect(night).toHaveLength(2);
     expect(night.join('\n')).not.toMatch(/caleuche/i);
     expect(night.join('\n')).not.toContain('Ahora no es de noche');
     expect(night.join('\n')).not.toMatch(/escoba/i);
