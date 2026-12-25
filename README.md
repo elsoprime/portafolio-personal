@@ -55,7 +55,7 @@ Parsed with Zod in `src/lib/env.ts`; an invalid value throws when the module loa
 | `npm test` | Vitest unit tests (`src/**/*.test.ts`) | — |
 | `npm run test:e2e` | Playwright + axe, desktop 1440 px and mobile 390 px | Edge; Strapi with published content for the content tests |
 | `npm run test:e2e:prod` | Builds, then serves the build (`next start` on http://127.0.0.1:3300) with `STRAPI_URL` pointing at a closed port and checks the error page on `/proyectos` (`e2e/error-page.spec.ts`) and that the kitchen has no long task once it appears (`e2e/kitchen-long-task.spec.ts`); both are left out of `test:e2e` and the CI. `E2E_PROD_PORT` moves the port | Edge; Strapi running for the build; port 3300 free |
-| `npm run kitchen:assets` | Rebuilds the kitchen walls, window view, frame photos and Caleuche in `public/interior/cocina/` and the manifest `src/lib/kitchen-walls.ts` from the masters in `portafolio-recursos/Imagenes/propuestas-cocina-definitiva/` | The masters folder: first argument, `KITCHEN_SOURCE_DIR`, or the default in the script |
+| `npm run kitchen:assets` | Rebuilds the kitchen walls, window view, frame photos and Caleuche in `public/interior/cocina/` and the manifest `src/lib/kitchen-walls.ts` from the masters in `portafolio-recursos/Imagenes/cocina/` (`paredes/`, `marcos/`, `caleuche/`) | The masters folder: first argument, `KITCHEN_SOURCE_DIR`, or the default in the script |
 | `npm run hero:assets` | Rebuilds the hero images in `public/hero/marea/` and the manifest `src/lib/hero-assets.ts` from `scripts/marea/source/` | Edge (bakes tarde/night with WebGL2; `MAREA_BROWSER` picks another Playwright channel) |
 
 `npm run test:e2e` starts `next dev` on `http://127.0.0.1:3000`, or reuses a server already running there. If your own
