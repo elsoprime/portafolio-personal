@@ -1,5 +1,6 @@
 import { preload } from 'react-dom';
 import { artBoxVars } from '@/components/art-box-vars';
+import { HeroBoats } from '@/components/hero-boats';
 import { HeroCoast } from '@/components/hero-coast';
 import { HeroDeferredPhases } from '@/components/hero-deferred-phases';
 import { HeroMoon } from '@/components/hero-moon';
@@ -26,7 +27,7 @@ const others = (phase: HeroPhase): HeroPhase[] => HERO_PHASES.filter((p) => p !=
  * The picture of the hero: the three MAREA backgrounds (day, tarde, night: the same camera, 1921 x 819) stacked and
  * crossfaded with CSS opacity (`--o-tarde`, `--o-night`, set by the server for `phase` and by the HUD later). Over them sit the
  * WebGL water (when the device and the visitor allow it: it draws the same picture with the sea moving and takes over the shimmer
- * and the mist), the real moon (night only, stage B2), the shooting stars (stage D, CSS only), the low-sun veil (stage C, `--sun-dim`), the clouds and the CSS water shimmer, then the
+ * and the mist), the two launches (stage lanchas-realistas: on the water, so the veils after them darken them), the real moon (night only, stage B2), the shooting stars (stage D, CSS only), the low-sun veil (stage C, `--sun-dim`), the clouds and the CSS water shimmer, then the
  * coast layer (swans and gulls) and the mist;
  * over everything the rain and the wind streaks. The overcast is a grey cast over the sky only (it never covers the houses or the sea: S16/L38). Which of them show is up to `data-fx` and the `--fx-*` variables of the hero.
  * Only `phase` (the current one, the LCP) is in the HTML; the others arrive after first paint.
@@ -49,6 +50,7 @@ export function HeroArt({ phase }: { phase: HeroPhase }) {
             </div>
             <HeroDeferredPhases phases={others(phase)} />
             <HeroWaterLoader />
+            <HeroBoats />
             <HeroMoon />
             <div className='meteors' aria-hidden='true'>
               <i />

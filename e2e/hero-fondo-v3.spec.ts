@@ -22,7 +22,8 @@ for (const hora of ['dia', 'noche'] as const) {
   });
 
   // S8: the two launches and the Caleuche are out of the hero (owner: launches redesigned in their own PR, the Caleuche in the kitchen view later),
-  // with their lamps, moorings, wakes and ghost glow. The Caleuche picture is only for the Explorar hover (hero-madera.spec.ts).
+  // with their lamps, moorings, wakes and ghost glow. The Caleuche picture is only for the Explorar hover (hero-madera.spec.ts). The realistic
+  // launches that replaced them (lancha-amarilla/-verde, stage lanchas-realistas) are hero-boats.spec.ts's; the lab's lancha-0/1 stay off the network.
   test(`by ${hora} the hero has no launch or Caleuche and asks for none of their pictures on load`, async ({ page }) => {
     const requested: string[] = [];
     page.on('request', (request) => {

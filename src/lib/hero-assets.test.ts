@@ -4,6 +4,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { HERO_ASSETS, HERO_FILES, HERO_PLACEHOLDERS } from '@/lib/hero-assets';
+import { HERO_BOATS } from '@/lib/hero-boats';
 import { HERO_PHASES } from '@/types/hero';
 
 const PUBLIC_HERO = path.join(process.cwd(), 'public', 'hero', 'marea');
@@ -105,11 +106,61 @@ describe('hero manifest', () => {
     expect(green.x).toBeLessThanOrEqual(1331);
   });
 
-  it('publishes the Caleuche for the Explorar hover and no launch (M6.3, S8: the launches come back redesigned in their own PR)', () => {
+  it('publishes the Caleuche for the Explorar hover and only the two realistic launches (lanchas-realistas, T0), not the lab\'s lancha-0/1', () => {
     expect(existsSync(path.join(PUBLIC_HERO, 'caleuche.avif'))).toBe(true);
-    expect(readdirSync(PUBLIC_HERO).filter((file) => file.startsWith('lancha'))).toEqual([]);
-    // Their sources stay for the redesign.
+    expect(readdirSync(PUBLIC_HERO).filter((file) => file.startsWith('lancha')).sort()).toEqual(['lancha-amarilla.avif', 'lancha-amarilla.webp', 'lancha-verde.avif', 'lancha-verde.webp']);
+    // The lab's sources stay in the source folder, unpublished.
     for (const name of ['lancha-0', 'lancha-1']) expect(existsSync(path.join(SOURCE, `${name}.webp`)), name).toBe(true);
+  });
+
+  it('cuts the launches out of the owner\'s redraws (T0 after L11): the size hero-boats.ts places, transparent around the boat, level at the waterline, a few tens of KB', async () => {
+    for (const boat of HERO_BOATS) {
+      expect(existsSync(path.join(SOURCE, `${boat.name}.png`)), `${boat.name}.png`).toBe(true);
+      for (const format of ['avif', 'webp']) {
+        const file = path.join(PUBLIC_HERO, `${boat.name}.${format}`);
+        const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        expect([info.width, info.height], `${boat.name}.${format}`).toEqual([boat.sprite.width, boat.sprite.height]);
+        // The corners above the boat are background.
+        for (const x of [0, info.width - 1]) expect(data[x * 4 + 3], `${boat.name}.${format} corner ${x}`).toBe(0);
+        const alpha = (x: number, y: number): number => data[(y * info.width + x) * 4 + 3] ?? 0;
+        const bottomRow = (x: number): number => {
+          let y = info.height - 1;
+          while (y > 0 && alpha(x, y) <= 128) y--;
+          return y;
+        };
+        if (boat.name === 'lancha-verde') {
+          // C is cut along its own bottom (L25, L26: contour in LAUNCHES), so it meets the water along its whole length: across 15-85 % every
+          // column ends on the cut, a smooth line (no column ends above its neighbours), solid hull just above it and the foam line at it;
+          // level at the waterline row up to 65 %, never under it.
+          const luma = (x: number, y: number): number => {
+            const i = (y * info.width + x) * 4;
+            return 0.2126 * (data[i] ?? 0) + 0.7152 * (data[i + 1] ?? 0) + 0.0722 * (data[i + 2] ?? 0);
+          };
+          let previous: number | undefined;
+          for (let x = Math.round(info.width * 0.15); x <= info.width * 0.85; x += 4) {
+            const y = bottomRow(x);
+            const at = `${boat.name}.${format} at x ${x} (bottom row ${y})`;
+            expect(y, at).toBeLessThanOrEqual(boat.sprite.waterline);
+            if (x <= info.width * 0.65) expect(y, at).toBeGreaterThanOrEqual(boat.sprite.waterline - 2);
+            if (previous !== undefined) expect(Math.abs(y - previous), at).toBeLessThanOrEqual(2);
+            previous = y;
+            expect(alpha(x, y - 4), at).toBeGreaterThan(200);
+            expect(Math.max(...[0, 1, 2, 3].map((k) => luma(x, y - k))), `${at} foam`).toBeGreaterThan(170);
+          }
+        } else {
+          // Levelled: across the middle of the hull it is solid just above its waterline row, and it ends on one row under it, the horizontal cut
+          // (from 40 %: toward the stern of B the bottom curves up inside the margin kept under the waterline).
+          const lowest = new Set<number>();
+          for (let x = Math.round(info.width * 0.25); x <= info.width * 0.75; x += 10) {
+            expect(alpha(x, boat.sprite.waterline - 2), `${boat.name}.${format} solid at x ${x}`).toBeGreaterThan(200);
+            if (x >= info.width * 0.4) lowest.add(bottomRow(x));
+          }
+          expect(lowest.size, `${boat.name}.${format} lowest rows ${[...lowest].join(',')}`).toBe(1);
+          expect([...lowest][0], `${boat.name}.${format}`).toBeGreaterThan(boat.sprite.waterline);
+        }
+        expect(statSync(file).size, `${boat.name}.${format} bytes`).toBeLessThan(100 * 1024);
+      }
+    }
   });
 
   it('has every file it promises: each time of day in each width, named <phase>-<width>.<hash>.webp, at that width and the picture aspect', async () => {
