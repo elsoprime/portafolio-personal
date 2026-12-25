@@ -57,9 +57,22 @@ test('on a real full-moon night the silhouette crosses the real disc inside the 
   await page.clock.setFixedTime(FULL_MOON_UP);
   await openHero(page, '?hora=noche&clima=despejado');
   await expectCrossing(page);
-  await expect(page.locator('#escena .myth-cast .moon-voladora, #escena .full-moon')).toHaveCount(0);
+  await expect(page.locator('#escena .full-moon')).toHaveCount(0);
   await expect.poll(() => requested.length).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(async (src) => (await fetch(src)).ok, '/hero/marea/voladora-silueta.svg')).toBe(true);
+});
+
+test('the Voladora of the moon is the only figure left at night (lanchas-realistas T2, D5): no sea myth, Brujo or sky Voladora, and none of their images is requested', async ({ page }) => {
+  const removed: string[] = [];
+  page.on('request', (request) => {
+    if (/\/hero\/marea\/(brujo|voladora|pincoya|trauco|invunche|islotes)\.(avif|webp)/.test(request.url())) removed.push(request.url());
+  });
+  await openHero(page, '?hora=noche&clima=despejado&luna=llena');
+  await expect(page.locator('#hero')).toHaveAttribute('data-fx', /myth/);
+  await expectCrossing(page);
+  await expect(page.locator('#escena .myth-cast, #escena .islet, #escena [class*="myth-"]')).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  expect(removed).toEqual([]);
 });
 
 test('with ?luna=llena (development) the silhouette crosses the real disc at the apex', async ({ page }) => {

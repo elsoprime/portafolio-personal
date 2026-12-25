@@ -10,16 +10,17 @@
  * Imagenes/propuestas-volcan-corcovado/hero-volcan-dia-3842-v3.png, 3842 x 1638, exactly twice the 1921 x 819 picture; AI illustration edited by
  * the owner, D10), stored as WebP q96 (SSIM over the four houses 0.995-0.996 against the PNG, 1.3 MB instead of 11.6 MB),
  * and the owner's lab sprites (D8, S17): caleuche.webp (only for the «Explorar proyectos» hover since M6.3 S8; lancha-0/1.webp stay in the
- * source folder for their redesign but are not published), islotes.webp and
- * the five night figures brujo, voladora, pincoya, trauco and invunche (.webp, 216 x 240), and luna.webp: the full moon of the moon layer (stage B2),
+ * source folder for their redesign but are not published), the five figures brujo, voladora, pincoya, trauco and
+ * invunche (.webp, 216 x 240: since lanchas-realistas T2 only the kitchen carvings print them, src/lib/carving-illustrations.ts; the hero's night cast
+ * and its islotes.webp left the scene), and luna.webp: the full moon of the moon layer (stage B2),
  * cut from the owner's Imagenes/luna/image_b93dbaa6.png (AI illustration, D10) to its disc (920 px square at 52, 52) and stored at 512 px, WebP q95.
  * tarde and night are not stored: they are baked here from day.webp with scripts/marea/solar.frag (a headless browser
  * runs the shader once per phase, at the master's full size), so the pipeline reproduces them and the halo fix is part of the source.
  * Every published width is cut from those full-size frames (any width up to the master's can be made by adding it to WIDTHS).
  *
  * Outputs: <phase>-<width>.<hash>.webp for day, tarde, night at 960, 1921, 2560 and 3840 px wide (<hash>: the first 8 hex of the SHA-256 of
- * the file, listed in the manifest's HERO_FILES; a new picture is a new name, so next.config.ts serves them immutable); every sprite as <name>.avif at its
- * native size (never downscaled) plus the lab's own <name>.webp copied byte for byte as the fallback (CSS image-set() and <picture>).
+ * the file, listed in the manifest's HERO_FILES; a new picture is a new name, so next.config.ts serves them immutable); caleuche.avif at its
+ * native size (never downscaled), and the five kitchen prints as the lab's own <name>.webp copied byte for byte.
  * The folder is wiped first, and so are the earlier Blender layers that sat directly in public/hero/ (plate-*, front-*, windows-*).
  * The manifest also gets HERO_PLACEHOLDERS: per phase a 32 px wide WebP of the written background as a data URL (a few hundred bytes,
  * inline in the HTML, D22), painted blurred under the sharp picture until it arrives. The bake of tarde and night is not byte-stable between runs
@@ -54,14 +55,15 @@ const HASH_LENGTH = 8;
  * Detail parity with the lab (S16, S17). The backgrounds are painterly texture, and WebP q80 keeps it better than AVIF per byte: over the houses
  * it keeps 99 % of the source's Laplacian variance and gradient (AVIF q65 4:2:0 kept 91 %, AVIF q90 4:4:4 98 % at twice the bytes: day 384 KB
  * against 188 KB, and +2.2 s of mobile Slow 4G LCP). On screen at 1440 px the two are within 1 % of each other. So the backgrounds are WebP only;
- * the small sprites below stay AVIF (+ the lab's WebP) at q90, where the bytes are negligible.
+ * the small sprites below stay AVIF at q90, where the bytes are negligible.
  */
 /** Night is dark and WebP bands its shadows at q80 (SSIM over the houses 0.957), so it takes q90 (0.979, like the AVIF q65 it replaces); day and tarde are 0.983 and 0.978 at q80. */
 const WEBP_QUALITY = { day: 80, tarde: 80, night: 90 };
 /** Sprites keep their native size at the same quality: a 2x crop is indistinguishable from the lab's WebP (SSIM >= 0.998). */
 const SPRITE_AVIF = { quality: 90, effort: 6, chromaSubsampling: '4:4:4' };
 const BOATS = ['caleuche'];
-const MYTH_SPRITES = ['islotes', 'brujo', 'voladora', 'pincoya', 'trauco', 'invunche'];
+/** The figures the kitchen carvings print (src/lib/carving-illustrations.ts): published as the lab's WebP, untouched; the hero no longer shows them (T2). */
+const KITCHEN_PRINTS = ['brujo', 'voladora', 'pincoya', 'trauco', 'invunche'];
 /**
  * The moon is drawn at 2.6 % of the picture (≈ 37 px at 1440, 50 px at 1921): 256 px covers it at 2x and more. AVIF q70: 16 KB, 3 levels RMSE (q90 was 29 KB, more than the WebP).
  * Brightened here, not on screen (owner, B2 review: «Luna más clara y brillante»): gamma 1.8 lifts the disc's mean luminance from 153 to 189 of 255 and
@@ -111,17 +113,17 @@ async function writeBackground(name, image, outDir) {
   return { sizes, files };
 }
 
-/** Boats and night sprites: AVIF at native size, and the lab's WebP unchanged next to it for browsers without AVIF (the boats are AVIF only, as before). */
+/** The Caleuche: AVIF at native size. The kitchen prints: the lab's WebP copied unchanged. */
 async function writeSprites(outDir) {
   const sizes = {};
-  for (const name of [...BOATS, ...MYTH_SPRITES]) {
+  for (const name of BOATS) {
     const file = `${name}.avif`;
     await sharp(path.join(SOURCE_DIR, `${name}.webp`)).avif(SPRITE_AVIF).toFile(path.join(outDir, file));
     sizes[file] = (await stat(path.join(outDir, file))).size;
-    if (MYTH_SPRITES.includes(name)) {
-      await copyFile(path.join(SOURCE_DIR, `${name}.webp`), path.join(outDir, `${name}.webp`));
-      sizes[`${name}.webp`] = (await stat(path.join(outDir, `${name}.webp`))).size;
-    }
+  }
+  for (const name of KITCHEN_PRINTS) {
+    await copyFile(path.join(SOURCE_DIR, `${name}.webp`), path.join(outDir, `${name}.webp`));
+    sizes[`${name}.webp`] = (await stat(path.join(outDir, `${name}.webp`))).size;
   }
   const moon = sharp(path.join(SOURCE_DIR, `${MOON.name}.webp`)).resize(MOON.size).gamma(1, MOON.gamma);
   for (const [format, write] of [

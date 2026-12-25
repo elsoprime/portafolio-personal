@@ -138,7 +138,7 @@ img { max-width: 100%; }
 /*
  * Full-moon crossing (C6/C11, stage B3): rendered by hero-moon.tsx only on a full moon, inside the disc's glow, so it shares the moon's night
  * gate, place and clouds and stays off the network otherwise. The silhouette is clipped to the disc, so it reads dark only against the moon.
- * One 9 s pass (5 % of the cycle) every 3 minutes: rare next to the sky crossings (31-38 s), slow enough to read. Reduced motion hides it
+ * One 9 s pass (5 % of the cycle) every 3 minutes: rare, and slow enough to read. Reduced motion hides it
  * (a frozen silhouette would be a stain on the disc, not a crossing); pause, off-screen and a hidden tab stop it (.stage rules).
  */
 .moon .moon-crossing { inset: 0; border-radius: 50%; overflow: hidden; }
@@ -223,43 +223,6 @@ img { max-width: 100%; }
 .coast-birds { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; overflow: hidden; filter: brightness(var(--sunlight, 1)); opacity: var(--life, 1); }
 .coast-birds canvas { display: block; width: 100%; height: 100%; }
 
-/*
- * Night cast (hero-myth.tsx), from hero-lab/coast.css: the Brujo and the Voladora cross the sky, the Pincoya rises with the tide, the Trauco and the
- * Invunche stand on their islets. Hidden with display (so no image is requested by day) until the last quarter of the cycle (data-fx~='myth',
- * t > 0.75); opacity follows --myth. Positions are percentages of the picture (1921 x 819); the islets are pinned to the edges of the hero like
- * the lab's (the lab's vw calcs, here in container units and the picture's own left edge). No JavaScript animation: only CSS transforms.
- */
-.myth-cast { position: absolute; inset: 0; display: none; pointer-events: none; opacity: var(--myth, 0); }
-.hero[data-fx~='myth'] .myth-cast { display: block; }
-.myth-cast span { position: absolute; aspect-ratio: 216 / 240; background: center / contain no-repeat; filter: brightness(.76) saturate(.76) drop-shadow(0 1px 2px #07142699); }
-.myth-cast .myth-brujo { width: 3.65%; left: 53%; top: 24%; animation: crossing 38s linear -14s infinite; }
-.myth-cast .myth-voladora { width: 4.15%; left: 61%; top: 12%; animation: crossing 31s linear -18s infinite; }
-@keyframes crossing { 0% { transform: translate(-320%, 34%); opacity: 0; } 14%, 84% { opacity: 1; } 50% { transform: translate(0, -9%); } 100% { transform: translate(320%, 12%); opacity: 0; } }
-@keyframes crossing-narrow { 0% { transform: translate(-310%, 25%); opacity: 0; } 15%, 80% { opacity: 1; } 50% { transform: translate(0, -5%); } 100% { transform: translate(310%, 5%); opacity: 0; } }
-.myth-cast .myth-pincoya { width: 4.2%; bottom: 16%; left: 66%; animation: tide 4.8s ease-in-out infinite alternate; }
-@keyframes tide { to { transform: translateY(-3%); } }
-/* Each character and its shoreline share one fixed anchor: the islet is the unit (islotes.webp holds both, 100% x 200%, 3:1 box). */
-.myth-cast .islet { position: absolute; bottom: 2%; width: min(11.8%, 23cqw); aspect-ratio: 3; background: center top / 100% 200% no-repeat; }
-.myth-cast .islet-trauco { left: calc(.5cqw - var(--left) + 6px); }
-.myth-cast .islet-invunche { right: calc(var(--left) + var(--w) + 6px - 99.5cqw); background-position: center bottom; }
-.myth-cast .islet span { width: 46%; left: 27%; bottom: 20%; filter: brightness(.68) saturate(.76) drop-shadow(0 2px 2px #06121e); mask-image: linear-gradient(#000 83%, transparent 95%); -webkit-mask-image: linear-gradient(#000 83%, transparent 95%); }
-.myth-cast .islet-invunche span { bottom: 24%; }
-.myth-cast .islet::before { content: ''; position: absolute; inset: 46% 24% 26%; background: radial-gradient(ellipse, #020a13d9, transparent 70%); }
-@container (max-aspect-ratio: 13/10) {
-  .myth-cast .myth-brujo { left: 56%; top: 26%; animation-name: crossing-narrow; }
-  .myth-cast .myth-voladora { top: 16%; animation-name: crossing-narrow; }
-}
-@container (max-width: 700px) and (orientation: portrait) {
-  .myth-cast .islet { bottom: 4%; }
-  .myth-cast .myth-pincoya { left: 62%; bottom: 10%; }
-}
-/* WebP first as the fallback, AVIF through image-set() where the browser reads it (an unknown declaration is dropped and the WebP stays). */
-.myth-cast .myth-brujo { background-image: url(/hero/marea/brujo.webp); background-image: image-set(url(/hero/marea/brujo.avif) type('image/avif'), url(/hero/marea/brujo.webp) type('image/webp')); }
-.myth-cast .myth-voladora { background-image: url(/hero/marea/voladora.webp); background-image: image-set(url(/hero/marea/voladora.avif) type('image/avif'), url(/hero/marea/voladora.webp) type('image/webp')); }
-.myth-cast .myth-pincoya { background-image: url(/hero/marea/pincoya.webp); background-image: image-set(url(/hero/marea/pincoya.avif) type('image/avif'), url(/hero/marea/pincoya.webp) type('image/webp')); }
-.myth-cast .myth-trauco { background-image: url(/hero/marea/trauco.webp); background-image: image-set(url(/hero/marea/trauco.avif) type('image/avif'), url(/hero/marea/trauco.webp) type('image/webp')); }
-.myth-cast .myth-invunche { background-image: url(/hero/marea/invunche.webp); background-image: image-set(url(/hero/marea/invunche.avif) type('image/avif'), url(/hero/marea/invunche.webp) type('image/webp')); }
-.myth-cast .islet { background-image: url(/hero/marea/islotes.webp); background-image: image-set(url(/hero/marea/islotes.avif) type('image/avif'), url(/hero/marea/islotes.webp) type('image/webp')); }
 .hero-scrim { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: linear-gradient(90deg, color-mix(in srgb, var(--bg) 82%, transparent) 0%, color-mix(in srgb, var(--bg) 50%, transparent) 36%, transparent 56%); mask-image: linear-gradient(to bottom, black 0%, black 50%, transparent 62%); -webkit-mask-image: linear-gradient(to bottom, black 0%, black 50%, transparent 62%); }
 /* Above the house hotspots (.labels, z-index 6) where a house box reaches the copy: only the copy's links and buttons take the pointer, the text lets it through to the house. */
 .hero-fade { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
@@ -438,7 +401,7 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
 .hud-time input { width: 100%; accent-color: var(--accent); }
 .ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
 .hud-actions { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
-/* D19: on desktop the HUD is a compact panel (about the lab's: under 100px) centred at the bottom, so the islets, the Pincoya and both launches stay in view.
+/* D19: on desktop the HUD is a compact panel (about the lab's: under 100px) centred at the bottom.
    Row 1: one status line (place, time, weather) + the actions. Row 2: the scene slider. The coordinates, the visitor time and the two notes stay on
    phones; on desktop the credits and the Open-Meteo attribution are in the site footer. */
 @media (min-width: 901px) {
