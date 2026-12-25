@@ -209,8 +209,8 @@ test.describe('shooting stars', () => {
     expect(layers.clouds, 'before the clouds').toBeGreaterThan(layers.meteors);
     expect(layers.zMeteors).toBeGreaterThanOrEqual(layers.zWater);
     expect(layers.zMeteors).toBeLessThan(layers.zClouds);
-    // Outside the night cast (its animations are counted in hero-myth.spec.ts) and outside the paused scene layers.
-    expect(await meteors(page).evaluate((el) => el.closest('.myth-cast, .fx') === null)).toBe(true);
+    // Outside the paused scene layers.
+    expect(await meteors(page).evaluate((el) => el.closest('.fx') === null)).toBe(true);
   });
 
   test('with reduced motion they are out of the layout and nothing of them animates', async ({ page }) => {

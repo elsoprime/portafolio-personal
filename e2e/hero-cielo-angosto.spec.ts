@@ -18,7 +18,7 @@ const overlaps = (a: Box, b: Box): boolean => a.left < b.right && b.left < a.rig
 
 const disc = (page: Page) => page.locator('#escena .moon-glow');
 const streaks = (page: Page) => page.locator('#escena .meteors i');
-const HIDE_OVERLAYS = '#escena .myth-cast, #escena .fx { visibility: hidden !important; }';
+const HIDE_OVERLAYS = '#escena .fx { visibility: hidden !important; }';
 
 /** What is drawn of the copy and around it: the copy's blocks, its lines of text and its controls (text that is only an accessible name, clipped to 1 px, is not drawn), the HUD and the picture box. */
 const frame = (page: Page) =>

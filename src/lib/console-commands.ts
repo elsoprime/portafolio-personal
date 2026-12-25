@@ -63,14 +63,11 @@ export function findProjects(argument: string, projects: readonly ConsoleProject
   return projects.filter((project) => `-${project.slug}`.includes(`-${wanted}`));
 }
 
-/** The night cast of the scene (S17, hero-lab): all of it shows in the last quarter of the cycle. The Caleuche left the hero in M6.3 (S8). */
-const MYTHS: readonly string[] = [
-  '• Brujo           · brujo chilote que cruza el cielo con su macuñ encendido',
-  '• Voladora        · cruza el cielo frente a la luna',
-  '• Pincoya         · espíritu del mar; acompaña el oleaje junto al muelle',
-  '• Trauco          · duende del bosque; inmóvil en su islote',
-  '• Invunche        · guardián de los brujos; inmóvil en su islote',
-];
+/**
+ * The night figures of the scene: only the Voladora, crossing the full moon, is left (lanchas-realistas T2, D6: the Brujo, the sky Voladora,
+ * the Pincoya, the Trauco and the Invunche left the hero). The Caleuche left it in M6.3 (S8).
+ */
+const MYTHS: readonly string[] = ['• Voladora        · cruza el cielo frente a la luna'];
 
 function help(context: ConsoleContext): ConsoleResult {
   const slugs = context.projects.map((project) => project.slug).join(', ');
@@ -133,7 +130,7 @@ function ubicacion(context: ConsoleContext): ConsoleResult {
 
 function mitos(context: ConsoleContext): ConsoleResult {
   const lines = [line('Leyendas de la noche chilota:', 'ok'), ...MYTHS.map((text) => line(text))];
-  if (!context.night) lines.push(line('Ahora no es de noche: solo aparecen al final de la noche. Mueve la hora de la escena hacia la noche para verlos.', 'dim'));
+  if (!context.night) lines.push(line('Ahora no es de noche: solo aparece al final de la noche. Mueve la hora de la escena hacia la noche para verla.', 'dim'));
   return done(lines);
 }
 
