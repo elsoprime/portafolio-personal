@@ -25,6 +25,11 @@ const nextConfig: NextConfig = {
         source: "/hero/marea/:file((?:day|tarde|night)-\\d+\\.[0-9a-f]{8}\\.webp)",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
+      // The kitchen walls and their tiles are named the same way (scripts/kitchen-assets.mjs: <name>.<hash>.avif|webp).
+      {
+        source: "/interior/cocina/:file(.+\\.[0-9a-f]{8}\\.(?:avif|webp))",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
   images: {

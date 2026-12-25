@@ -4,7 +4,6 @@ import {
   PITCH_MAX,
   PITCH_MIN,
   VIEW_AT,
-  YAW_LIMIT,
   clampCamera,
   destinationsFor,
   directionLabel,
@@ -13,70 +12,104 @@ import {
   glideCamera,
   glideDuration,
   keyTurn,
+  normalizeYaw,
   turnCamera,
-  zoneOf,
+  turnDistance,
   zoneLabel,
+  zoneOf,
 } from './kitchen-camera';
 
 /**
- * The camera of the first-person kitchen (M7, prototype cocina-pala.html): a fixed point of view that only looks around.
- * Pure geometry: yaw/pitch in degrees, three views (left wall, window, right wall) and the glide between them.
+ * The camera of the first-person kitchen (M7, cocina definitiva): a fixed point of view that only looks around the four
+ * painted walls (window, left, right and exit). Pure geometry: yaw/pitch in degrees; the yaw goes all the way round.
  */
 
 describe('the views and the limits', () => {
-  it('looks at the window at the start, and the three views are the prototype ones', () => {
-    expect(CAMERA_START).toEqual({ yaw: -3, pitch: 0 });
-    expect(VIEW_AT).toEqual({ left: -86, center: -3, right: 87 });
-    expect([YAW_LIMIT, PITCH_MIN, PITCH_MAX]).toEqual([105, -8, 9]);
+  it('looks straight at the window at the start; the four views face the four walls', () => {
+    expect(CAMERA_START).toEqual({ yaw: 0, pitch: 0 });
+    expect(VIEW_AT).toEqual({ left: -90, center: 0, right: 90, exit: 180 });
+    expect([PITCH_MIN, PITCH_MAX]).toEqual([-8, 9]);
+  });
+});
+
+describe('normalizeYaw', () => {
+  it('keeps the yaw in (-180, 180]: the exit wall is 180 whichever way the visitor came', () => {
+    expect(normalizeYaw(0)).toBe(0);
+    expect(normalizeYaw(180)).toBe(180);
+    expect(normalizeYaw(-180)).toBe(180);
+    expect(normalizeYaw(184)).toBe(-176);
+    expect(normalizeYaw(-184)).toBe(176);
+    expect(normalizeYaw(450)).toBe(90);
+    expect(normalizeYaw(-90)).toBe(-90);
   });
 });
 
 describe('clampCamera / turnCamera', () => {
-  it('keeps yaw within ±105° and pitch within -8°…9°', () => {
-    expect(clampCamera({ yaw: 500, pitch: 90 })).toEqual({ yaw: 105, pitch: 9 });
-    expect(clampCamera({ yaw: -500, pitch: -90 })).toEqual({ yaw: -105, pitch: -8 });
+  it('keeps pitch within -8°…9° and leaves the yaw to wrap', () => {
+    expect(clampCamera({ yaw: 500, pitch: 90 })).toEqual({ yaw: 140, pitch: 9 });
+    expect(clampCamera({ yaw: -40, pitch: -90 })).toEqual({ yaw: -40, pitch: -8 });
     expect(clampCamera({ yaw: 12, pitch: 3 })).toEqual({ yaw: 12, pitch: 3 });
   });
 
-  it('adds the turn to the camera and clamps the result, without touching the input', () => {
-    const camera = { yaw: 100, pitch: 8 };
-    expect(turnCamera(camera, 10, 5)).toEqual({ yaw: 105, pitch: 9 });
+  it('adds the turn to the camera, wraps the yaw and clamps the pitch, without touching the input', () => {
+    const camera = { yaw: 178, pitch: 8 };
+    expect(turnCamera(camera, 4, 5)).toEqual({ yaw: -178, pitch: 9 });
     expect(turnCamera({ yaw: 0, pitch: 0 }, -4, -2)).toEqual({ yaw: -4, pitch: -2 });
-    expect(camera).toEqual({ yaw: 100, pitch: 8 });
+    expect(camera).toEqual({ yaw: 178, pitch: 8 });
   });
 });
 
 describe('zoneOf / directionLabel', () => {
-  it('is left under -47°, right over 47° and the window in between (the edges belong to the window)', () => {
-    expect(zoneOf(-86)).toBe('left');
-    expect(zoneOf(-47.1)).toBe('left');
-    expect(zoneOf(-47)).toBe('center');
-    expect(zoneOf(-3)).toBe('center');
-    expect(zoneOf(47)).toBe('center');
-    expect(zoneOf(47.1)).toBe('right');
-    expect(zoneOf(87)).toBe('right');
+  it('is the wall the view is closest to; the corners belong to the walls on their side of ±45° and ±135°', () => {
+    expect(zoneOf(0)).toBe('center');
+    expect(zoneOf(45)).toBe('center');
+    expect(zoneOf(45.1)).toBe('right');
+    expect(zoneOf(90)).toBe('right');
+    expect(zoneOf(135)).toBe('right');
+    expect(zoneOf(135.1)).toBe('exit');
+    expect(zoneOf(180)).toBe('exit');
+    expect(zoneOf(-135.1)).toBe('exit');
+    expect(zoneOf(-135)).toBe('left');
+    expect(zoneOf(-90)).toBe('left');
+    expect(zoneOf(-45.1)).toBe('left');
+    expect(zoneOf(-45)).toBe('center');
   });
 
-  it('names where the visitor is looking, with the prototype thresholds', () => {
-    expect(directionLabel(-86)).toBe('Pared izquierda · tallas');
-    expect(directionLabel(-50)).toBe('Esquina · fogón');
-    expect(directionLabel(-3)).toBe('Frente · ventana');
-    expect(directionLabel(50)).toBe('Esquina · alacena');
-    expect(directionLabel(87)).toBe('Pared derecha · puerta');
+  it('names where the visitor is looking', () => {
+    expect(directionLabel(0)).toBe('Frente · ventana');
+    expect(directionLabel(-90)).toBe('Pared izquierda · tallas');
+    expect(directionLabel(90)).toBe('Pared derecha · telar');
+    expect(directionLabel(180)).toBe('Salida · puerta');
+    expect(directionLabel(-178)).toBe('Salida · puerta');
+    expect(directionLabel(45)).toBe('Esquina');
+    expect(directionLabel(-135)).toBe('Esquina');
   });
 });
 
 describe('destinationsFor / zoneLabel', () => {
-  it('offers the left and right destinations from the window, only the way back from a wall', () => {
+  it('goes round: from every wall there is a way to the left and a way to the right', () => {
     expect(destinationsFor('center')).toEqual(['left', 'right']);
-    expect(destinationsFor('left')).toEqual([null, 'center']);
-    expect(destinationsFor('right')).toEqual(['center', null]);
+    expect(destinationsFor('right')).toEqual(['center', 'exit']);
+    expect(destinationsFor('exit')).toEqual(['right', 'left']);
+    expect(destinationsFor('left')).toEqual(['exit', 'center']);
   });
 
-  it('labels each destination with the prototype text', () => {
+  it('labels each destination', () => {
     expect(zoneLabel('left')).toBe('Ver las tallas');
     expect(zoneLabel('center')).toBe('Volver a la ventana');
-    expect(zoneLabel('right')).toBe('Ver puerta');
+    expect(zoneLabel('right')).toBe('Ver el telar');
+    expect(zoneLabel('exit')).toBe('Ver la puerta');
+  });
+});
+
+describe('turnDistance', () => {
+  it('is the shortest signed turn to a view, going round the back when that is shorter', () => {
+    expect(turnDistance(0, 'right')).toBe(90);
+    expect(turnDistance(0, 'left')).toBe(-90);
+    expect(turnDistance(170, 'left')).toBe(100);
+    expect(turnDistance(-170, 'right')).toBe(-100);
+    expect(turnDistance(90, 'exit')).toBe(90);
+    expect(turnDistance(-90, 'exit')).toBe(-90);
   });
 });
 
@@ -94,23 +127,30 @@ describe('glideDuration', () => {
 });
 
 describe('glideCamera', () => {
-  const from = { yaw: -3, pitch: 6 };
+  const from = { yaw: 0, pitch: 6 };
 
   it('starts where the camera is and lands exactly on the view with the head level', () => {
     expect(glideCamera(from, 'left', 0)).toEqual(from);
-    expect(glideCamera(from, 'left', 1)).toEqual({ yaw: -86, pitch: 0 });
-    expect(glideCamera(from, 'right', 1)).toEqual({ yaw: 87, pitch: 0 });
+    expect(glideCamera(from, 'left', 1)).toEqual({ yaw: -90, pitch: 0 });
+    expect(glideCamera(from, 'right', 1)).toEqual({ yaw: 90, pitch: 0 });
+    expect(glideCamera({ yaw: 90, pitch: 0 }, 'exit', 1)).toEqual({ yaw: 180, pitch: 0 });
   });
 
   it('eases with a smoothstep: slow at the ends, half way at the middle', () => {
     const middle = glideCamera(from, 'right', 0.5);
-    expect(middle.yaw).toBeCloseTo(-3 + (87 + 3) / 2);
+    expect(middle.yaw).toBeCloseTo(45);
     expect(middle.pitch).toBeCloseTo(3);
-    expect(glideCamera(from, 'right', 0.1).yaw).toBeLessThan(-3 + 90 * 0.1);
+    expect(glideCamera(from, 'right', 0.1).yaw).toBeLessThan(9);
+  });
+
+  it('takes the short way round: from the left wall to the exit the yaw runs through -135, not through the window', () => {
+    const middle = glideCamera({ yaw: -90, pitch: 0 }, 'exit', 0.5);
+    expect(middle.yaw).toBeCloseTo(-135);
+    expect(glideCamera({ yaw: -90, pitch: 0 }, 'exit', 1).yaw).toBe(180);
   });
 
   it('clamps the progress to 0…1', () => {
-    expect(glideCamera(from, 'left', 7)).toEqual({ yaw: -86, pitch: 0 });
+    expect(glideCamera(from, 'left', 7)).toEqual({ yaw: -90, pitch: 0 });
     expect(glideCamera(from, 'left', -2)).toEqual(from);
   });
 });

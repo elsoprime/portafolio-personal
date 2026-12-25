@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:prod": "next build && playwright test -c playwright.prod.config.ts",
-    "hero:assets": "node scripts/hero-assets.mjs"
+    "hero:assets": "node scripts/hero-assets.mjs",
+    "kitchen:assets": "node scripts/kitchen-assets.mjs"
   },
   "dependencies": {
     "next": "16.5.3",

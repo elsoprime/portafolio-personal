@@ -6,8 +6,9 @@ const baseURL = 'http://127.0.0.1:3000';
 
 export default defineConfig({
   testDir: 'e2e',
-  // Needs a production build with Strapi unreachable: it runs with playwright.prod.config.ts (`npm run test:e2e:prod`).
-  testIgnore: 'error-page.spec.ts',
+  // Production-only specs (the error page needs Strapi unreachable; the long-task check is about the build, not `next dev`):
+  // they run with playwright.prod.config.ts (`npm run test:e2e:prod`).
+  testIgnore: ['error-page.spec.ts', 'kitchen-long-task.spec.ts'],
   fullyParallel: true,
   reporter: 'list',
   use: { baseURL, channel: 'msedge' },

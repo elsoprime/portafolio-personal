@@ -1,18 +1,17 @@
 /**
  * The camera of the first-person kitchen (M7, port of the owner-approved prototype `cocina-pala.html`): a fixed point of
  * view that only looks around. Yaw and pitch are in degrees; the room is a CSS 3D box drawn around the camera. Pure
- * geometry, so the limits, the three views and the glide between them are unit-tested; the component only writes the
+ * geometry, so the limits, the four walls and the glide between them are unit-tested; the component only writes the
  * numbers into a CSS transform.
  */
 
 export type Camera = { yaw: number; pitch: number };
-export type KitchenZone = 'left' | 'center' | 'right';
+export type KitchenZone = 'left' | 'center' | 'right' | 'exit';
 
-/** Looks at the window: the plate straight ahead, a little to the left, as in the prototype. */
-export const CAMERA_START: Camera = { yaw: -3, pitch: 0 };
-/** Yaw that frames each view: the left wall (tallas), the window and the right wall (door). */
-export const VIEW_AT: Record<KitchenZone, number> = { left: -86, center: -3, right: 87 };
-export const YAW_LIMIT = 105;
+/** Looks straight at the window (the front wall). */
+export const CAMERA_START: Camera = { yaw: 0, pitch: 0 };
+/** Yaw that faces each wall: the left wall (tallas), the window (front), the right wall (telar) and the exit wall (puerta). The yaw goes all the way round. */
+export const VIEW_AT: Record<KitchenZone, number> = { left: -90, center: 0, right: 90, exit: 180 };
 export const PITCH_MIN = -8;
 export const PITCH_MAX = 9;
 /** Half of the horizontal field of view, degrees. */
@@ -20,37 +19,74 @@ const HALF_VIEW = 38;
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
-export function clampCamera(camera: Camera): Camera {
-  return { yaw: clamp(camera.yaw, -YAW_LIMIT, YAW_LIMIT), pitch: clamp(camera.pitch, PITCH_MIN, PITCH_MAX) };
+/** The yaw in (-180, 180]: the exit wall is 180 whichever way the visitor came to it. */
+export function normalizeYaw(yaw: number): number {
+  const wrapped = ((((yaw + 180) % 360) + 360) % 360) - 180;
+  return wrapped === -180 ? 180 : wrapped;
 }
 
-/** The camera after turning by the given degrees (yaw, pitch), kept within the limits. */
+/** The yaw goes all the way round (the room is a box with four walls); only the pitch has limits. */
+export function clampCamera(camera: Camera): Camera {
+  return { yaw: normalizeYaw(camera.yaw), pitch: clamp(camera.pitch, PITCH_MIN, PITCH_MAX) };
+}
+
+/** The camera after turning by the given degrees (yaw, pitch). */
 export function turnCamera(camera: Camera, yaw: number, pitch: number): Camera {
   return clampCamera({ yaw: camera.yaw + yaw, pitch: camera.pitch + pitch });
 }
 
-/** Which of the three views the camera is closest to: the buttons offer destinations by zone. */
+/** Which of the four walls the camera is closest to: the buttons offer destinations by zone. */
 export function zoneOf(yaw: number): KitchenZone {
-  return yaw < -47 ? 'left' : yaw > 47 ? 'right' : 'center';
+  const at = normalizeYaw(yaw);
+  if (at > 135 || at < -135) return 'exit';
+  if (at > 45) return 'right';
+  if (at < -45 && at >= -135) return 'left';
+  return 'center';
 }
 
 /** Where the visitor is looking, in words (the small caption over the room). */
 export function directionLabel(yaw: number): string {
-  if (yaw < -70) return 'Pared izquierda · tallas';
-  if (yaw < -32) return 'Esquina · fogón';
-  if (yaw > 70) return 'Pared derecha · puerta';
-  if (yaw > 32) return 'Esquina · alacena';
-  return 'Frente · ventana';
+  const at = normalizeYaw(yaw);
+  const wall = (center: number): boolean => Math.abs(normalizeYaw(at - center)) < 32;
+  if (wall(VIEW_AT.center)) return 'Frente · ventana';
+  if (wall(VIEW_AT.left)) return 'Pared izquierda · tallas';
+  if (wall(VIEW_AT.right)) return 'Pared derecha · telar';
+  if (wall(VIEW_AT.exit)) return 'Salida · puerta';
+  return 'Esquina';
 }
 
 /** The text of the turn button that goes to this view. */
 export function zoneLabel(zone: KitchenZone): string {
-  return zone === 'left' ? 'Ver las tallas' : zone === 'center' ? 'Volver a la ventana' : 'Ver puerta';
+  switch (zone) {
+    case 'left':
+      return 'Ver las tallas';
+    case 'center':
+      return 'Volver a la ventana';
+    case 'right':
+      return 'Ver el telar';
+    case 'exit':
+      return 'Ver la puerta';
+  }
 }
 
-/** The destinations of the left and the right turn button: null hides the button (there is nothing further that way). */
-export function destinationsFor(zone: KitchenZone): [KitchenZone | null, KitchenZone | null] {
-  return zone === 'left' ? [null, 'center'] : zone === 'right' ? ['center', null] : ['left', 'right'];
+/** The destinations of the left and the right turn button (turning left lowers the yaw): the room is a ring, so both always exist. */
+export function destinationsFor(zone: KitchenZone): [KitchenZone, KitchenZone] {
+  switch (zone) {
+    case 'center':
+      return ['left', 'right'];
+    case 'right':
+      return ['center', 'exit'];
+    case 'exit':
+      return ['right', 'left'];
+    case 'left':
+      return ['exit', 'center'];
+  }
+}
+
+/** The shortest signed turn (degrees) from a yaw to a view, going round the back when that is shorter. */
+export function turnDistance(yaw: number, to: KitchenZone): number {
+  const delta = normalizeYaw(VIEW_AT[to] - yaw);
+  return delta === 180 && VIEW_AT[to] !== 180 ? -180 : delta;
 }
 
 /** Milliseconds of a glide over `distance` degrees: 8.5 ms per degree between 340 and 830; instant with reduced motion. */
@@ -62,7 +98,7 @@ export function glideDuration(distance: number, reducedMotion: boolean): number 
 export function glideCamera(from: Camera, to: KitchenZone, progress: number): Camera {
   const t = clamp(progress, 0, 1);
   const eased = t * t * (3 - 2 * t);
-  return { yaw: from.yaw + (VIEW_AT[to] - from.yaw) * eased, pitch: from.pitch * (1 - eased) };
+  return { yaw: t === 1 ? VIEW_AT[to] : normalizeYaw(from.yaw + turnDistance(from.yaw, to) * eased), pitch: from.pitch * (1 - eased) };
 }
 
 /** Degrees of turn of an arrow key (yaw, pitch), or null for any other key. */

@@ -1,180 +1,163 @@
-import { Fragment, type CSSProperties, type ReactNode } from 'react';
-import { DECORATIVE_PRINTS } from '@/lib/carving-illustrations';
-import { PLATE_HEIGHT, PLATE_WIDTH, WALL_HEIGHT, WALL_WIDTH, type KitchenTextures } from '@/lib/kitchen-textures';
+import type { CSSProperties, ReactNode, Ref } from 'react';
+import {
+  KITCHEN_SIZES,
+  caleucheLayer,
+  ceilingFill,
+  faceFallback,
+  faceSrcSet,
+  floorFill,
+  frameLayers,
+  windowFallback,
+  windowSizes,
+  windowSrcSet,
+  type TileFill,
+} from '@/lib/kitchen-pictures';
+import { KITCHEN_WINDOW, type KitchenFaceName, type KitchenRect } from '@/lib/kitchen-walls';
 
 /**
- * The box of the first-person kitchen (M7): the planes of the room, laid out as in the owner-approved prototype
- * `cocina-pala.html`. Every plane is an empty `div` (decoration, no content) positioned in a 3D space whose origin is
- * the camera; the camera turns the whole box. Distances are room units (px at the camera's focal length). The front
- * wall is the plate itself; the side walls, floor, ceiling and the details are canvas textures cut from that plate.
- * `wall` is placed on the left wall (the shelf with the carvings).
+ * The box of the first-person kitchen: four painted walls (`<picture>`, AVIF then WebP, srcset by width) around the camera,
+ * a ceiling and a floor from tiles, the window view on a layer of its own behind the front wall (D2) and a thin wooden post on
+ * each vertical edge. No canvas: the room is HTML + CSS 3D. Distances are room units (px at the camera's focal length): every wall is
+ * 16:9 and stands `DEPTH` away from the camera, which sits in the middle of the box.
  */
 
-/** Where a plane or surface sits: translation, then a turn about Y and about X. */
-type At = { x?: number; y?: number; z?: number; ry?: number; rx?: number };
+export const BOX_WIDTH = 1680;
+export const BOX_HEIGHT = 945;
+const DEPTH = BOX_WIDTH / 2;
+/** Section of a corner post: the wood the walls end in. */
+const POST = 46;
+/** The window view sits this far behind the front wall. */
+const WINDOW_BEHIND = 2;
 
-const transformOf = ({ x = 0, y = 0, z = 0, ry = 0, rx = 0 }: At): string => `translate3d(${x}px,${y}px,${z}px) rotateY(${ry}deg) rotateX(${rx}deg)`;
+/** Where each wall stands: a turn about Y moves the wall (that is `translateZ(-DEPTH)` of the front) to its side of the box. */
+const WALLS: Readonly<Record<KitchenFaceName, number>> = { frente: 0, derecha: -90, salida: 180, izquierda: 90 };
 
-/** An image fills the plane as a background; anything else is a CSS background (gradient or colour). */
-const fillStyle = (fill: string): CSSProperties => (fill.startsWith('blob:') || fill.startsWith('data:') || fill.startsWith('/') ? { backgroundImage: `url("${fill}")` } : { background: fill });
+/** A `top/left/width/height` in % of the wall: the measured zones of the manifest are in these units. */
+export const inFace = (rect: KitchenRect): CSSProperties => ({ left: `${rect.x}%`, top: `${rect.y}%`, width: `${rect.w}%`, height: `${rect.h}%` });
 
-export function Surface({ at, children }: { at: At; children?: ReactNode }) {
+/** `<picture>` with an AVIF and a WebP source: the browser takes the first it can decode. */
+function Sources({ avif, webp, sizes }: { avif: string; webp: string; sizes: string }) {
   return (
-    <div className='kroom-surface' style={{ transform: transformOf(at) }}>
-      {children}
+    <>
+      <source type='image/avif' srcSet={avif} sizes={sizes} />
+      <source type='image/webp' srcSet={webp} sizes={sizes} />
+    </>
+  );
+}
+
+function WallPicture({ name, priority, imageRef }: { name: KitchenFaceName; priority: 'high' | 'low'; imageRef?: Ref<HTMLImageElement> }) {
+  const fallback = faceFallback(name);
+  return (
+    <picture>
+      <Sources avif={faceSrcSet(name, 'avif')} webp={faceSrcSet(name, 'webp')} sizes={KITCHEN_SIZES} />
+      {/* Decorative: the wall is the room itself, its content is in the layers. */}
+      <img ref={imageRef} className='kwall-image' src={fallback.src} width={fallback.width} height={fallback.height} alt='' draggable={false} loading='eager' decoding='async' fetchPriority={priority} />
+    </picture>
+  );
+}
+
+/** The two posts of a wall: planes of wood standing `POST` in front of each vertical edge, so the neighbouring wall's seam hides behind them. */
+function Posts() {
+  return (
+    <>
+      <span className='kpost' data-edge='left' aria-hidden='true' style={{ width: POST, transform: `translateZ(${POST}px)` }} />
+      <span className='kpost' data-edge='right' aria-hidden='true' style={{ width: POST, transform: `translateZ(${POST}px)` }} />
+    </>
+  );
+}
+
+/** The blur of a wall is painted under its picture until it decodes; the front has none: its window panes are transparent (the view is behind them) and the room's own background is the front's blur. */
+function Wall({ name, priority, imageRef, behind, children }: { name: KitchenFaceName; priority: 'high' | 'low'; imageRef?: Ref<HTMLImageElement>; behind?: ReactNode; children?: ReactNode }) {
+  return (
+    <div
+      className='kwall'
+      data-wall={name}
+      style={{ width: BOX_WIDTH, height: BOX_HEIGHT, marginLeft: -BOX_WIDTH / 2, marginTop: -BOX_HEIGHT / 2, transform: `rotateY(${WALLS[name]}deg) translateZ(${-DEPTH}px)`, ...(name === 'frente' ? {} : { backgroundImage: `url("${faceFallback(name).blur}")` }) }}
+    >
+      {behind}
+      {/* One flat plane: the picture and its layers paint in document order (the 3D context is the wall's). */}
+      <div className='kwall-flat'>
+        <WallPicture name={name} priority={priority} imageRef={imageRef} />
+        {children}
+      </div>
+      <Posts />
     </div>
   );
 }
 
-export function Face({ w, h, fill, style, print }: { w: number; h: number; fill: string; style?: CSSProperties; print?: string }) {
-  // A print is decoration only: an empty, aria-hidden plane (no button, no tab stop, no accessible name).
-  return <div className='kroom-plane' style={{ width: w, height: h, ...fillStyle(fill), ...style }} data-print={print} aria-hidden={print ? 'true' : undefined} />;
-}
-
-/** A face on its own surface: the usual way to put a flat piece somewhere in the room. */
-export function Plane({ at, w, h, fill, style, print }: { at: At; w: number; h: number; fill: string; style?: CSSProperties; print?: string }) {
+/** The day view of the window (D2): a layer of its own behind the glass of the front wall, at its measured place. */
+function WindowView({ imageRef }: { imageRef?: Ref<HTMLImageElement> }) {
+  const fallback = windowFallback();
   return (
-    <Surface at={at}>
-      <Face w={w} h={h} fill={fill} style={style} print={print} />
-    </Surface>
+    <div className='kwindow' data-layer='window-view' aria-hidden='true' style={{ ...inFace(KITCHEN_WINDOW.rect), transform: `translateZ(-${WINDOW_BEHIND}px)` }}>
+      <picture>
+        <Sources avif={windowSrcSet('avif')} webp={windowSrcSet('webp')} sizes={windowSizes()} />
+        <img ref={imageRef} className='kwall-image' src={fallback.src} width={fallback.width} height={fallback.height} alt='' draggable={false} loading='eager' decoding='async' fetchPriority='high' />
+      </picture>
+    </div>
   );
 }
 
-/** The returns of a corner: the painted profile of the front wall carried onto the side wall, with the post and the shelf ends. */
-function CornerParts({ side, t }: { side: 'left' | 'right'; t: KitchenTextures }) {
-  const right = side === 'right';
-  const near = right ? -934 : 934;
-  const sign = right ? -1 : 1;
-  // `from` is the distance from the front corner into the side wall.
-  const detail = (from: number, y: number, z: number, w: number, h: number, fill: string, style?: CSSProperties) => (
-    <Plane at={{ x: near - sign * from, y, z }} w={w} h={h} fill={fill} style={style} />
-  );
+/** What hangs in the seven frames of the left wall: the three myth prints (decoration) and the four photos of Chiloé (images with their text). */
+function Frames() {
   return (
     <>
-      <Plane at={{ z: 7 }} w={WALL_WIDTH} h={WALL_HEIGHT} fill={right ? t.cornerRight : t.cornerLeft} />
-      {right ? (
-        <>
-          {/* The bookcase's side gable, with the four board edges carried onto it. */}
-          <Plane at={{ x: near + 57, y: -55, z: 12 }} w={48} h={592} fill={t.upright} style={{ boxShadow: 'inset -5px 0 8px #351c11aa' }} />
-          {(
-            [
-              [-344, 85],
-              [-109, 80],
-              [43, 78],
-              [238, 80],
-            ] as const
-          ).map(([y, w]) => (
-            <Fragment key={y}>{detail(w * 0.45 - 7, y, 21, w, 13, t.cornerBeam)}</Fragment>
-          ))}
-          {detail(85, -53, 17, 13, 595, t.upright)}
-        </>
-      ) : (
-        <>
-          {/* The corner post stops above the hearth rather than slicing through the firewood basket. */}
-          {detail(13, -290, 13, 22, 350, t.upright)}
-          {detail(63, -360, 12, 129, 16, t.cornerBeam, { filter: 'brightness(.72)' })}
-        </>
-      )}
+      {frameLayers().map((layer) => (
+        <picture key={layer.id} className='kframe' data-kind={layer.kind} data-frame={layer.id} style={inFace(layer.rect)}>
+          <source type='image/avif' srcSet={layer.avif} />
+          <source type='image/webp' srcSet={layer.webp} />
+          <img src={layer.webp} width={layer.width} height={layer.height} alt={layer.alt} draggable={false} loading='eager' decoding='async' fetchPriority='low' />
+        </picture>
+      ))}
     </>
   );
 }
 
-/** A shelf board seen from the room: top, underside, front edge, both ends and two brackets, with a soft shade under it. */
-function Plank({ center, y, w, d, t }: { center: number; y: number; w: number; d: number; t: KitchenTextures }) {
+/** The Caleuche in its bottle on the top shelf (T3): decoration with a text (not a button), a soft shadow under the stand so it sits on the plank. */
+function Caleuche() {
+  const layer = caleucheLayer();
   return (
-    <>
-      <Plane at={{ x: center, y: y - 1, z: d / 2, rx: 90 }} w={w} h={d} fill={t.shelfTop} />
-      <Plane at={{ x: center, y: y + 9, z: d / 2, rx: -90 }} w={w} h={d} fill='#462c1b' />
-      <Plane at={{ x: center, y: y + 4, z: d }} w={w} h={13} fill={t.board} />
-      <Plane at={{ x: center - w / 2, y: y + 4, z: d / 2, ry: -90 }} w={d} h={13} fill={t.darkwood} />
-      <Plane at={{ x: center + w / 2, y: y + 4, z: d / 2, ry: 90 }} w={d} h={13} fill={t.darkwood} />
-      {[center - w * 0.37, center + w * 0.37].map((x) => (
-        <Surface key={x} at={{ x, y: y + 32, z: 33, ry: 90 }}>
-          <Face w={76} h={57} fill={t.darkwood} style={{ clipPath: 'polygon(0 0,100% 0,100% 100%)', backfaceVisibility: 'visible' }} />
-        </Surface>
-      ))}
-      <Plane at={{ x: center, y: y + 38, z: 1 }} w={w} h={70} fill='linear-gradient(#170805a8,transparent)' />
-    </>
+    <div className='kcaleuche' data-layer='caleuche' style={inFace(layer.box)}>
+      <span className='kcaleuche-shadow' aria-hidden='true' />
+      <picture>
+        <source type='image/avif' srcSet={layer.avifSrcSet} sizes={layer.sizes} />
+        <source type='image/webp' srcSet={layer.webpSrcSet} sizes={layer.sizes} />
+        <img src={layer.src} width={layer.width} height={layer.height} alt={layer.alt} draggable={false} loading='eager' decoding='async' fetchPriority='low' />
+      </picture>
+    </div>
   );
 }
 
-/** The right wall: the door with its posts, hinges and handle, the utensil rail, the little shelf with the basket. */
-function RightWall({ t }: { t: KitchenTextures }) {
-  const doorX = 125;
-  const rail = -456;
-  const shelf = { x: -445, y: 192 };
-  const utensil = (src: string, box: readonly [number, number], x: number, h: number, key: string) => (
-    <Plane key={key} at={{ x, y: -153 + h / 2, z: 30 }} w={(box[0] / box[1]) * h} h={h} fill={src} style={{ filter: 'drop-shadow(4px 5px 2px #1b100a88)' }} />
-  );
-  return (
-    <Surface at={{ x: 835.5, z: 125, ry: -90 }}>
-      <Face w={WALL_WIDTH} h={WALL_HEIGHT} fill={t.woodRight} />
-      <CornerParts side='right' t={t} />
-      <Plane at={{ y: -423, z: 3 }} w={1891} h={26} fill={t.beam} />
-      <Plane at={{ y: 425, z: 3 }} w={1891} h={23} fill={t.beam} />
-      {/* Door. */}
-      <Plane at={{ x: doorX, y: 72, z: 5 }} w={468} h={800} fill='#1c120e' />
-      <Plane at={{ x: doorX, y: 81, z: 8 }} w={405} h={780} fill={t.door} />
-      {[-1, 1].map((side) => (
-        <Plane key={side} at={{ x: doorX + side * 218, y: 69, z: 16 }} w={24} h={802} fill={t.doorPost} style={{ boxShadow: 'inset 3px 0 2px #d5a37544, inset -3px 0 4px #291710' }} />
-      ))}
-      <Plane at={{ x: doorX, y: -324, z: 19 }} w={468} h={30} fill={t.board} />
-      <Plane at={{ x: doorX, y: 462, z: 16 }} w={465} h={16} fill={t.beam} />
-      {[-209, 286].map((y) => (
-        <Plane key={y} at={{ x: doorX - 140, y, z: 14 }} w={119} h={18} fill={t.hinge} />
-      ))}
-      <Plane at={{ x: doorX + 160, y: 72, z: 17 }} w={32} h={76} fill={t.knob} />
-      {/* Utensil rail. */}
-      <Plane at={{ x: rail, y: -133, z: 4 }} w={357} h={34} fill='linear-gradient(#130906b3,transparent)' />
-      <Plane at={{ x: rail, y: -148, z: 12 }} w={363} h={23} fill={t.board} />
-      {utensil(t.spoon, [64, 175], rail - 92, 181, 'spoon')}
-      {utensil(t.ladle, [59, 217], rail + 1, 211, 'ladle')}
-      {utensil(t.skimmer, [63, 171], rail + 99, 177, 'skimmer')}
-      {/* Little shelf with the basket. */}
-      <Plane at={{ x: shelf.x, y: shelf.y, z: 66, rx: 90 }} w={537} h={129} fill={t.shelfTopWide} />
-      <Plane at={{ x: shelf.x, y: shelf.y + 11, z: 130 }} w={538} h={23} fill={t.board} />
-      {[shelf.x - 220, shelf.x + 220].map((x) => (
-        <Fragment key={x}>
-          <Plane at={{ x, y: shelf.y + 134, z: 112 }} w={32} h={244} fill={t.legFront} />
-          <Plane at={{ x: x + 16, y: shelf.y + 134, z: 97, ry: 90 }} w={29} h={244} fill={t.legSide} />
-        </Fragment>
-      ))}
-      <Plane at={{ x: shelf.x + 61, y: shelf.y - 80, z: 70 }} w={176} h={160} fill={t.basket} style={{ filter: 'drop-shadow(4px 3px 2px #23150c77)' }} />
-      <Plane at={{ x: -780, y: 30, z: 4 }} w={18} h={860} fill={t.wallPost} />
-    </Surface>
-  );
-}
+const tileStyle = (fill: TileFill, light: string): CSSProperties => ({
+  backgroundImage: `${light}, image-set(url("${fill.avif}") type("image/avif"), url("${fill.webp}") type("image/webp"))`,
+  backgroundSize: `100% 100%, ${fill.tileWidth}px auto`,
+});
 
-export function KitchenBox({ textures: t, plate, wall }: { textures: KitchenTextures; plate: string; wall?: ReactNode }) {
+export function KitchenBox({ frontImage, windowImage, left, exit }: { frontImage?: Ref<HTMLImageElement>; windowImage?: Ref<HTMLImageElement>; left?: ReactNode; exit?: ReactNode }) {
+  const span = BOX_WIDTH + 4;
   return (
     <>
-      {/* Left wall: the shelves with the carvings stand on it. */}
-      <Surface at={{ x: -835.5, z: 125, ry: 90 }}>
-        <Face w={WALL_WIDTH} h={WALL_HEIGHT} fill={t.woodLeft} />
-        <CornerParts side='left' t={t} />
-        <Plane at={{ y: -423, z: 3 }} w={1891} h={26} fill={t.beam} />
-        <Plane at={{ y: 425, z: 5 }} w={1891} h={22} fill={t.beam} />
-        <Plank center={144} y={-83} w={980} d={105} t={t} />
-        <Plank center={153} y={156} w={1070} d={116} t={t} />
-        {/* «Decorativas, sin proyecto»: the framed prints stand on the lower shelf (M7-c). */}
-        {DECORATIVE_PRINTS.map(({ id, x }) => {
-          const texture = t.prints[id];
-          return texture ? (
-            <Fragment key={id}>
-              <Plane at={{ x, y: 154, z: 48, rx: 90 }} w={150} h={30} fill='radial-gradient(ellipse,#1e0e06c4,transparent 70%)' />
-              <Plane at={{ x, y: 76, z: 48 }} w={138} h={160} fill={texture} print={id} />
-            </Fragment>
-          ) : null;
-        })}
-        {wall}
-      </Surface>
-      {/* Front wall: the plate. */}
-      <Plane at={{ z: -820 }} w={PLATE_WIDTH} h={PLATE_HEIGHT} fill={plate} />
-      <Plane at={{ y: -470, z: 115, rx: -90 }} w={1690} h={1895} fill={t.ceiling} />
-      <Plane at={{ y: 470, z: 115, rx: 90 }} w={1690} h={1895} fill={t.floor} />
-      <RightWall t={t} />
-      {/* Back wall, only seen at the very end of the turn. */}
-      <Plane at={{ z: 1070, ry: 180 }} w={PLATE_WIDTH + 1} h={PLATE_HEIGHT} fill={t.darkwood} />
+      <Wall name='frente' priority='high' imageRef={frontImage} behind={<WindowView imageRef={windowImage} />} />
+      <Wall name='izquierda' priority='low'>
+        <Frames />
+        <Caleuche />
+        {left}
+      </Wall>
+      <Wall name='derecha' priority='low' />
+      <Wall name='salida' priority='low'>
+        {exit}
+      </Wall>
+      {/* The tiles are lit with CSS (a lamp-lit centre, shade toward the walls): the ceiling's tile is dark and soft, the floor has no light of its own. */}
+      <div
+        className='kplane kceiling'
+        data-plane='ceiling'
+        style={{ width: span, height: span, marginLeft: -span / 2, marginTop: -span / 2, transform: `translateY(${-BOX_HEIGHT / 2 + 1}px) rotateX(-90deg)`, ...tileStyle(ceilingFill(), 'radial-gradient(ellipse at 50% 50%, #3a1d0c00 0%, #170a0470 75%), linear-gradient(#2a140655, #2a140655)') }}
+      />
+      <div
+        className='kplane kfloor'
+        data-plane='floor'
+        style={{ width: span, height: span, marginLeft: -span / 2, marginTop: -span / 2, transform: `translateY(${BOX_HEIGHT / 2 - 1}px) rotateX(90deg)`, ...tileStyle(floorFill(), 'radial-gradient(ellipse at 50% 50%, #ffcf8a40 0%, #0a050200 55%), linear-gradient(#1a0d0540, #1a0d0540)') }}
+      />
     </>
   );
 }
