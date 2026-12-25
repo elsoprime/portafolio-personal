@@ -372,6 +372,34 @@ export const KITCHEN_FRAME_PHOTOS = {
   }
 } as const satisfies Readonly<Record<string, KitchenVariant & { readonly frame: string; readonly crop: { readonly x: number; readonly y: number; readonly w: number; readonly h: number } }>>;
 
+/** The three myth prints of S3, fitted on a transparent canvas of the aspect of their frame (`frame`). The kitchen's own files: it never reads public/hero/. */
+export const KITCHEN_FRAME_MYTHS = {
+  "brujo": {
+    "frame": "marco-2",
+    "width": 216,
+    "height": 298,
+    "source": "assets",
+    "avif": "myth-brujo.a6bb233c.avif",
+    "webp": "myth-brujo.57c72bdc.webp"
+  },
+  "voladora": {
+    "frame": "marco-4",
+    "width": 216,
+    "height": 331,
+    "source": "assets",
+    "avif": "myth-voladora.216dd4eb.avif",
+    "webp": "myth-voladora.826ba77d.webp"
+  },
+  "invunche": {
+    "frame": "marco-5",
+    "width": 216,
+    "height": 293,
+    "source": "assets",
+    "avif": "myth-invunche.12420b35.avif",
+    "webp": "myth-invunche.3f07a37b.webp"
+  }
+} as const satisfies Readonly<Record<'brujo' | 'voladora' | 'invunche', KitchenVariant & { readonly frame: string; readonly source: string }>>;
+
 /** Left wall bookshelf, top shelf first: the usable surface (items stand on its bottom edge); `obstacles` are the books the master already paints. The top shelf is the Caleuche's (S3). */
 export const KITCHEN_SHELVES = [
   {

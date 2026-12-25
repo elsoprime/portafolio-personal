@@ -94,8 +94,14 @@ describe('the layers on the walls (T2)', () => {
     expect(layers.filter((layer) => layer.kind === 'photo').map((layer) => layer.id).sort()).toEqual(['achao', 'corcovado', 'dalcahue', 'pudeto']);
     for (const layer of layers) {
       expect(layer.rect.w).toBeGreaterThan(0);
-      expect(layer.avif).toMatch(/\.avif$/);
-      expect(layer.webp).toMatch(/\.webp$/);
+      // The kitchen owns its pictures: never the hero's folder, always a hashed file of the kitchen's.
+      expect(layer.avif.startsWith(KITCHEN_BASE_PATH), layer.avif).toBe(true);
+      expect(layer.webp.startsWith(KITCHEN_BASE_PATH), layer.webp).toBe(true);
+      expect(`${layer.avif}${layer.webp}`).not.toContain('/hero/');
+      expect(layer.avif).toMatch(/\.[0-9a-f]{8}\.avif$/);
+      expect(layer.webp).toMatch(/\.[0-9a-f]{8}\.webp$/);
+      // The picture has the aspect of its frame on the 16:9 face, so nothing is stretched.
+      expect(layer.width / layer.height, layer.id).toBeCloseTo((layer.rect.w * FACE_ASPECT) / layer.rect.h, 1);
       expect(existsSync(path.join(PUBLIC_DIR, layer.avif)), layer.avif).toBe(true);
       expect(existsSync(path.join(PUBLIC_DIR, layer.webp)), layer.webp).toBe(true);
       // Photos tell what they show; the prints are decoration.

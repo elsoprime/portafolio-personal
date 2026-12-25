@@ -6,6 +6,7 @@ import {
   KITCHEN_DOOR,
   KITCHEN_FACES,
   KITCHEN_FLOOR,
+  KITCHEN_FRAME_MYTHS,
   KITCHEN_FRAME_PHOTOS,
   KITCHEN_FRAMES,
   KITCHEN_SHELVES,
@@ -112,7 +113,6 @@ const PHOTO_ALTS = {
   achao: 'Iglesia de Achao, Chiloé',
   dalcahue: 'Amanecer en el muelle de Dalcahue',
 } as const;
-const MYTH_PRINT_FILES = { brujo: '/hero/marea/brujo', voladora: '/hero/marea/voladora', invunche: '/hero/marea/invunche' } as const;
 
 export type FrameLayer = { id: string; kind: 'myth' | 'photo'; rect: KitchenRect; avif: string; webp: string; alt: string; width: number; height: number };
 
@@ -120,9 +120,9 @@ export type FrameLayer = { id: string; kind: 'myth' | 'photo'; rect: KitchenRect
 export function frameLayers(): FrameLayer[] {
   return KITCHEN_FRAMES.map((frame): FrameLayer => {
     if (frame.content.kind === 'myth') {
-      const base = MYTH_PRINT_FILES[frame.content.id];
-      // The three prints are 216 x 240 (9:10).
-      return { id: frame.content.id, kind: 'myth', rect: frame.rect, avif: `${base}.avif`, webp: `${base}.webp`, alt: '', width: 216, height: 240 };
+      // The kitchen's own prints (kitchen-assets.mjs), fitted to the aspect of the frame; never files of the hero.
+      const print = KITCHEN_FRAME_MYTHS[frame.content.id];
+      return { id: frame.content.id, kind: 'myth', rect: frame.rect, avif: urlOf(print.avif), webp: urlOf(print.webp), alt: '', width: print.width, height: print.height };
     }
     const photo = KITCHEN_FRAME_PHOTOS[frame.content.id];
     return { id: frame.content.id, kind: 'photo', rect: frame.rect, avif: urlOf(photo.avif), webp: urlOf(photo.webp), alt: PHOTO_ALTS[frame.content.id], width: photo.width, height: photo.height };

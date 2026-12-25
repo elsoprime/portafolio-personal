@@ -19,6 +19,9 @@
  *  - caleuche.<width>.<hash>.* the Caleuche in a glass bottle on its stand (T3, the owner's art, `caleuche/image_6f5abf53.png`, 1344 x 756 with alpha): trimmed to the
  *    alpha bounding box (alpha > 8), kept with its alpha (the glass is semi-transparent) at 640 px and at the trimmed source width (the cap: never enlarged). It goes
  *    on the top shelf (kitchen-pictures.ts sizes it by the shelf's height). `image_cba1c19a.png` next to it is the ship alone and is not used.
+ *  - myth-<id>.<hash>.* the three myth prints of S3 (brujo, voladora, invunche: 216 x 240 cut-outs with alpha) fitted (contain, never enlarged past their width) on a transparent
+ *    canvas of the aspect of the tall frame they hang in. The kitchen owns these files: it does not read public/hero/ (the hero dropped the myths in personal#35). Source: the
+ *    hero-lab originals (MYTH_SOURCES, first that exists; public/hero/marea/<id>.webp is the same file, kept for the ficha).
  *  - the manifest also has a ~24 px wide blur placeholder per face (WebP data URL), and the measured zones (frames, shelves, door) in % of the face.
  *
  * Window (D2, S2). The window of `01 - Frente.png` has six panes (3 x 2). The clear glass is each pane minus the lace curtains: the panes are
@@ -34,6 +37,7 @@
  * (the board's top edge is where the items stand); door: grid-overlay readings of the lintel, posts and leaf edges. Accuracy about +-8 px of 5376.
  */
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -112,6 +116,9 @@ const PHOTOS = {
   dalcahue: { file: '003 - Amanecer Muelle Dalcahue.jpg', frame: 'marco-6', top: 0, height: 3000, centerX: 2490 },
 };
 const PHOTO_LONG_SIDE = 600;
+
+/** Where the myth prints are read from, in order of preference (the hero-lab originals, then the webp the ficha keeps in public/). Same bytes today. */
+const MYTH_SOURCE_DIRS = ['H:/PORTAFOLIO-PERSONAL/hero-lab/assets', path.join(ROOT, 'public', 'hero', 'marea')];
 
 /** The Caleuche in its bottle: source (relative to the source dir), alpha level that counts as part of the picture, and the widths offered (the last is capped at the trimmed source). */
 const CALEUCHE = { file: path.join('caleuche', 'image_6f5abf53.png'), alphaThreshold: 8, widths: [640, Infinity], shelf: 'estante-1' };
@@ -363,6 +370,26 @@ async function buildPhotos(sourceDir, outDir, bytes) {
   return photos;
 }
 
+async function buildMyths(outDir, bytes) {
+  const myths = {};
+  const dir = MYTH_SOURCE_DIRS.find((candidate) => ['brujo', 'voladora', 'invunche'].every((id) => existsSync(path.join(candidate, `${id}.webp`))));
+  if (!dir) throw new Error(`no source for the myth prints in ${MYTH_SOURCE_DIRS.join(' or ')}`);
+  for (const frame of MEASURES.frames.filter((f) => f.content.kind === 'myth')) {
+    const id = frame.content.id;
+    const [fx0, fy0, fx1, fy1] = frame.box;
+    const aspect = (fx1 - fx0) / (fy1 - fy0);
+    const file = path.join(dir, `${id}.webp`);
+    const meta = await sharp(file).metadata();
+    // Contain: the print keeps its proportions and takes the limiting side of the frame; the canvas has the frame's aspect.
+    const width = aspect < meta.width / meta.height ? meta.width : Math.round(meta.height * aspect);
+    const height = Math.round(width / aspect);
+    const pipeline = sharp(file).ensureAlpha().resize(width, height, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 }, withoutEnlargement: false, kernel: 'lanczos3' });
+    const files = await writeBoth(pipeline, `myth-${id}`, outDir, bytes);
+    myths[id] = { frame: frame.id, width, height, source: path.basename(dir), ...files };
+  }
+  return myths;
+}
+
 /** Alpha bounding box [x0, y0, x1, y1) of a picture: the pixels over `threshold` (the faint halo of the glass stays out of the box). */
 async function alphaBox(file, threshold) {
   const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -410,7 +437,7 @@ async function buildCaleuche(sourceDir, outDir, bytes) {
   return { shelf: CALEUCHE.shelf, sourceBox: box, aspect: Number((trimmedWidth / trimmedHeight).toFixed(4)), variants };
 }
 
-function manifestSource({ faces, windowView, ceiling, floor, photos, caleuche }) {
+function manifestSource({ faces, windowView, ceiling, floor, photos, myths, caleuche }) {
   const faceData = Object.fromEntries(Object.entries(faces).map(([name, face]) => [name, { variants: face.variants, blur: face.blur }]));
   const frames = MEASURES.frames.map((f) => {
     const [x0, y0, x1, y1] = f.box;
@@ -442,6 +469,8 @@ function manifestSource({ faces, windowView, ceiling, floor, photos, caleuche })
     `export const KITCHEN_FRAMES = ${json(frames)} as const satisfies readonly KitchenFrame[];\n\n` +
     `/** The D5 photos cropped to the aspect of their frame (\`frame\`: its id in KITCHEN_FRAMES; \`crop\`: the box taken from the source photo). */\n` +
     `export const KITCHEN_FRAME_PHOTOS = ${json(photos)} as const satisfies Readonly<Record<string, KitchenVariant & { readonly frame: string; readonly crop: { readonly x: number; readonly y: number; readonly w: number; readonly h: number } }>>;\n\n` +
+    `/** The three myth prints of S3, fitted on a transparent canvas of the aspect of their frame (\`frame\`). The kitchen's own files: it never reads public/hero/. */\n` +
+    `export const KITCHEN_FRAME_MYTHS = ${json(myths)} as const satisfies Readonly<Record<'brujo' | 'voladora' | 'invunche', KitchenVariant & { readonly frame: string; readonly source: string }>>;\n\n` +
     `/** Left wall bookshelf, top shelf first: the usable surface (items stand on its bottom edge); \`obstacles\` are the books the master already paints. The top shelf is the Caleuche's (S3). */\n` +
     `export const KITCHEN_SHELVES = ${json(shelves)} as const satisfies readonly KitchenShelf[];\n\n` +
     `/** The Caleuche in its bottle (T3, the owner's art): a picture with alpha, trimmed to \`sourceBox\` (source pixels), \`aspect\` = width / height. It stands on the shelf \`shelf\` (the top one). */\n` +
@@ -461,8 +490,9 @@ export async function buildKitchenAssets({ sourceDir = DEFAULT_SOURCE, outDir = 
   const ceiling = await buildCeiling(sourceDir, outDir, bytes);
   const floor = await buildFloor(sourceDir, outDir, bytes);
   const photos = await buildPhotos(sourceDir, outDir, bytes);
+  const myths = await buildMyths(outDir, bytes);
   const caleuche = await buildCaleuche(sourceDir, outDir, bytes);
-  await writeFile(manifestFile, manifestSource({ faces, windowView, ceiling, floor, photos, caleuche }));
+  await writeFile(manifestFile, manifestSource({ faces, windowView, ceiling, floor, photos, myths, caleuche }));
   return { bytes, windowCheck: faces.frente.window.check, windowBox: faces.frente.window.box };
 }
 

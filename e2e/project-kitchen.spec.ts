@@ -327,7 +327,7 @@ test.describe('/cocina', () => {
       const facts = await print.evaluate((node) => ({ tab: node.getAttribute('tabindex'), role: node.getAttribute('role'), inside: node.querySelectorAll('button,a,[tabindex]').length, tag: node.tagName }));
       expect(facts).toEqual({ tab: null, role: null, inside: 0, tag: 'PICTURE' });
       await expect.poll(() => image.evaluate((img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0)).toBe(true);
-      expect(await image.evaluate((img) => (img instanceof HTMLImageElement ? img.currentSrc : ''))).toMatch(/\/hero\/marea\/(brujo|voladora|invunche)\.(avif|webp)$/);
+      expect(await image.evaluate((img) => (img instanceof HTMLImageElement ? img.currentSrc : ''))).toMatch(/\/interior\/cocina\/myth-(brujo|voladora|invunche)\.[0-9a-f]{8}\.(avif|webp)$/);
     }
     // Not in the accessibility tree, and a click on one opens nothing.
     expect(await room(page).ariaSnapshot()).not.toMatch(/Invunche|Voladora|Brujo/);
