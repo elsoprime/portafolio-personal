@@ -192,7 +192,7 @@ test.describe('console', () => {
     const log = page.locator('.console-log');
     await expect(log).toContainText('• Voladora        · cruza el cielo frente a la luna');
     for (const name of ['Brujo', 'Pincoya', 'Trauco', 'Invunche', 'Caleuche']) await expect(log).not.toContainText(name);
-    await expect(log).toContainText('Ahora no es de noche: solo aparecen al final de la noche.');
+    await expect(log).toContainText('Ahora no es de noche: solo aparece al final de la noche. Mueve la hora de la escena hacia la noche para verla.');
     await page.keyboard.press('Escape');
     await page.goto('/?hora=noche');
     await expect(page.locator('#hero')).toHaveAttribute('data-fx', /myth/);

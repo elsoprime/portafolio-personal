@@ -130,7 +130,7 @@ function ubicacion(context: ConsoleContext): ConsoleResult {
 
 function mitos(context: ConsoleContext): ConsoleResult {
   const lines = [line('Leyendas de la noche chilota:', 'ok'), ...MYTHS.map((text) => line(text))];
-  if (!context.night) lines.push(line('Ahora no es de noche: solo aparecen al final de la noche. Mueve la hora de la escena hacia la noche para verlos.', 'dim'));
+  if (!context.night) lines.push(line('Ahora no es de noche: solo aparece al final de la noche. Mueve la hora de la escena hacia la noche para verla.', 'dim'));
   return done(lines);
 }
 

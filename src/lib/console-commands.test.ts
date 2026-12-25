@@ -132,7 +132,7 @@ describe('runCommand', () => {
     const day = texts('mitos');
     expect(day[0]).toBe('Leyendas de la noche chilota:');
     expect(day[1]).toBe('• Voladora        · cruza el cielo frente a la luna');
-    expect(day[2]).toContain('Ahora no es de noche: solo aparecen al final de la noche.');
+    expect(day[2]).toContain('Ahora no es de noche: solo aparece al final de la noche. Mueve la hora de la escena hacia la noche para verla.');
     expect(day).toHaveLength(3);
     expect(day.join('\n')).not.toMatch(/caleuche|brujo|pincoya|trauco|invunche|islote/i);
     const night = texts('mitos', { ...CONTEXT, night: true });
