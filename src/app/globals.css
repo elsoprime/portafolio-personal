@@ -195,6 +195,10 @@ img { max-width: 100%; }
 .lancha-ondas i:first-child { inset: 46% 3% auto; height: max(1px, 10%); border: 0; border-radius: 1px; background: linear-gradient(90deg, transparent, rgb(226 240 246 / .6) 20% 80%, transparent);
   animation: lancha-espuma var(--period) ease-in-out infinite alternate; }
 .lancha[data-boat='lancha-amarilla'] .lancha-img { background-image: url(/hero/marea/lancha-amarilla.webp); background-image: image-set(url(/hero/marea/lancha-amarilla.avif) type('image/avif'), url(/hero/marea/lancha-amarilla.webp) type('image/webp')); }
+/* The gull standing on the yellow launch (T4): its canvas in the hull sprite, shown while hero-birds.tsx marks it there; it fades out with the day
+   life at night like the other birds, and the launch's own filter darkens it with the hull. Hidden, not undisplayed: its box is measured for the handover. */
+.lancha-gaviota { position: absolute; left: var(--gx); top: var(--gy); width: var(--gw); height: var(--gh); visibility: hidden; opacity: var(--life, 1); }
+.lancha[data-gull='perched'] .lancha-gaviota { visibility: visible; }
 .lancha[data-boat='lancha-verde'] .lancha-img { background-image: url(/hero/marea/lancha-verde.webp); background-image: image-set(url(/hero/marea/lancha-verde.avif) type('image/avif'), url(/hero/marea/lancha-verde.webp) type('image/webp')); }
 /* The yellow launch only where it fits whole and clear of the swans (its placements in hero-boats.ts, checked by its test): narrower heroes, phones
    included, would show it cut or over the swans' water. From 1.95 it takes its second placement, bigger and further left (L16). */

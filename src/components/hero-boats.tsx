@@ -1,5 +1,6 @@
 import { cssVars } from '@/lib/css-vars';
 import { HERO_ASSETS } from '@/lib/hero-assets';
+import { PERCH_BOX, PERCH_SPRITE } from '@/lib/hero-boat-gull';
 import { HERO_BOATS, REFLECTION_SCALE, boatGeometry } from '@/lib/hero-boats';
 
 const percent = (fraction: number): string => `${(fraction * 100).toFixed(3)}%`;
@@ -9,6 +10,8 @@ const percent = (fraction: number): string => `${(fraction * 100).toFixed(3)}%`;
  * follows the picture at any size, whose bottom is the waterline. In it, back to front: the reflection (the box mirrored about the waterline), the ripples on the
  * waterline and the hull (last), each riding the same swell; the box clips the hull at the waterline. Decoration only: hidden from assistive
  * tech and from the pointer. The swell, the darkening by tarde and night and which of them a screen shows are in globals.css (`.lanchas`).
+ * The yellow launch's hull sprite carries the canvas of the gull that lands on it (hero-boat-gull.ts, T4), centred on its feet on the wheelhouse
+ * roof: hero-birds.tsx draws it and shows it (`data-gull`) while the gull stands there, so it rides the swell with the hull.
  */
 export function HeroBoats() {
   return (
@@ -27,6 +30,22 @@ export function HeroBoats() {
           placed[`--heave-${i}`] = percent(boat.swell.heave / (g.image.height * g.height));
         });
         const sprite = <i className='lancha-img' />;
+        const hull =
+          boat.name === 'lancha-amarilla' ? (
+            <i className='lancha-img'>
+              <canvas
+                className='lancha-gaviota'
+                style={cssVars({
+                  '--gx': percent((PERCH_SPRITE.x - PERCH_BOX / 2) / boat.sprite.width),
+                  '--gy': percent((PERCH_SPRITE.y - PERCH_BOX / 2) / boat.sprite.height),
+                  '--gw': percent(PERCH_BOX / boat.sprite.width),
+                  '--gh': percent(PERCH_BOX / boat.sprite.height),
+                })}
+              />
+            </i>
+          ) : (
+            sprite
+          );
         return (
           <div
             className='lancha'
@@ -50,7 +69,7 @@ export function HeroBoats() {
               <i />
               <i />
             </i>
-            <i className='lancha-casco'>{sprite}</i>
+            <i className='lancha-casco'>{hull}</i>
           </div>
         );
       })}

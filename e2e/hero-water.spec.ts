@@ -124,8 +124,8 @@ test.describe('water on a device that can', () => {
     await simulateDevice(page, 'fast');
     await openHero(page, '?hora=dia&clima=niebla');
     await expect(host(page)).toHaveAttribute('data-state', 'on', { timeout: 90_000 });
-    // The birds draw on their own 2D canvas (inside .coast-birds, hero-birds.tsx); the water is the only other one.
-    expect(await page.locator('canvas:not(.coast-birds canvas)').count()).toBe(1);
+    // The birds draw on their own 2D canvas (inside .coast-birds, hero-birds.tsx) and the gull standing on the near launch on its own (.lancha-gaviota, T4); the water is the only other one.
+    expect(await page.locator('canvas:not(.coast-birds canvas, .lancha-gaviota)').count()).toBe(1);
     await expect(page.locator('#escena .water-canvas')).toHaveCSS('opacity', '1');
     await expect(page.locator('#escena .fx-shimmer')).toBeHidden();
     // Off phones the canvas is the sea band only (M6.3 T3, `data-band`: its top as a share of the picture), up to 3072 px wide: it takes over
@@ -340,7 +340,7 @@ test.describe('water falls back to the static picture', () => {
     await withoutWebgl2(page);
     await openHero(page);
     await expect(host(page)).toHaveAttribute('data-state', 'unsupported', { timeout: 30_000 });
-    await expect(page.locator('canvas:not(.coast-birds canvas)')).toHaveCount(0);
+    await expect(page.locator('canvas:not(.coast-birds canvas, .lancha-gaviota)')).toHaveCount(0);
     await expect(page.locator('#escena .layer-back .phase img').first()).toBeVisible();
     await expect(page.locator('#escena .fx-shimmer')).toBeVisible();
   });
@@ -351,7 +351,7 @@ test.describe('water falls back to the static picture', () => {
     await openHero(page);
     await page.waitForTimeout(4000);
     await expect(page.locator('#escena .water-host')).toHaveCount(0);
-    await expect(page.locator('canvas:not(.coast-birds canvas)')).toHaveCount(0);
+    await expect(page.locator('canvas:not(.coast-birds canvas, .lancha-gaviota)')).toHaveCount(0);
     expect(await draws(page)).toBe(0);
   });
 });
