@@ -207,7 +207,13 @@ test.describe('how the walls load', () => {
       const value: unknown = Reflect.get(window, '__tasks');
       return Array.isArray(value) ? value.map((task) => ({ start: Number(Reflect.get(task, 'start')), duration: Number(Reflect.get(task, 'duration')) })) : [];
     });
-    const after = tasks.filter((task) => task.start > readyAt - 400);
+    // The dev server loads the Next.js devtools overlay (`next-devtools_index_*.js`) async, and evaluating it is one ~90-150 ms task that starts
+    // 20-40 ms after the chunk arrives (measured with a trace, .atl/cocina-definitiva/long-task-dev.md): framework work the dev server adds, and
+    // the page cannot work without the chunk. `next build && next start` has no such chunk and no long task at all. Only a task that starts
+    // right after that chunk finished downloading is let through; any other long task, however short, still fails, and the threshold is not touched.
+    const devtoolsEnd = await page.evaluate((): number[] => performance.getEntriesByType('resource').flatMap((entry) => (entry instanceof PerformanceResourceTiming && entry.name.includes('next-devtools') ? [entry.responseEnd] : [])));
+    const evaluatingDevtools = (task: { start: number }) => devtoolsEnd.some((end) => task.start >= end - 10 && task.start <= end + 80);
+    const after = tasks.filter((task) => task.start > readyAt - 400 && !evaluatingDevtools(task));
     expect(after, `long tasks from the moment the room appeared: ${JSON.stringify(after)}`).toEqual([]);
   });
 });
