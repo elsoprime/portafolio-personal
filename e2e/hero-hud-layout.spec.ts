@@ -17,7 +17,7 @@ test.describe('desktop HUD panel', () => {
     test(`at ${size.width}x${size.height} night the HUD is centred, inside the viewport and clear of the launches`, async ({ page }) => {
       await page.setViewportSize(size);
       await openHero(page, '?hora=noche&clima=despejado');
-      await expect(page.locator('#escena .lancha[data-boat="lancha-verde"]')).toBeVisible();
+      await expect(page.locator('#escena .lancha[data-boat="velero"]')).toBeVisible();
       // The bar fades up on load: measure it once it has settled.
       await expect.poll(() => hud(page).evaluate((node) => node.getAnimations().filter((animation) => animation.playState === 'running').length)).toBe(0);
       const panel = await hud(page).boundingBox();
@@ -29,10 +29,10 @@ test.describe('desktop HUD panel', () => {
       expect(panel.y + panel.height).toBeLessThanOrEqual(size.height);
       expect(Math.abs(panel.x + panel.width / 2 - size.width / 2)).toBeLessThan(2);
       expect(panel.width).toBeLessThanOrEqual(700);
-      // The hull of each launch shown (its last <i>: the picture, without the reflection) stays clear of the panel; the yellow one hides where it would be cut.
-      for (const name of ['lancha-verde', 'lancha-amarilla']) {
+      // The hull of each boat shown (its last <i>: the picture, without the reflection) stays clear of the panel; the yellow launch and ANCUD hide where they would be cut.
+      for (const name of ['velero', 'lancha-amarilla', 'lancha-ancud']) {
         const hull = page.locator(`#escena .lancha[data-boat="${name}"] > i:last-child`);
-        if (name === 'lancha-amarilla' && !(await hull.isVisible())) continue;
+        if (name !== 'velero' && !(await hull.isVisible())) continue;
         const box = await hull.boundingBox();
         expect(box, name).not.toBeNull();
         if (!box) continue;

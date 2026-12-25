@@ -6,9 +6,10 @@ import { HERO_BOATS, REFLECTION_SCALE, boatGeometry } from '@/lib/hero-boats';
 const percent = (fraction: number): string => `${(fraction * 100).toFixed(3)}%`;
 
 /**
- * The two launches of the hero (stage lanchas-realistas): each one a box in percent of the picture (HERO_BOATS, one per placement), so it
+ * The boats of the hero (stage lanchas-realistas): each one a box in percent of the picture (HERO_BOATS, one per placement), so it
  * follows the picture at any size, whose bottom is the waterline. In it, back to front: the reflection (the box mirrored about the waterline), the ripples on the
- * waterline and the hull (last), each riding the same swell; the box clips the hull at the waterline. Decoration only: hidden from assistive
+ * waterline and the hull (last), each riding the same swell; the box clips the hull at the waterline, and `--refl-clip` the reflection where it
+ * must stop short (HeroBoat.reflection). Decoration only: hidden from assistive
  * tech and from the pointer. The swell, the darkening by tarde and night and which of them a screen shows are in globals.css (`.lanchas`).
  * The yellow launch's hull sprite carries the canvas of the gull that lands on it (hero-boat-gull.ts, T4), centred on its feet on the wheelhouse
  * roof: hero-birds.tsx draws it and shows it (`data-gull`) while the gull stands there, so it rides the swell with the hull.
@@ -59,6 +60,7 @@ export function HeroBoats() {
               '--img-below': percent(image.below),
               '--wl': percent(boat.sprite.waterline / boat.sprite.height),
               '--mirror': String(-REFLECTION_SCALE),
+              ...('reflection' in boat ? { '--refl-clip': percent(1 - boat.reflection / REFLECTION_SCALE) } : {}),
               '--pitch': `${boat.swell.pitch}deg`,
               '--period': `${boat.swell.period}s`,
             })}

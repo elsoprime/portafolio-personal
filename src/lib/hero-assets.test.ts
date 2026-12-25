@@ -106,14 +106,15 @@ describe('hero manifest', () => {
     expect(green.x).toBeLessThanOrEqual(1331);
   });
 
-  it('publishes the Caleuche for the Explorar hover and only the two realistic launches (lanchas-realistas, T0), not the lab\'s lancha-0/1', () => {
+  it('publishes the Caleuche for the Explorar hover and only the hero\'s boats (lanchas-realistas: yellow, ANCUD and the sailboat; the green launch left in T5), not the lab\'s lancha-0/1', () => {
     expect(existsSync(path.join(PUBLIC_HERO, 'caleuche.avif'))).toBe(true);
-    expect(readdirSync(PUBLIC_HERO).filter((file) => file.startsWith('lancha')).sort()).toEqual(['lancha-amarilla.avif', 'lancha-amarilla.webp', 'lancha-verde.avif', 'lancha-verde.webp']);
+    expect(readdirSync(PUBLIC_HERO).filter((file) => /^(lancha|velero)/.test(file)).sort()).toEqual(['lancha-amarilla.avif', 'lancha-amarilla.webp', 'lancha-ancud.avif', 'lancha-ancud.webp', 'velero.avif', 'velero.webp']);
+    expect(existsSync(path.join(SOURCE, 'lancha-verde.png')), 'the green launch\'s source').toBe(false);
     // The lab's sources stay in the source folder, unpublished.
     for (const name of ['lancha-0', 'lancha-1']) expect(existsSync(path.join(SOURCE, `${name}.webp`)), name).toBe(true);
   });
 
-  it('cuts the launches out of the owner\'s redraws (T0 after L11): the size hero-boats.ts places, transparent around the boat, level at the waterline, a few tens of KB', async () => {
+  it('cuts the boats out of the owner\'s art (T0 after L11, T3, T5): the size hero-boats.ts places, transparent around the boat, level at the waterline, a few tens of KB', async () => {
     for (const boat of HERO_BOATS) {
       expect(existsSync(path.join(SOURCE, `${boat.name}.png`)), `${boat.name}.png`).toBe(true);
       for (const format of ['avif', 'webp']) {
@@ -128,35 +129,46 @@ describe('hero manifest', () => {
           while (y > 0 && alpha(x, y) <= 128) y--;
           return y;
         };
-        if (boat.name === 'lancha-verde') {
-          // C is cut along its own bottom (L25, L26: contour in LAUNCHES), so it meets the water along its whole length: across 15-85 % every
-          // column ends on the cut, a smooth line (no column ends above its neighbours), solid hull just above it and the foam line at it;
-          // level at the waterline row up to 65 %, never under it.
-          const luma = (x: number, y: number): number => {
+        // Levelled: across the middle of the hull it is solid just above its waterline row, and it ends on one row under it, the horizontal cut
+        // (from 40 %, the sailboat from 45 %: toward the stern the bottom curves up inside the margin kept under the waterline). ANCUD, seen from
+        // astern, is symmetric: its hull at the waterline spans 17-83 % of the sprite (the fender and the tyre hang outside it).
+        const lowest = new Set<number>();
+        const levelFrom = boat.name === 'velero' ? 0.45 : 0.4;
+        for (let x = Math.round(info.width * 0.25); x <= info.width * 0.75; x += 10) {
+          expect(alpha(x, boat.sprite.waterline - 2), `${boat.name}.${format} solid at x ${x}`).toBeGreaterThan(200);
+          if (x >= info.width * levelFrom) lowest.add(bottomRow(x));
+        }
+        expect(lowest.size, `${boat.name}.${format} lowest rows ${[...lowest].join(',')}`).toBe(1);
+        expect([...lowest][0], `${boat.name}.${format}`).toBeGreaterThan(boat.sprite.waterline);
+        if (boat.name === 'velero') {
+          // The sailboat is levelled and cut like the yellow launch (L49, L51): a band of its red bottom shows just above the waterline from
+          // stern to bow (in every column of 25-75 % some red within 10 px above the waterline row). Its hull is centred on C's (x 645-775,
+          // centre 710) and inside it: smaller, so that its sails stay under the hero's buttons (hero-boats.ts).
+          const red = (x: number, y: number): boolean => {
             const i = (y * info.width + x) * 4;
-            return 0.2126 * (data[i] ?? 0) + 0.7152 * (data[i + 1] ?? 0) + 0.0722 * (data[i + 2] ?? 0);
+            const [r, g, b] = [data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0];
+            return r > g + 40 && r > b + 40;
           };
-          let previous: number | undefined;
-          for (let x = Math.round(info.width * 0.15); x <= info.width * 0.85; x += 4) {
-            const y = bottomRow(x);
-            const at = `${boat.name}.${format} at x ${x} (bottom row ${y})`;
-            expect(y, at).toBeLessThanOrEqual(boat.sprite.waterline);
-            if (x <= info.width * 0.65) expect(y, at).toBeGreaterThanOrEqual(boat.sprite.waterline - 2);
-            if (previous !== undefined) expect(Math.abs(y - previous), at).toBeLessThanOrEqual(2);
-            previous = y;
-            expect(alpha(x, y - 4), at).toBeGreaterThan(200);
-            expect(Math.max(...[0, 1, 2, 3].map((k) => luma(x, y - k))), `${at} foam`).toBeGreaterThan(170);
-          }
-        } else {
-          // Levelled: across the middle of the hull it is solid just above its waterline row, and it ends on one row under it, the horizontal cut
-          // (from 40 %: toward the stern of B the bottom curves up inside the margin kept under the waterline).
-          const lowest = new Set<number>();
           for (let x = Math.round(info.width * 0.25); x <= info.width * 0.75; x += 10) {
-            expect(alpha(x, boat.sprite.waterline - 2), `${boat.name}.${format} solid at x ${x}`).toBeGreaterThan(200);
-            if (x >= info.width * 0.4) lowest.add(bottomRow(x));
+            const rows = Array.from({ length: 10 }, (_, k) => boat.sprite.waterline - 1 - k);
+            expect(rows.some((y) => red(x, y)), `${boat.name}.${format} red band at x ${x}`).toBe(true);
           }
-          expect(lowest.size, `${boat.name}.${format} lowest rows ${[...lowest].join(',')}`).toBe(1);
-          expect([...lowest][0], `${boat.name}.${format}`).toBeGreaterThan(boat.sprite.waterline);
+          // The hull: the widest solid run of the rows up to 14 % of the sprite's height above the waterline (the gunwale, under the bowsprit), in picture px.
+          let best = { left: 0, right: -1 };
+          for (let row = Math.round(boat.sprite.waterline - 0.14 * boat.sprite.height); row < boat.sprite.waterline; row++) {
+            let start = -1;
+            for (let x = 0; x <= info.width; x++) {
+              if (x < info.width && alpha(x, row) > 128) start = start < 0 ? x : start;
+              else if (start >= 0) [best, start] = [x - 1 - start > best.right - best.left ? { left: start, right: x - 1 } : best, -1];
+            }
+          }
+          const [at] = boat.placements;
+          const scale = at.width / boat.sprite.width;
+          const [left, right] = [at.x + best.left * scale, at.x + (best.right + 1) * scale];
+          expect(left, `${format} hull left`).toBeGreaterThanOrEqual(645);
+          expect(right, `${format} hull right`).toBeLessThanOrEqual(775);
+          expect(Math.abs((left + right) / 2 - 710), `${format} hull ${left}-${right}`).toBeLessThanOrEqual(3);
+          expect(right - left, `${format} hull length`).toBeGreaterThan(90);
         }
         expect(statSync(file).size, `${boat.name}.${format} bytes`).toBeLessThan(100 * 1024);
       }
