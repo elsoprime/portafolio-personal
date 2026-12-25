@@ -6,7 +6,7 @@ Before touching anything, read the stage protocol in the workspace root: [`../od
 2. Sin la fase 1 escrita (alcance, archivos y criterios de aceptación) no se escribe código.
 3. Una etapa a la vez por repo; la siguiente arranca recién al cerrar la fase 8.
 4. El agente trabaja en .worktrees/<rama>; la carpeta del dueño queda siempre en main.
-5. Se verifica con la suite completa: typecheck, lint, unitarias, todas las e2e y build. «Pasa sola» no vale.
+5. Se verifica según PT-1 (`odd/protocolo-etapas.md` en portafolio-recursos, dueño 2026-12-25): la CI de GitHub corre typecheck, lint y unitarias en cada PR; en local, todas las e2e (escritorio y móvil, `--workers=1`) y `npm run test:e2e:prod` (con el build) una sola vez por árbol, sobre la rama rebasada en el `main` actual. «Pasa sola» no vale.
 6. No se mergea con pruebas en rojo salvo decisión explícita del dueño.
 7. Después de cada merge se sincroniza main y se verifica completa antes de seguir.
 8. PR de un solo tema, de unas 400 líneas como máximo; si es más grande, se parte.
