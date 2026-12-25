@@ -27,7 +27,7 @@ html[data-hero-tone='light'] .hero {
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; transition: background-color .8s var(--ease), color .8s var(--ease); }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 a { color: var(--primary-text); }
 button { font: inherit; }
 img { max-width: 100%; }
