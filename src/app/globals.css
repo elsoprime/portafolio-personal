@@ -160,6 +160,55 @@ img { max-width: 100%; }
 .meteors i:nth-child(1) { --x: 92cqw; --y: 14%; --a: 145deg; --l: 7cqw; }
 .meteors i:nth-child(2) { --x: 77cqw; --y: 12%; --a: 35deg; --l: 6cqw; animation-delay: 210s; }
 @keyframes meteor { 0% { opacity: 0; transform: rotate(var(--a)) translateX(0); } .04% { opacity: 1; } .29%, 100% { opacity: 0; transform: rotate(var(--a)) translateX(200%); } }
+/*
+ * The two launches (hero-boats.tsx, stage lanchas-realistas): in the back layer right over the water, so they share its parallax and the dusk
+ * veils after them darken them too; the birds (front layer) pass in front. --x-N/--y-N/--w-N/--h-N place each boat's box in the picture in its
+ * placement N, its bottom on the waterline; --img-* place the sprite in it, going on --img-below under the waterline (boatGeometry). The hull's box masks it at the waterline with
+ * a short fade, so the swell shows more or less of the wet bottom instead of lifting the boat off the water. The reflection is the same box mirrored
+ * about the waterline and squashed (--mirror), its sprite riding the same swell, so it moves mirrored too. Darkened with the picture by tarde
+ * (warmer) and night, no light of their own (D3). The swell (L11, «muy estática»): heave by --heave and pitch by --pitch about the middle of the
+ * waterline, a quarter out of step, --period each way, with foam and two rings on the waterline in step with it. Reduced motion, pause and
+ * off-screen stop it all (the rules below and at the end of the file).
+ */
+.lanchas { position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  --t: calc(var(--o-tarde, 0) - var(--o-night, 0));
+  filter: sepia(calc(var(--t) * .45)) saturate(calc(1 + var(--t) * .15 - var(--o-night, 0) * .6)) brightness(calc(1 - var(--t) * .22 - var(--o-night, 0) * .72)); }
+.lancha { position: absolute; left: var(--x-0); top: var(--y-0); width: var(--w-0); height: var(--h-0); --heave: var(--heave-0); }
+.lancha i { position: absolute; display: block; }
+.lancha-casco, .lancha-reflejo { inset: 0; }
+.lancha-casco { mask-image: linear-gradient(to top, transparent, #000 3%); -webkit-mask-image: linear-gradient(to top, transparent, #000 3%); }
+/* The green launch is cut along its own bottom (L25, L26): no straight clip and no straight foam line; its sprite's alpha is the waterline from
+   bow to stern, with its own foam along it. */
+.lancha[data-boat='lancha-verde'] .lancha-casco { mask-image: none; -webkit-mask-image: none; }
+.lancha[data-boat='lancha-verde'] .lancha-ondas i:first-child { display: none; }
+.lancha .lancha-img { left: var(--img-x); width: var(--img-w); bottom: calc(var(--img-below) * -1); height: var(--img-h); background-size: 100% 100%; background-repeat: no-repeat;
+  transform-origin: 50% var(--wl);
+  animation: lancha-heave var(--period) ease-in-out infinite alternate, lancha-pitch var(--period) ease-in-out calc(var(--period) / -2) infinite alternate; }
+.lancha-reflejo { transform: scaleY(var(--mirror)); transform-origin: 50% 100%; opacity: .28;
+  mask-image: linear-gradient(to top, #000 10%, transparent), repeating-linear-gradient(to bottom, #000 0 6px, transparent 6px 8px);
+  -webkit-mask-image: linear-gradient(to top, #000 10%, transparent), repeating-linear-gradient(to bottom, #000 0 6px, transparent 6px 8px);
+  mask-composite: intersect; -webkit-mask-composite: source-in; }
+/* On the waterline: a foam line that brightens as the hull settles, and two rings spreading out from the hull, half a swell apart. */
+.lancha-ondas { left: 6%; right: 6%; bottom: 0; height: 9%; translate: 0 50%; }
+.lancha-ondas i { inset: 0; border-radius: 50%; border: 1px solid rgb(240 248 255 / .5); opacity: 0; animation: lancha-onda calc(var(--period) * 2) ease-out infinite; }
+.lancha-ondas i:nth-child(2) { animation-delay: calc(var(--period) * -1); }
+.lancha-ondas i:first-child { inset: 46% 3% auto; height: max(1px, 10%); border: 0; border-radius: 1px; background: linear-gradient(90deg, transparent, rgb(226 240 246 / .6) 20% 80%, transparent);
+  animation: lancha-espuma var(--period) ease-in-out infinite alternate; }
+.lancha[data-boat='lancha-amarilla'] .lancha-img { background-image: url(/hero/marea/lancha-amarilla.webp); background-image: image-set(url(/hero/marea/lancha-amarilla.avif) type('image/avif'), url(/hero/marea/lancha-amarilla.webp) type('image/webp')); }
+.lancha[data-boat='lancha-verde'] .lancha-img { background-image: url(/hero/marea/lancha-verde.webp); background-image: image-set(url(/hero/marea/lancha-verde.avif) type('image/avif'), url(/hero/marea/lancha-verde.webp) type('image/webp')); }
+/* The yellow launch only where it fits whole and clear of the swans (its placements in hero-boats.ts, checked by its test): narrower heroes, phones
+   included, would show it cut or over the swans' water. From 1.95 it takes its second placement, bigger and further left (L16). */
+.lancha[data-boat='lancha-amarilla'] { display: none; }
+@container (min-aspect-ratio: 16/9) {
+  .lancha[data-boat='lancha-amarilla'] { display: block; }
+}
+@container (min-aspect-ratio: 195/100) {
+  .lancha[data-boat='lancha-amarilla'] { left: var(--x-1); top: var(--y-1); width: var(--w-1); height: var(--h-1); --heave: var(--heave-1); }
+}
+@keyframes lancha-heave { from { translate: 0 calc(var(--heave) * -1); } to { translate: 0 var(--heave); } }
+@keyframes lancha-pitch { from { rotate: calc(var(--pitch) * -1); } to { rotate: var(--pitch); } }
+@keyframes lancha-espuma { from { opacity: .1; } to { opacity: .5; } }
+@keyframes lancha-onda { 0% { opacity: 0; scale: .7 .5; } 20% { opacity: .6; } 100% { opacity: 0; scale: 1.04 1.3; } }
 /* ---------- Scene life and weather (CSS only; --fx-* and --night are set by the server and the HUD) ---------- */
 .fx { position: absolute; z-index: 4; pointer-events: none; }
 .fx i { position: absolute; display: block; }
@@ -401,7 +450,7 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
 .hud-time input { width: 100%; accent-color: var(--accent); }
 .ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
 .hud-actions { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
-/* D19: on desktop the HUD is a compact panel (about the lab's: under 100px) centred at the bottom.
+/* D19: on desktop the HUD is a compact panel (about the lab's: under 100px) centred at the bottom, so the launches (hero-boats.tsx) stay in view.
    Row 1: one status line (place, time, weather) + the actions. Row 2: the scene slider. The coordinates, the visitor time and the two notes stay on
    phones; on desktop the credits and the Open-Meteo attribution are in the site footer. */
 @media (min-width: 901px) {

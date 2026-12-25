@@ -9,14 +9,17 @@
  * Inputs (committed, scripts/marea/source/): day.webp, the owner's v3 day master (stage M6.3, T0: the approved
  * Imagenes/propuestas-volcan-corcovado/hero-volcan-dia-3842-v3.png, 3842 x 1638, exactly twice the 1921 x 819 picture; AI illustration edited by
  * the owner, D10), stored as WebP q96 (SSIM over the four houses 0.995-0.996 against the PNG, 1.3 MB instead of 11.6 MB),
- * and the owner's lab sprites (D8, S17): caleuche.webp (only for the «Explorar proyectos» hover since M6.3 S8; lancha-0/1.webp stay in the
- * source folder for their redesign but are not published), the five figures brujo, voladora, pincoya, trauco and
+ * and the owner's lab sprites (D8, S17): caleuche.webp (only for the «Explorar proyectos» hover since M6.3 S8; the lab's lancha-0/1.webp stay in the
+ * source folder but are not published: the realistic launches below replaced them), the five figures brujo, voladora, pincoya, trauco and
  * invunche (.webp, 216 x 240: since lanchas-realistas T2 only the kitchen carvings print them, src/lib/carving-illustrations.ts; the hero's night cast
  * and its islotes.webp left the scene), and luna.webp: the full moon of the moon layer (stage B2),
  * cut from the owner's Imagenes/luna/image_b93dbaa6.png (AI illustration, D10) to its disc (920 px square at 52, 52) and stored at 512 px, WebP q95.
  * tarde and night are not stored: they are baked here from day.webp with scripts/marea/solar.frag (a headless browser
  * runs the shader once per phase, at the master's full size), so the pipeline reproduces them and the halo fix is part of the source.
  * Every published width is cut from those full-size frames (any width up to the master's can be made by adding it to WIDTHS).
+ * The two launches of the hero (stage lanchas-realistas, T0, redone after L11/L13): lancha-amarilla.png and lancha-verde.png are the owner's redraws
+ * (hero-lab/assets/lancha-amarilla-v2.png and lancha-verde-v2.png, AI illustrations, D10) on a transparent background, levelled and cut at the
+ * waterline here (LAUNCHES).
  *
  * Outputs: <phase>-<width>.<hash>.webp for day, tarde, night at 960, 1921, 2560 and 3840 px wide (<hash>: the first 8 hex of the SHA-256 of
  * the file, listed in the manifest's HERO_FILES; a new picture is a new name, so next.config.ts serves them immutable); caleuche.avif at its
@@ -64,6 +67,37 @@ const SPRITE_AVIF = { quality: 90, effort: 6, chromaSubsampling: '4:4:4' };
 const BOATS = ['caleuche'];
 /** The figures the kitchen carvings print (src/lib/carving-illustrations.ts): published as the lab's WebP, untouched; the hero no longer shows them (T2). */
 const KITCHEN_PRINTS = ['brujo', 'voladora', 'pincoya', 'trauco', 'invunche'];
+/**
+ * The launches (lanchas-realistas, T0 after L11: «la lancha que está más lejana está inclinada»). The redraws come with alpha and no light halo
+ * (no opaque pixel with min(r, g, b) over 200 next to the transparent background; none seen on a dark ground), so nothing is keyed. They are still drawn three-quarter from
+ * above, with the hull sloping and the whole keel showing. `waterline` is the line where each hull meets the water, through two source points
+ * (measured along the boot-top: a band of the red bottom shows on B, of the green planking on C, as on a boat afloat): it is levelled by a
+ * vertical shear (x stays, y -= slope * x), which keeps the mast and the wheelhouse plumb, where a rotation by the same angle leaned C's mast
+ * 9° toward its stern. The hull is kept `below` source px under the levelled line (the stage clips it at the waterline: as the boat heaves up
+ * and pitches, more of its wet bottom shows, never a gap under it; hero-boats.ts; C is cut along `contour` instead, with nothing under it and no
+ * clip on the stage), the rest is cut away, faded over `feather` px, then cropped
+ * tight: the waterline is the sprite's row `HERO_BOATS[].sprite.waterline`. Scaled to `width`: about twice the widest they are drawn (B 200 and C 130 of the 1921 px picture, 2.64x
+ * on a 3840 x 2160 screen: 528 and 343 px). AVIF q80 and WebP q88 (the boats are a few tens of KB).
+ */
+const LAUNCHES = [
+  // B, bow to the right: red bottom from y 500 at the stern (x 350) to 590 at the bow (x 1100); the line keeps ~25 px of it. Slope 0.110 (6.3°).
+  { name: 'lancha-amarilla', waterline: [[300, 542], [1120, 632]], below: 40, feather: 5, width: 800 },
+  // C, bow to the left: the stern's keel ends at y ≈ 535 (x 1120). Cut along its keel (slope −0.157, −8.9°) C still read as leaning to its left
+  // (L16: «muy inclinada hacia su izquierda»): the three-quarter view lifts its gunwale toward the bow (slope −0.118 there). Of the cuts compared
+  // at 3x (−0.157, −0.137, −0.118, −0.095, −0.075, and −0.095 with a 1.4° turn), −0.095 (−5.4°) reads level: the gunwale about flat, the
+  // bow no longer up, the mast plumb; flatter (−0.075) sinks the bow. Cut at y 620 at the bow (L18), the line crossed the planking and left almost
+  // no green under the yellow strake: the deck sat at the water (L22: «aun esta como se se estuviera hundiendo»). Of four cuts compared in the scene
+  // (.atl/lanchas-realistas/v4/comparar-verde.png) the owner chose V2 (L23): the same slope, 51 px lower, at the bottom of the green planking
+  // (where the hull turns under), but its stern ends above that line, in the air (L25: «se levantado como si alguien la estuviera en el aire»):
+  // no straight line fits a hull drawn three-quarter from above. So `contour` (L26, after the owner's reference
+  // .atl/lanchas-realistas/referencia-duenio-verde.png): the line is 10 px higher, at the fenders' bottom, and where the hull's bottom rises
+  // above it (from ~60 % of the length to the rudder, measured from x 300 to 1155) the cut follows the bottom 8 px up, with a foam line 8 px
+  // wide along it. Of the variants compared in the scene (.atl/lanchas-realistas/v5/comparar-verde.png) it is the closest to the reference.
+  // `wet`: the last 14 px above the cut are darkened to half at it, the wet line of a boat afloat.
+  { name: 'lancha-verde', waterline: [[200, 661], [1120, 573.6]], contour: { from: 300, to: 1155, draft: 8, foam: 8 }, feather: 5, wet: 14, width: 640 },
+];
+const LAUNCH_AVIF = { quality: 80, effort: 6, chromaSubsampling: '4:4:4' };
+const LAUNCH_WEBP = { quality: 88, alphaQuality: 90, effort: 6 };
 /**
  * The moon is drawn at 2.6 % of the picture (≈ 37 px at 1440, 50 px at 1921): 256 px covers it at 2x and more. AVIF q70: 16 KB, 3 levels RMSE (q90 was 29 KB, more than the WebP).
  * Brightened here, not on screen (owner, B2 review: «Luna más clara y brillante»): gamma 1.8 lifts the disc's mean luminance from 153 to 189 of 255 and
@@ -125,6 +159,7 @@ async function writeSprites(outDir) {
     await copyFile(path.join(SOURCE_DIR, `${name}.webp`), path.join(outDir, `${name}.webp`));
     sizes[`${name}.webp`] = (await stat(path.join(outDir, `${name}.webp`))).size;
   }
+  Object.assign(sizes, await writeLaunches(outDir));
   const moon = sharp(path.join(SOURCE_DIR, `${MOON.name}.webp`)).resize(MOON.size).gamma(1, MOON.gamma);
   for (const [format, write] of [
     ['avif', (image) => image.avif(MOON.avif)],
@@ -133,6 +168,114 @@ async function writeSprites(outDir) {
     const file = `${MOON.name}.${format}`;
     await write(moon.clone()).toFile(path.join(outDir, file));
     sizes[file] = (await stat(path.join(outDir, file))).size;
+  }
+  return sizes;
+}
+
+/** Share of its colour a wet hull keeps at and under the waterline (LAUNCHES, `wet`). */
+const WET_DARK = 0.5;
+
+/** `contour`: the hull's bottom is the lowest row with this many opaque px side by side (the ropes and fenders hanging off it are narrower)... */
+const CONTOUR_RUN = 17;
+/** ...and the cut is smoothed by a moving average this many columns wide, so it has no jaggies and no corner where it leaves the straight line. */
+const CONTOUR_SMOOTH = 61;
+/** `contour.foam`: the colour of the foam line along the cut, and how much of it the hull takes at its peak, `feather` px above the cut. */
+const FOAM = { rgb: [236, 243, 246], mix: 0.75 };
+
+/**
+ * The row each column is cut at with `contour` (LAUNCHES): the straight waterline `water`, or `draft` px above the hull's bottom where that rises
+ * above it (the stern of a hull drawn three-quarter from above), so the hull meets the water along its whole length. Measured from `from` to
+ * `to` (source x), smoothed, and held at the end rows outside that span (the stem and the rudder's top rise above it).
+ */
+function contourRows(data, width, height, dyOf, { from, to, draft }, water) {
+  const half = (CONTOUR_RUN - 1) / 2;
+  const solid = (x, y) => {
+    for (let k = x - half; k <= x + half; k++) if (data[(y * width + k) * 4 + 3] <= 128) return false;
+    return true;
+  };
+  const raw = [];
+  for (let x = from; x <= to; x++) {
+    let y = height - 1;
+    while (y > 0 && !solid(x, y)) y--;
+    raw.push(Math.min(water, y + 1 + dyOf(x) - draft));
+  }
+  const reach = (CONTOUR_SMOOTH - 1) / 2;
+  const at = (i) => raw[Math.min(raw.length - 1, Math.max(0, i))];
+  const rows = new Float64Array(width);
+  for (let x = 0; x < width; x++) {
+    const i = Math.min(to, Math.max(from, x)) - from;
+    let sum = 0;
+    for (let k = i - reach; k <= i + reach; k++) sum += at(k);
+    rows[x] = sum / CONTOUR_SMOOTH;
+  }
+  return rows;
+}
+
+/**
+ * One launch levelled and cut `below` px under its waterline (LAUNCHES), or with `contour` at the waterline and along its own bottom where that
+ * rises above it, with a foam line `contour.foam` px wide along the cut; darkened over `wet` px toward the cut if set: straight RGBA, cropped to the boat.
+ */
+async function cutLaunch({ name, waterline, below = 0, contour, feather, wet = 0 }) {
+  const { data, info } = await sharp(path.join(SOURCE_DIR, `${name}.png`)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { width, height } = info;
+  const [[x0, y0], [x1, y1]] = waterline;
+  const slope = (y1 - y0) / (x1 - x0);
+  // The shear moves column x by -slope * x: the levelled picture spans these rows, and the waterline lands on row `water`.
+  const shift = Math.min(0, -slope * width);
+  const outHeight = Math.ceil(height + Math.abs(slope) * width);
+  const water = y0 - slope * x0 - shift + below;
+  const rows = contour && contourRows(data, width, height, (x) => -slope * (x + 0.5) - shift, contour, water);
+  const rgba = Buffer.alloc(width * outHeight * 4);
+  let box = { left: width, top: outHeight, right: -1, bottom: -1 };
+  for (let x = 0; x < width; x++) {
+    const dy = -slope * (x + 0.5) - shift;
+    // The row where this column is cut, and the waterline the wet line darkens toward (the same row with `contour`).
+    const cutRow = rows ? rows[x] : water;
+    const line = rows ? cutRow : water - below;
+    for (let y = 0; y < outHeight; y++) {
+      const cut = Math.min(1, Math.max(0, (cutRow - (y + 0.5)) / feather));
+      if (cut <= 0) continue;
+      // Linear between the two source rows, premultiplied so the transparent grey under the boat does not bleed into its edge.
+      const sy = y - dy;
+      const top = Math.floor(sy);
+      const f = sy - top;
+      const sum = [0, 0, 0, 0];
+      for (const [row, weight] of [[top, 1 - f], [top + 1, f]]) {
+        if (row < 0 || row >= height || weight === 0) continue;
+        const i = (row * width + x) * 4;
+        const a = (data[i + 3] / 255) * weight;
+        for (let c = 0; c < 3; c++) sum[c] += data[i + c] * a;
+        sum[3] += a;
+      }
+      const alpha = sum[3] * cut;
+      if (alpha <= 0.02) continue;
+      // The wet line: from 1 at `wet` px above the waterline down to WET_DARK at it and under it.
+      const above = line - (y + 0.5);
+      const dark = wet > 0 ? WET_DARK + (1 - WET_DARK) * Math.min(1, Math.max(0, above / wet)) : 1;
+      const o = (y * width + x) * 4;
+      // The foam line (`contour.foam`): toward FOAM.rgb, most at `feather` px above the cut, where the hull is still opaque.
+      const foam = rows ? FOAM.mix * Math.exp(-(((above - feather) / contour.foam) ** 2)) : 0;
+      for (let c = 0; c < 3; c++) rgba[o + c] = Math.round((sum[c] / sum[3]) * dark * (1 - foam) + FOAM.rgb[c] * foam);
+      rgba[o + 3] = Math.round(alpha * 255);
+      box = { left: Math.min(box.left, x), top: Math.min(box.top, y), right: Math.max(box.right, x), bottom: Math.max(box.bottom, y) };
+    }
+  }
+  return sharp(rgba, { raw: { width, height: outHeight, channels: 4 } }).extract({ left: box.left, top: box.top, width: box.right - box.left + 1, height: box.bottom - box.top + 1 });
+}
+
+/** The launches as <name>.avif and <name>.webp (LAUNCHES). */
+export async function writeLaunches(outDir) {
+  const sizes = {};
+  for (const launch of LAUNCHES) {
+    const cut = await sharp(await (await cutLaunch(launch)).png().toBuffer()).resize(launch.width);
+    for (const [format, write] of [
+      ['avif', (image) => image.avif(LAUNCH_AVIF)],
+      ['webp', (image) => image.webp(LAUNCH_WEBP)],
+    ]) {
+      const file = `${launch.name}.${format}`;
+      await write(cut.clone()).toFile(path.join(outDir, file));
+      sizes[file] = (await stat(path.join(outDir, file))).size;
+    }
   }
   return sizes;
 }
