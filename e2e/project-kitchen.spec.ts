@@ -25,13 +25,13 @@ const label = (page: Page) => page.locator('#hero .labels').getByRole('button', 
 const consoleOpener = (page: Page) => page.locator('#hero').getByRole('button', { name: /Abrir consola/ });
 const hotspots = (page: Page) => page.locator('.kitchen-hotspot');
 const room = (page: Page) => page.locator('.kroom');
-/** The view of the first-person room, in degrees of yaw (the window is -3, the left wall -86, the right wall 87). */
+/** The view of the first-person room, in degrees of yaw (the window is 0, the left wall -90, the right wall 90, the exit wall 180). */
 const yawOf = async (page: Page): Promise<number> => Number(await room(page).getAttribute('data-yaw'));
 const turnButton = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 /** Turns to the left wall with the visible button and waits for the view to settle there. */
 async function lookAtShelf(page: Page): Promise<void> {
   await turnButton(page, 'Ver las tallas').click();
-  await expect.poll(() => yawOf(page)).toBe(-86);
+  await expect.poll(() => yawOf(page)).toBe(-90);
 }
 /**
  * Brings a carving into view the way a visitor without a pointer would: turning with the arrow keys. On a phone the shelf is
@@ -82,7 +82,7 @@ const saw = (page: Page, key: 'saw-curtain' | 'saw-zoom') => page.evaluate((name
 async function openKitchen(page: Page, query = ''): Promise<void> {
   await page.goto(`/cocina${query}`);
   await expect(page.getByRole('heading', { level: 1, name: /La cocina/ })).toBeVisible({ timeout: 30_000 });
-  // The room is drawn from the plate once it has loaded: the walls and the carvings exist from then on.
+  // The room is shown once the front wall (and the view of its window) has decoded.
   await expect(page.locator('.kroom[data-ready]')).toBeAttached({ timeout: 60_000 });
 }
 
@@ -313,27 +313,22 @@ test.describe('/cocina', () => {
     expect(new Set(seen).size).toBe(3);
   });
 
-  test('M7-c: three framed prints (Invunche, Voladora, Brujo) hang on the lower shelf: decorative, not focusable, hidden from assistive tech, no click', async ({ page }) => {
+  test('M7-c / cocina definitiva: the myth prints (Brujo, Voladora, Invunche) hang in the three tall frames of the left wall: decorative, not focusable, hidden from assistive tech, no click', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openKitchen(page, '?repisa=demo');
     await lookAtShelf(page);
-    const prints = page.locator('[data-print]');
+    const prints = page.locator('[data-kind="myth"]');
     await expect(prints).toHaveCount(3);
-    expect(await prints.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-print')))).toEqual(['invunche', 'voladora', 'brujo']);
-    // Left to right on the wall as the visitor sees it.
-    const lefts = await prints.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().x));
-    expect(lefts[0]).toBeLessThan(lefts[1] ?? 0);
-    expect(lefts[1]).toBeLessThan(lefts[2] ?? 0);
-    // Each is an empty, aria-hidden plane painted with its own framed texture, out of the tab order.
+    expect(await prints.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-frame')))).toEqual(['brujo', 'voladora', 'invunche']);
+    // Each is a picture with an empty alt (decoration), out of the tab order, painted from the print's own AVIF or WebP.
     for (const print of await prints.all()) {
-      await expect(print).toHaveAttribute('aria-hidden', 'true');
-      const facts = await print.evaluate((node) => ({ tab: node.getAttribute('tabindex'), role: node.getAttribute('role'), inside: node.querySelectorAll('button,a,[tabindex],img').length, tag: node.tagName, painted: getComputedStyle(node).backgroundImage.startsWith('url("blob:') }));
-      expect(facts).toEqual({ tab: null, role: null, inside: 0, tag: 'DIV', painted: true });
+      const image = print.locator('img');
+      await expect(image).toHaveAttribute('alt', '');
+      const facts = await print.evaluate((node) => ({ tab: node.getAttribute('tabindex'), role: node.getAttribute('role'), inside: node.querySelectorAll('button,a,[tabindex]').length, tag: node.tagName }));
+      expect(facts).toEqual({ tab: null, role: null, inside: 0, tag: 'PICTURE' });
+      await expect.poll(() => image.evaluate((img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0)).toBe(true);
+      expect(await image.evaluate((img) => (img instanceof HTMLImageElement ? img.currentSrc : ''))).toMatch(/\/hero\/marea\/(brujo|voladora|invunche)\.(avif|webp)$/);
     }
-    // They stand on the lower shelf: below the carvings of the upper one.
-    const printTop = await prints.first().evaluate((node) => node.getBoundingClientRect().top);
-    const carvingBottom = await hotspots(page).first().evaluate((node) => node.getBoundingClientRect().bottom);
-    expect(printTop).toBeGreaterThan(carvingBottom);
     // Not in the accessibility tree, and a click on one opens nothing.
     expect(await room(page).ariaSnapshot()).not.toMatch(/Invunche|Voladora|Brujo/);
     const spot = await prints.nth(1).boundingBox();
@@ -431,78 +426,88 @@ test.describe('/cocina', () => {
 });
 
 /**
- * The first-person room (M7-a): a CSS 3D box around a fixed point of view, ported from the owner-approved prototype.
- * The view is read from `data-yaw` of `.kroom` (degrees; the window is -3, the left wall -86, the right wall 87).
+ * The first-person room (M7-a, cocina definitiva): a CSS 3D box of four painted walls around a fixed point of view.
+ * The view is read from `data-yaw` of `.kroom` (degrees; the window is 0, the left wall -90, the right wall 90, the exit wall 180).
  */
 test.describe('the first-person room', () => {
-  test('renders the room around the plate: the box of planes, the caption and the way to turn', async ({ page }) => {
+  test('renders the room: four painted walls as pictures, the caption and the way to turn, no canvas', async ({ page }) => {
     await openKitchen(page);
-    // The still picture gives way to the room, drawn from the plate.
-    await expect(page.locator('.kroom-fallback')).toBeHidden();
-    expect(await page.locator('.kroom-plane').count()).toBeGreaterThan(40);
-    expect(await yawOf(page)).toBe(-3);
+    expect(await yawOf(page)).toBe(0);
+    await expect(page.locator('.kwall')).toHaveCount(4);
+    for (const wall of await page.locator('.kwall').all()) await expect(wall.locator('picture > source[type="image/avif"]').first()).toHaveAttribute('srcset', /\/interior\/cocina\/.+\.avif \d+w/);
+    await expect(page.locator('canvas')).toHaveCount(0);
     await expect(page.locator('.kroom-camera')).toHaveCSS('transform-style', 'preserve-3d');
     await expect(page.locator('.kroom-camera')).toHaveCSS('transform', /^matrix3d\(/);
     await expect(page.locator('.kroom-where')).toHaveText('Frente · ventana');
     await expect(turnButton(page, 'Ver las tallas')).toBeVisible();
-    await expect(turnButton(page, 'Ver puerta')).toBeVisible();
+    await expect(turnButton(page, 'Ver el telar')).toBeVisible();
     await expect(turnButton(page, 'Volver a la ventana')).toHaveCount(0);
     await expect(page).toHaveTitle(/La cocina/);
     await expect(page.getByRole('heading', { level: 1, name: /La cocina/ })).toBeVisible();
   });
 
-  test('the turn buttons carry the view to each wall and back; with reduced motion the turn is instant (one step)', async ({ page }) => {
+  test('the turn buttons go round the four walls and back; with reduced motion the turn is instant (one step)', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openKitchen(page);
     await recordYaw(page);
     await turnButton(page, 'Ver las tallas').click();
-    await expect.poll(() => yawOf(page)).toBe(-86);
+    await expect.poll(() => yawOf(page)).toBe(-90);
     await expect(page.locator('.kroom-where')).toHaveText('Pared izquierda · tallas');
-    // Only the way back is offered from a wall.
-    await expect(turnButton(page, 'Ver las tallas')).toHaveCount(0);
-    await expect(turnButton(page, 'Ver puerta')).toHaveCount(0);
+    // From a wall there is a way to each side: the room is a ring (left: the exit wall on one side, the window on the other).
+    await expect(turnButton(page, 'Ver la puerta')).toBeVisible();
+    await expect(turnButton(page, 'Volver a la ventana')).toBeVisible();
     await turnButton(page, 'Volver a la ventana').click();
-    await expect.poll(() => yawOf(page)).toBe(-3);
-    await turnButton(page, 'Ver puerta').click();
-    await expect.poll(() => yawOf(page)).toBe(87);
-    await expect(page.locator('.kroom-where')).toHaveText('Pared derecha · puerta');
-    await turnButton(page, 'Volver a la ventana').click();
-    await expect.poll(() => yawOf(page)).toBe(-3);
+    await expect.poll(() => yawOf(page)).toBe(0);
+    await turnButton(page, 'Ver el telar').click();
+    await expect.poll(() => yawOf(page)).toBe(90);
+    await expect(page.locator('.kroom-where')).toHaveText('Pared derecha · telar');
+    await turnButton(page, 'Ver la puerta').click();
+    await expect.poll(() => yawOf(page)).toBe(180);
+    await expect(page.locator('.kroom-where')).toHaveText('Salida · puerta');
+    await turnButton(page, 'Ver las tallas').click();
+    await expect.poll(() => yawOf(page)).toBe(-90);
     // Instant: every turn painted exactly its destination, never a view in between.
-    expect(new Set(await recordedYaws(page))).toEqual(new Set(['-86.0', '-3.0', '87.0']));
+    expect(new Set(await recordedYaws(page))).toEqual(new Set(['-90.0', '0.0', '90.0', '180.0']));
   });
 
   test('motion allowed: a turn glides through intermediate views and lands on the wall', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await openKitchen(page);
     await recordYaw(page);
-    await turnButton(page, 'Ver puerta').click();
-    await expect.poll(() => yawOf(page), { timeout: 5_000 }).toBe(87);
+    await turnButton(page, 'Ver el telar').click();
+    await expect.poll(() => yawOf(page), { timeout: 5_000 }).toBe(90);
     const seen = (await recordedYaws(page)).map(Number);
     expect(seen.length).toBeGreaterThan(5);
     // Smoothstep: monotonic from the window to the wall, with views in between.
     expect(seen).toEqual([...seen].sort((a, b) => a - b));
-    expect(seen.filter((yaw) => yaw > -3 && yaw < 87).length).toBeGreaterThan(3);
+    expect(seen.filter((yaw) => yaw > 0 && yaw < 90).length).toBeGreaterThan(3);
   });
 
-  test('the arrow keys turn the view, Home returns to the window, and the limits hold', async ({ page }) => {
+  test('the arrow keys turn the view, Home returns to the window, the yaw goes all the way round and the pitch has limits', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openKitchen(page);
     await room(page).focus();
     await page.keyboard.press('ArrowLeft');
-    expect(await yawOf(page)).toBe(-7);
+    expect(await yawOf(page)).toBe(-4);
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
-    expect(await yawOf(page)).toBe(1);
+    expect(await yawOf(page)).toBe(4);
     await page.keyboard.press('ArrowUp');
     await expect(page.locator('.kroom-camera')).toHaveAttribute('style', /rotateX\(2deg\)/);
     await page.keyboard.press('Home');
-    await expect.poll(() => yawOf(page)).toBe(-3);
+    await expect.poll(() => yawOf(page)).toBe(0);
     await expect(page.locator('.kroom-camera')).toHaveAttribute('style', /rotateX\(0deg\)/);
-    for (let step = 0; step < 40; step++) await page.keyboard.press('ArrowLeft');
-    expect(await yawOf(page)).toBe(-105);
-    for (let step = 0; step < 60; step++) await page.keyboard.press('ArrowRight');
-    expect(await yawOf(page)).toBe(105);
+    // All the way round: 45 presses of 4° face the exit wall, the next one is already past it on the other side.
+    for (let step = 0; step < 45; step++) await page.keyboard.press('ArrowLeft');
+    expect(await yawOf(page)).toBe(180);
+    await expect(page.locator('.kroom-where')).toHaveText('Salida · puerta');
+    await page.keyboard.press('ArrowLeft');
+    expect(await yawOf(page)).toBe(176);
+    // The pitch stops at -8° and 9°.
+    for (let step = 0; step < 10; step++) await page.keyboard.press('ArrowUp');
+    await expect(page.locator('.kroom-camera')).toHaveAttribute('style', /rotateX\(9deg\)/);
+    for (let step = 0; step < 20; step++) await page.keyboard.press('ArrowDown');
+    await expect(page.locator('.kroom-camera')).toHaveAttribute('style', /rotateX\(-8deg\)/);
   });
 
   test('dragging turns the view toward the drag', async ({ page }) => {
@@ -514,12 +519,12 @@ test.describe('the first-person room', () => {
     await page.mouse.down();
     await page.mouse.move(view.width / 2 + 60, y, { steps: 6 });
     await page.mouse.up();
-    expect(await yawOf(page)).toBeGreaterThan(-3);
+    expect(await yawOf(page)).toBeGreaterThan(0);
     await page.mouse.move(view.width / 2, y);
     await page.mouse.down();
     await page.mouse.move(view.width / 2 - 120, y, { steps: 6 });
     await page.mouse.up();
-    expect(await yawOf(page)).toBeLessThan(-3);
+    expect(await yawOf(page)).toBeLessThan(0);
   });
 
   test('phone: the room leaves the vertical gesture to the page (pan-y) and a horizontal touch drag turns the view', async ({ page }) => {
@@ -536,13 +541,13 @@ test.describe('the first-person room', () => {
     };
     // Vertical: the browser takes the gesture for the page, so the view does not turn.
     await swipe({ x: 195, y: 300 }, { x: 195, y: 520 });
-    expect(await yawOf(page)).toBe(-3);
+    expect(await yawOf(page)).toBe(0);
     // Horizontal: it is ours.
     await swipe({ x: 100, y: 300 }, { x: 300, y: 300 });
-    await expect.poll(() => yawOf(page)).toBeGreaterThan(-3);
+    await expect.poll(() => yawOf(page)).toBeGreaterThan(0);
   });
 
-  test('the focus walks the window, the carvings (left to right) and the buttons; reaching a carving brings the view to the shelf', async ({ page }) => {
+  test('the focus walks the window, the carvings (down the bookcase), the door and the buttons; reaching a carving or the door brings the view to its wall', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openKitchen(page, '?repisa=demo');
     const count = await hotspots(page).count();
@@ -551,27 +556,34 @@ test.describe('the first-person room', () => {
     await expect(room(page)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(hotspots(page).first()).toBeFocused();
-    await expect.poll(() => yawOf(page)).toBe(-86);
+    await expect.poll(() => yawOf(page)).toBe(-90);
     for (let index = 1; index < count; index++) {
       await page.keyboard.press('Tab');
       await expect(hotspots(page).nth(index)).toBeFocused();
     }
     await page.keyboard.press('Tab');
-    await expect(turnButton(page, 'Volver a la ventana')).toBeFocused();
+    await expect(page.getByRole('link', { name: 'Puerta: salir al muelle' })).toBeFocused();
+    await expect.poll(() => yawOf(page)).toBe(180);
+    // At the exit wall the left button goes to the right wall and the right one back to the carvings.
+    await page.keyboard.press('Tab');
+    await expect(turnButton(page, 'Ver el telar')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(turnButton(page, 'Ver las tallas')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: /Ver todos los proyectos/ })).toBeFocused();
   });
 
-  test('a turn button that disappears hands the focus to the room', async ({ page }) => {
+  test('the turn buttons never disappear: the focus on one stays on it while the view turns', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openKitchen(page);
     await turnButton(page, 'Ver las tallas').focus();
     await page.keyboard.press('Enter');
-    await expect.poll(() => yawOf(page)).toBe(-86);
-    await expect(room(page)).toBeFocused();
+    await expect.poll(() => yawOf(page)).toBe(-90);
+    await expect(page.locator('#kroom-turn-left')).toBeFocused();
+    await expect(page.locator('#kroom-turn-left')).toHaveText(/Ver la puerta/);
   });
 
-  test('the three carvings stand on the left wall, left to right; each opens its ficha and Esc returns the focus to it', async ({ page }) => {
+  test('the three carvings stand on the bookcase of the left wall, one per shelf from the second down; each opens its ficha and Esc returns the focus to it', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openKitchen(page, '?repisa=demo');
     test.skip((await hotspots(page).count()) < 3, 'the CMS holds fewer than three published projects');
@@ -581,10 +593,10 @@ test.describe('the first-person room', () => {
     const boxes = await hotspots(page).evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON() as { x: number; y: number; width: number; height: number }));
     const wide = (page.viewportSize()?.width ?? 0) > 900;
     for (const [index, box] of boxes.entries()) {
-      // Big enough to touch, left to right in their plazas; on a desktop the whole shelf is in view (a phone shows part of it: it turns).
+      // Big enough to touch, one shelf lower each (the top shelf is the Caleuche's); on a desktop the whole shelf is in view (a phone shows part of it: it turns).
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
-      if (index > 0) expect(box.x).toBeGreaterThan(boxes[index - 1]?.x ?? Infinity);
+      if (index > 0) expect(box.y).toBeGreaterThan((boxes[index - 1]?.y ?? Infinity) + (boxes[index - 1]?.height ?? 0) * 0.5);
       if (wide) {
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width).toBeLessThanOrEqual((page.viewportSize()?.width ?? 0) + 1);
