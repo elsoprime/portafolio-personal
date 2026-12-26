@@ -13,7 +13,8 @@ const place = (element: HTMLElement, point: SkyPoint): void => {
 /**
  * Keeps the walk of the home (A, lámina v3, L25) on the hour of the arc clock: on every notice of the scene (a new minute in «Tiempo real», a
  * move of the explorer) it recomputes the layout for the rendered segments (`[data-walk]`, in page order) and rewrites their colours and
- * tone, and the bands (`[data-banda]`): their version, colours and sky. A night band needs the moon of its instant: the ephemeris loads
+ * tone, and the bands (`[data-banda]`): their version, colours and sky (a band with an anchor keeps the fixed place the server gave its sun and
+ * moon). A night band needs the moon of its instant: the ephemeris loads
  * on demand (band-sky.ts), as in the HUD. The server painted the same walk for the visit's minute, so on load nothing changes. The colours
  * are registered (@property in globals.css), so they ease over 0.8 s, and change at once with reduced motion.
  */
@@ -33,7 +34,7 @@ export function WalkFollower() {
         element.dataset.tone = segment.tone;
       });
 
-      const nights: Array<{ element: HTMLElement; hour: number }> = [];
+      const nights: Array<{ element: HTMLElement; hour: number; anchored: boolean }> = [];
       for (const band of layout.bands) {
         const element = document.querySelector<HTMLElement>(`[data-banda="${band.id}"]`);
         if (!element) continue;
@@ -43,19 +44,19 @@ export function WalkFollower() {
         element.dataset.version = band.version;
         if (band.sun) {
           element.dataset.astro = 'sol';
-          place(element, band.sun);
-        } else nights.push({ element, hour: band.hour });
+          if (!band.anchor) place(element, band.sun);
+        } else nights.push({ element, hour: band.hour, anchored: band.anchor !== null });
       }
       if (nights.length === 0) return;
 
       const current = ++run;
       void Promise.all([import('@/components/secciones/band-sky'), loadSceneOverride(window.location.search)]).then(([{ bandInstant, nightSky }, override]) => {
         if (current !== run) return;
-        for (const { element, hour } of nights) {
+        for (const { element, hour, anchored } of nights) {
           const sky = nightSky(bandInstant(new Date(), hour), override?.moon);
           element.dataset.astro = sky.kind;
           if (sky.kind !== 'luna') continue;
-          place(element, sky);
+          if (!anchored) place(element, sky);
           const source = element.querySelector('.band-luna source');
           const img = element.querySelector<HTMLImageElement>('.band-luna img');
           if (source?.getAttribute('srcset') !== sky.image.avif) source?.setAttribute('srcset', sky.image.avif);

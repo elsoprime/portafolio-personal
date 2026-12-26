@@ -454,12 +454,13 @@ main:has(> #hero) + footer::before { content: ''; position: absolute; inset: -1p
 
 /* The bands (L25): two fixed gaps, after Stack and after Proyectos (walk-band.tsx). The painting of each at the hour of its gap: the night
    version over the day one at --band-night, only the versions in use drawn (so only they load); faded at the edges into the colours of the
-   sections above and below. Over it the live sky: the sun on its arc by day, the real moon or the stars by night. No text on them. */
-#contenido > .band { position: relative; height: clamp(420px, 42.9vw, 640px); margin: 0 calc(50% - 50vw); overflow: hidden;
+   sections above and below. Over it the live sky: the sun on its arc by day, the real moon or the stars by night. No text on them.
+   --ox/--oy: the painting's object-position, also used to rest an anchored band's sun and moon on its painting (below). */
+#contenido > .band { --ox: .5; --oy: .48; container-type: size; position: relative; height: clamp(420px, 42.9vw, 640px); margin: 0 calc(50% - 50vw); overflow: hidden;
   background: linear-gradient(var(--above) 0 14%, var(--below) 86%);
   transition: --above .8s var(--ease), --below .8s var(--ease), --band-night .8s var(--ease); }
 .band > picture { position: absolute; inset: 0; display: block; }
-.band > picture img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 48%;
+.band > picture img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: calc(var(--ox) * 100%) calc(var(--oy) * 100%);
   mask-image: linear-gradient(transparent 0, #000 22%, #000 74%, transparent 100%); -webkit-mask-image: linear-gradient(transparent 0, #000 22%, #000 74%, transparent 100%); }
 .band > .band-noche { opacity: var(--band-night); }
 .band[data-version='dia'] > .band-noche, .band[data-version='noche'] > .band-dia { display: none; }
@@ -471,6 +472,11 @@ main:has(> #hero) + footer::before { content: ''; position: absolute; inset: -1p
   background: radial-gradient(circle, #fff8e0 0 24%, #ffdf9a 34%, color-mix(in srgb, #ffdf9a 38%, transparent) 52%, transparent 70%); }
 .band-luna { width: 52px; height: 52px; filter: drop-shadow(0 0 14px rgb(190 212 255 / .5)); }
 .band-luna img { display: block; width: 100%; height: 100%; }
+/* A band with an anchor (banda2, L30): its sun and moon rest (bottom centre) on the point --px/--py of its painting, the horizon of its bay. The
+   point follows the painting's crop (object-fit: cover at --ox/--oy, the paintings are 2880 x 1235): the painting is --pw x --ph and is
+   offset by (band - painting) x --ox/--oy. In cq units of the band (container-type above), resolved on the sun and the moon. */
+.band[data-anclado] :is(.band-sol, .band-luna) { --pw: max(100cqw, 100cqh * 2880 / 1235); --ph: calc(var(--pw) * 1235 / 2880);
+  left: calc((100cqw - var(--pw)) * var(--ox) + var(--px) * var(--pw)); top: calc((100cqh - var(--ph)) * var(--oy) + var(--py) * var(--ph)); translate: -50% -100%; }
 .band-estrellas { position: absolute; inset: 4% 0 46%; opacity: var(--band-night);
   background: radial-gradient(1.5px 1.5px at 12% 30%, rgb(190 212 255) 99%, transparent), radial-gradient(1px 1px at 37% 72%, rgb(190 212 255) 99%, transparent),
     radial-gradient(1.5px 1.5px at 61% 16%, rgb(190 212 255) 99%, transparent), radial-gradient(1px 1px at 83% 54%, rgb(190 212 255) 99%, transparent),
@@ -840,8 +846,9 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .shingles li { width: auto; z-index: calc(10 - var(--j)); }
   .shingles li:nth-child(n + 3) { margin-top: -30px; }
   .tj { height: 146px; }
-  #contenido > .band { height: 320px; }
-  .band > picture img { object-position: 50% 50%; }
+  #contenido > .band { height: 320px; --oy: .5; }
+  /* The church's painting is cropped from its left on a phone, so the bay where its sun and moon rest (x 19 %) stays in view with the church. */
+  #contenido > .band[data-banda='banda2'] { --ox: .2; }
   #hero ~ #contenido > .band + .section { padding-top: 40px; }
   .band-sol { width: 48px; height: 48px; }
   .band-luna { width: 40px; height: 40px; }

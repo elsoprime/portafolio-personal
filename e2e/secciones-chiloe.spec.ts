@@ -367,6 +367,43 @@ test.describe('A · the page follows the scene hour (lámina v3, L25)', () => {
     expect(await band.evaluate((element) => (element as HTMLElement).style.getPropertyValue('--ax'))).toBe(`${(sky.x * 100).toFixed(2)}%`);
   });
 
+  // L30: the church band's sun and moon rest on the horizon of its bay, wherever the painting is cropped. The open water between the left
+  // islands and the far hills of banda2-dia.jpg / banda2-noche.jpg (2880 x 1235): x 497-595 px, above the water line (395 px).
+  const BAY = { x0: 497, x1: 595, y0: 280, y1: 395 };
+  for (const [hora, astro] of [['10:00', 'sol'], ['22:00', 'luna']] as const) {
+    test(`at ${hora} banda2's ${astro} sits on the horizon of its bay in the painting as rendered`, async ({ page }) => {
+      await openHero(page, `?hora=${hora}&clima=despejado&luna=llena`);
+      const band = page.locator('[data-banda="banda2"]');
+      await expect(band).toHaveAttribute('data-astro', astro);
+      await bringIntoView(band);
+      const disc = band.locator(astro === 'sol' ? '.band-sol' : '.band-luna');
+      await expect(disc).toBeVisible();
+      // The shown painting (lazy) loaded, map the disc's centre into it (object-fit: cover at its object-position).
+      const painting = band.locator('picture img').filter({ visible: true }).first();
+      await expect.poll(() => painting.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+      const point = await band.evaluate((element, selector) => {
+        const img = Array.from(element.querySelectorAll<HTMLImageElement>('picture img')).find((item) => item.getBoundingClientRect().width > 0);
+        const target = element.querySelector(selector);
+        if (!img || !target) throw new Error('no painting or disc');
+        const box = img.getBoundingClientRect();
+        const scale = Math.max(box.width / img.naturalWidth, box.height / img.naturalHeight);
+        const [ox = 50, oy = 50] = getComputedStyle(img).objectPosition.split(' ').map((value) => parseFloat(value));
+        const left = box.left + ((box.width - img.naturalWidth * scale) * ox) / 100;
+        const top = box.top + ((box.height - img.naturalHeight * scale) * oy) / 100;
+        const disc = target.getBoundingClientRect();
+        const fraction = { x: (disc.left + disc.width / 2 - left) / (img.naturalWidth * scale), y: (disc.top + disc.height / 2 - top) / (img.naturalHeight * scale) };
+        return { x: fraction.x * 2880, y: fraction.y * 1235, inBand: disc.left >= box.left && disc.right <= box.right && disc.top >= box.top };
+      }, astro === 'sol' ? '.band-sol' : '.band-luna');
+      expect(point.inBand).toBe(true);
+      expect(point.x).toBeGreaterThanOrEqual(BAY.x0);
+      expect(point.x).toBeLessThanOrEqual(BAY.x1);
+      expect(point.y).toBeGreaterThanOrEqual(BAY.y0);
+      expect(point.y).toBeLessThanOrEqual(BAY.y1);
+      // The client keeps the server's place: no arc position is written on it.
+      expect(await band.evaluate((element) => (element as HTMLElement).style.getPropertyValue('--ax'))).toBe('');
+    });
+  }
+
   test('dragging the sun in Modo explorador repaints the page and the bands at the new hour, easing the colours', async ({ page }) => {
     await openHero(page);
     const bar = hud(page);

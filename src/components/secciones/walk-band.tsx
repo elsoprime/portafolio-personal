@@ -25,13 +25,14 @@ function Painting({ band, version }: { band: Band; version: 'dia' | 'noche' }) {
 /**
  * A band of the home (A, L25), in its fixed gap: the painting at the hour of its place in the walk, the day and the night versions crossfaded
  * by it (`--night`), faded at the edges into the sections around it, and the live sky over it: the sun on its arc by day, the real moon with
- * its phase or the stars by night (band-sky.ts). Decorative, no text. Rendered by the server for the visit's minute; the client updater
+ * its phase or the stars by night (band-sky.ts); a band with an anchor (banda2, L30) rests both on that point of its painting instead, placed by
+ * globals.css with the painting's own crop (`--px`/`--py`, `data-anclado`), so it stays on the bay's horizon at any width. Decorative, no text. Rendered by the server for the visit's minute; the client updater
  * (walk-follower.tsx) rewrites the same attributes and variables when the hour changes. The paintings are the owner's: banda1 (palafitos)
  * and banda2 (village with its wooden church), baked by scripts/secciones-assets.mjs.
  */
 export function WalkBand({ band, sky }: { band: Band; sky: NightSky | undefined }) {
   const astro = band.sun ? 'sol' : (sky?.kind ?? 'estrellas');
-  const point = band.sun ?? (sky?.kind === 'luna' ? sky : null);
+  const point = band.anchor ? null : (band.sun ?? (sky?.kind === 'luna' ? sky : null));
   const moon = sky?.kind === 'luna' ? sky : null;
   return (
     <div
@@ -39,11 +40,13 @@ export function WalkBand({ band, sky }: { band: Band; sky: NightSky | undefined 
       data-banda={band.id}
       data-version={band.version}
       data-astro={astro}
+      data-anclado={band.anchor ? '' : undefined}
       aria-hidden='true'
       style={cssVars({
         '--above': band.above,
         '--below': band.below,
         '--band-night': band.night.toFixed(3),
+        ...(band.anchor ? { '--px': String(band.anchor.x), '--py': String(band.anchor.y) } : {}),
         ...(point ? { '--ax': `${(point.x * 100).toFixed(2)}%`, '--ay': `${(point.y * 100).toFixed(2)}%` } : {}),
       })}
     >

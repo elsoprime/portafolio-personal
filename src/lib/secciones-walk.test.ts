@@ -73,16 +73,32 @@ describe('walkLayout: the two bands (L25)', () => {
     expect(layout.bands[1]).toMatchObject({ above: proyectos?.to, below: next?.from });
   });
 
-  it('at 10:00 both are the day version with the sun on its arc for their hour', () => {
+  it('at 10:00 both are the day version; banda1 has the sun on its arc for its hour', () => {
     const layout = at('10:00');
     expect(versions(layout)).toEqual(['banda1 dia sol', 'banda2 dia sol']);
     const hour = layout.bands[0]?.hour ?? 0;
     const expected = skyArc((hour - DECEMBER.sunrise) / (DECEMBER.sunset - DECEMBER.sunrise));
     expect(layout.bands[0]?.sun?.x).toBeCloseTo(expected.x, 9);
     expect(layout.bands[0]?.sun?.y).toBeCloseTo(expected.y, 9);
-    // The later band has the lower, more western sun.
-    expect(layout.bands[1]?.sun?.x).toBeGreaterThan(layout.bands[0]?.sun?.x ?? 1);
-    expect(layout.bands[1]?.sun?.y).toBeGreaterThan(layout.bands[0]?.sun?.y ?? 1);
+    expect(layout.bands[0]?.anchor).toBeNull();
+  });
+
+  it('banda2 (L30) rests its sun by day and its moon by night on the horizon of its bay, a fixed point of its painting, at any hour', () => {
+    // The open water between the left islands and the far hills of banda2-dia.jpg / banda2-noche.jpg (2880 x 1235): x 547 px, y 383 px.
+    const BAY = { x: 0.19, y: 0.31 };
+    for (const clock of ['05:00', '07:00', '10:00']) {
+      const band = at(clock).bands[1];
+      expect(band?.version, clock).toBe('dia');
+      expect(band?.sun, clock).toEqual(BAY);
+      expect(band?.anchor, clock).toEqual(BAY);
+    }
+    for (const clock of ['18:00', '22:00']) {
+      const band = at(clock).bands[1];
+      expect(band?.sun, clock).toBeNull();
+      expect(band?.anchor, clock).toEqual(BAY);
+    }
+    // banda1 keeps the arc: its sun moves with the hour.
+    expect(at('07:00').bands[0]?.sun).not.toEqual(at('10:00').bands[0]?.sun);
   });
 
   it('at 18:00 and 22:00 they are at night; near the dawn the two versions blend, as the Hero crossfades its pictures', () => {

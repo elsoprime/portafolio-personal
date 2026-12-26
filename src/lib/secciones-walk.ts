@@ -6,7 +6,8 @@ import { easeBlend } from './hero-phase';
  * hour (the Hero's and the arc clock's, also in Modo explorador) and the footer 12 h later. Each rendered segment (the sections and the
  * footer) paints the colours of its stretch of hours with the light or the dark tone of its middle hour, so the tone changes only between
  * segments. Two bands sit in fixed gaps (after Stack and after Proyectos), each at the hour of its gap: the day or the night version of its
- * painting crossfaded like the Hero's pictures, and the sun on its arc by day (the moon or the stars by night come from band-sky.ts).
+ * painting crossfaded like the Hero's pictures, and the sun on its arc by day (the moon or the stars by night come from band-sky.ts); a band
+ * with an anchor (banda2, L30) keeps its sun and its moon fixed on that point of its painting instead.
  * Pure: the Server Component paints the first frame with it and the client updater repaints on a new minute or a move of the explorer.
  */
 
@@ -19,15 +20,31 @@ export type BandId = 'banda1' | 'banda2';
 export type SkyPoint = { x: number; y: number };
 /**
  * `hour`: the scene hour at the band's gap. `night`: weight of the night version (0 day … 1 night), `version` which ones are drawn.
- * `above`/`below`: the colours of the segments it fades into. `sun`: where the sun is, by day (null at night).
+ * `above`/`below`: the colours of the segments it fades into. `sun`: where the sun is, by day (null at night). `anchor`: the fixed point of
+ * the painting (fractions of the painting, not of the band) where the sun by day and the moon by night rest, or null for the arc.
  */
-export type WalkBand = { id: BandId; after: string; hour: number; night: number; version: 'dia' | 'noche' | 'mezcla'; above: string; below: string; sun: SkyPoint | null };
+export type WalkBand = {
+  id: BandId;
+  after: string;
+  hour: number;
+  night: number;
+  version: 'dia' | 'noche' | 'mezcla';
+  above: string;
+  below: string;
+  sun: SkyPoint | null;
+  anchor: SkyPoint | null;
+};
 export type WalkLayout = { segments: WalkSegment[]; bands: WalkBand[] };
 
-/** The two bands (L25): the owner's palafitos after Stack, a Chiloé wooden church after Proyectos. Fixed places: the hour never adds or removes one. */
-export const WALK_BANDS: ReadonlyArray<{ id: BandId; after: string }> = [
+/**
+ * The two bands (L25): the owner's palafitos after Stack, a Chiloé wooden church after Proyectos. Fixed places: the hour never adds or removes
+ * one. The church's sun and moon rest on the horizon of its bay (L30): the open water between the left islands and the far hills, measured on
+ * design/secciones-chiloe/banda2-dia.jpg and banda2-noche.jpg (2880 x 1235, same horizon): x 547 px, y 383 px, the top of the far hills just
+ * above the water line (395 px).
+ */
+export const WALK_BANDS: ReadonlyArray<{ id: BandId; after: string; anchor?: SkyPoint }> = [
   { id: 'banda1', after: 'stack' },
-  { id: 'banda2', after: 'proyectos' },
+  { id: 'banda2', after: 'proyectos', anchor: { x: 0.19, y: 0.31 } },
 ];
 
 /** Hours from the top of the page to the bottom of the footer. */
@@ -113,7 +130,7 @@ export function walkLayout(hour: number, sun: SunHours, ids: readonly string[]):
     return { id, tone: light ? 'light' : 'dark', from: color(h0, sun), to: color(h1, sun), h0, h1 };
   });
 
-  const bands = WALK_BANDS.flatMap(({ id, after }): WalkBand[] => {
+  const bands = WALK_BANDS.flatMap(({ id, after, anchor }): WalkBand[] => {
     const index = segments.findIndex((segment) => segment.id === after);
     const above = segments[index];
     if (!above) return [];
@@ -128,7 +145,8 @@ export function walkLayout(hour: number, sun: SunHours, ids: readonly string[]):
         version: night <= 0 ? 'dia' : night >= 1 ? 'noche' : 'mezcla',
         above: above.to,
         below: segments[index + 1]?.from ?? above.to,
-        sun: night < 0.5 ? skyArc(day) : null,
+        sun: night < 0.5 ? (anchor ?? skyArc(day)) : null,
+        anchor: anchor ?? null,
       },
     ];
   });
