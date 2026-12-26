@@ -36,6 +36,11 @@ const geo = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) =>
   cssVars({ '--gx': pct(x, PLATE.width), '--gy': pct(y, PLATE.height), '--gw': pct(w, PLATE.width), '--gh': pct(h, PLATE.height) });
 const pct = (value: number, of: number): string => `${((value / of) * 100).toFixed(3)}%`;
 const clockMinutes = (clock: string): number => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
+/** Development `?hora=HH:MM` (the e2e of the home sections, which follow the hour): a minute of the day, or undefined. */
+const queryMinutes = (search: string): number | undefined => {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(new URLSearchParams(search).get('hora') ?? '');
+  return match && Number(match[1]) < 24 && Number(match[2]) < 60 ? Number(match[1]) * 60 + Number(match[2]) : undefined;
+};
 
 /** The phrase of each phase in the clock's announcements and labels (lámina 03). */
 const PHASE_TEXT = { dia: 'de día', amanecer: 'amanecer', atardecer: 'atardecer', noche: 'de noche' } as const;
@@ -69,6 +74,8 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
   // Folding from inside (Plegar) gives the focus back to the medallion without opening it again; opening from the medallion hands it to
   // «Hora de la escena» once the panel shows (a hidden control cannot take it).
   const refocus = useRef(false);
+  /** The server's sun hours, for the development `?hora=HH:MM` (read once, when the override loads). */
+  const serverWeather = useRef(weather);
   const focusRange = useRef(false);
 
   // Ancud clock: read right after mount, then on every minute boundary.
@@ -89,6 +96,12 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
     void loadSceneOverride(window.location.search).then((override) => {
       if (cancelled) return;
       if (override?.time) setTimeMode({ kind: 'manual', t: override.time.t, morning: override.time.morning, minutes: null });
+      // `override` exists only in development: there `?hora=HH:MM` also sets the clock, at that minute.
+      const forcedMinutes = override && !override.time ? queryMinutes(window.location.search) : undefined;
+      if (forcedMinutes !== undefined) {
+        const scene = minutesToSceneTime(forcedMinutes, serverWeather.current ?? approximateSunHours(getAncudClock(new Date())));
+        setTimeMode({ kind: 'manual', t: scene.t, morning: scene.morning, minutes: forcedMinutes });
+      }
       if (override?.weather) setWeatherMode({ kind: 'manual', state: override.weather });
       if (override?.hud === 'abierto') setPinned(true);
       setForcedMoon(override?.moon);
@@ -172,6 +185,7 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
     const hero = hudRef.current?.closest<HTMLElement>('.hero');
     if (hero) hero.dataset.motion = paused ? 'paused' : 'running';
   }, [paused]);
+
   // Lazy sprites (D-T8): the frame, the moons and the button plates come with the first unfold, or on desktop at the first idle moment.
   useEffect(() => {
     if (!window.matchMedia('(min-width: 901px)').matches || !('requestIdleCallback' in window)) return;
@@ -199,10 +213,20 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
   const sun = liveWeather ?? approximateSunHours(ancud ?? getAncudClock(new Date()));
   const minutes = timeMode.kind === 'manual' ? (timeMode.minutes ?? sceneTimeToMinutes(timeMode.t, timeMode.morning, sun)) : liveMinutes;
   // The WebGL water and the sun follow the same scene (time, weather, pause) through a one-way notice: the HUD stays the only time source. By hand the sun also gets the minute (G-2 D6).
+  // The home sections follow the clock's minute in both modes and its sun hours (secciones-walk.ts).
   const sceneMinutes = timeMode.kind === 'manual' ? minutes : undefined;
   useLayoutEffect(() => {
-    if (overrideLoaded && timeKnown) publishHeroScene({ t: time.t, weather: weatherState, paused, ...(sceneMinutes === undefined ? {} : { minutes: sceneMinutes }) });
-  }, [overrideLoaded, timeKnown, time.t, weatherState, paused, sceneMinutes]);
+    if (overrideLoaded && timeKnown)
+      publishHeroScene({
+        t: time.t,
+        weather: weatherState,
+        paused,
+        ...(sceneMinutes === undefined ? {} : { minutes: sceneMinutes }),
+        clockMinutes: minutes,
+        sunrise: sun.sunrise,
+        sunset: sun.sunset,
+      });
+  }, [overrideLoaded, timeKnown, time.t, weatherState, paused, sceneMinutes, minutes, sun.sunrise, sun.sunset]);
   const kind = astroKind(time.t);
   const moon = now && kind === 'luna' ? moonSprite(forcedMoon ?? moonPhase(now)) : null;
   const rail = railPoint(minutes);

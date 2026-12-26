@@ -16,8 +16,11 @@ html[data-hero-tone='dark'] .hero {
   /* Text variants of the accent colors: identical in dark, darker in the light hero so text keeps WCAG AA contrast. */
   --accent-text: var(--accent); --primary-text: var(--primary-light);
 }
-/* The hero takes the palette of the sky of the moment (html[data-hero-tone], set by the HUD): dark text on a bright day sky, whatever the page theme. */
-html[data-hero-tone='light'] .hero {
+/* The hero takes the palette of the sky of the moment (html[data-hero-tone], set by the HUD): dark text on a bright day sky, whatever the page theme.
+   The light stretches of the walk of the home take it too (T3, A: data-tone from secciones-walk.ts). */
+html[data-hero-tone='light'] .hero,
+#hero ~ #contenido > .section[data-tone='light'],
+main:has(> #hero) + footer[data-tone='light'] {
   --bg: #f3f6fb; --surface: #ffffff; --surface-hover: #eef2ff;
   --primary: #5b44d9; --primary-light: #816cf0; --accent: #0f9f7f;
   --text: #0f172a; --text-strong: #020617; --muted: #475569; --border: #c8d4e3;
@@ -393,27 +396,6 @@ img { max-width: 100%; }
 .shot figcaption { position: absolute; left: 0; right: 0; bottom: 0; display: grid; gap: 2px; padding: 40px 18px 16px; color: #f8fafc; background: linear-gradient(to top, rgba(5, 6, 12, .82), transparent); font-size: 15px; }
 .shot figcaption span { font: 11px var(--font-mono), ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: #c9d3df; }
 
-/* Stack bento */
-.bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-top: 30px; }
-.bento-card { position: relative; overflow: hidden; padding: 22px; border-radius: 22px; background: var(--surface); border: 1px solid var(--border); transition: border-color .3s, translate .3s var(--ease); }
-.bento-card::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--accent) 13%, transparent), transparent 62%); }
-.bento-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
-.bento-card:hover::after { opacity: 1; }
-.b-front { grid-column: span 7; } .b-back { grid-column: span 5; } .b-cms, .b-desk, .b-site { grid-column: span 4; }
-.b-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
-.b-ico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: #fff; flex: none; }
-.b-ico svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.b-head h3 { margin: 0; font: 600 20px var(--font-display), ui-sans-serif, sans-serif; color: var(--text-strong); }
-.b-head p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
-.b-count { margin-left: auto; font: 12px var(--font-mono), ui-monospace, monospace; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px; }
-.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.b-back .tiles, .b-cms .tiles, .b-desk .tiles, .b-site .tiles { grid-template-columns: 1fr; }
-.tile { display: grid; grid-template-columns: 44px 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--surface-hover) 55%, transparent); border: 1px solid transparent; transition: border-color .25s, translate .25s var(--ease); }
-.tile:hover { border-color: color-mix(in srgb, var(--brand, var(--accent)) 55%, transparent); translate: 0 -2px; }
-.tile-ico { grid-row: span 2; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--brand, var(--accent)) 14%, transparent); border: 1px solid color-mix(in srgb, var(--brand, var(--accent)) 30%, transparent); }
-.tile .ti { width: 22px; height: 22px; }
-.tile b { font-size: 15px; color: var(--text-strong); }
-.tile small { font-size: 12px; color: var(--muted); }
 .ti { display: inline-block; width: 16px; height: 16px; flex: none; fill: var(--brand, currentColor); }
 
 /* Projects */
@@ -438,11 +420,153 @@ img { max-width: 100%; }
 .more-link { display: inline-block; margin-top: 26px; font-weight: 600; }
 .project-filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 28px; }
 
-/* Trayectoria */
-.timeline { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-.timeline h3 { margin: 8px 0 6px; font: 600 20px var(--font-display), ui-sans-serif, sans-serif; }
-.timeline p { margin: 0 0 10px; color: var(--muted); line-height: 1.55; }
 .badge { font: 11px var(--font-mono), ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-text); }
+
+/*
+ * ---------- Home sections · Chiloé (fix-puerta-retrato T3, láminas 05-pagina-escritorio-v3 / 06-pagina-celular-v3) ----------
+ * A · The page follows the scene hour (L18): the top is the hour of the Hero and the arc clock (also in Modo explorador) and the footer
+ * about 12 h later. Each section and the footer paint their stretch, --from → --to, with the light or the dark tone (data-tone), both
+ * computed by secciones-walk.ts: on the server for the visit's minute (first paint), then by walk-follower.tsx on a new minute or a move of
+ * the explorer. The tone is that of the middle hour of each stretch, so it changes only between sections. Full-bleed border-image (ink
+ * overflow: it never widens the page). The colours are registered, so they ease over phase.crossfade (0.8 s) instead of jumping; reduced
+ * motion drops every transition (at the end of the file).
+ */
+@property --from { syntax: '<color>'; inherits: false; initial-value: #0a0a0f; }
+@property --to { syntax: '<color>'; inherits: false; initial-value: #0a0a0f; }
+@property --above { syntax: '<color>'; inherits: false; initial-value: #0a0a0f; }
+@property --below { syntax: '<color>'; inherits: false; initial-value: #0a0a0f; }
+@property --band-night { syntax: '<number>'; inherits: true; initial-value: 0; }
+/* The bands and the border-images reach past the content column; the page itself never scrolls sideways. */
+main:has(> #hero) { overflow-x: clip; }
+/* The same gradient as the section's own background too: tools that read the background (axe, forced colours) see the painted stop, not the dark page. */
+#hero ~ #contenido > .section, main:has(> #hero) + footer {
+  --walk: linear-gradient(var(--from), var(--to));
+  color: var(--text); background: var(--walk); border-image: var(--walk) fill 0 / 0 / 0 100vw;
+  transition: --from .8s var(--ease), --to .8s var(--ease);
+}
+/* The footer's stretch also covers its top margin; the border-image hides its top rule, so a line draws it again. */
+main:has(> #hero) + footer { position: relative; border-image-outset: 80px 100vw 0; }
+main:has(> #hero) + footer::before { content: ''; position: absolute; inset: -1px 0 auto; border-top: 1px solid var(--border); }
+/* #0f9f7f reaches only 2.9 : 1 on the warm stops: the light stretches ring focus with the AA accent text colour. */
+#hero ~ #contenido > .section[data-tone='light'] :focus-visible { outline-color: var(--accent-text); }
+/* The terminal cards are darkened for the night page; by day they are the plain surface, as in the artboard. */
+#hero ~ #contenido > #sobre-mi .solve li { background: var(--surface); }
+
+/* The bands (L25): two fixed gaps, after Stack and after Proyectos (walk-band.tsx). The painting of each at the hour of its gap: the night
+   version over the day one at --band-night, only the versions in use drawn (so only they load); faded at the edges into the colours of the
+   sections above and below. Over it the live sun on its arc by day; at night the night painting alone (L31). No text on them.
+   --ox/--oy: the painting's object-position, also used to rest an anchored band's sun on its painting (below). */
+#contenido > .band { --ox: .5; --oy: .48; container-type: size; position: relative; height: clamp(420px, 42.9vw, 640px); margin: 0 calc(50% - 50vw); overflow: hidden;
+  background: linear-gradient(var(--above) 0 14%, var(--below) 86%);
+  transition: --above .8s var(--ease), --below .8s var(--ease), --band-night .8s var(--ease); }
+.band > picture { position: absolute; inset: 0; display: block; }
+.band > picture img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: calc(var(--ox) * 100%) calc(var(--oy) * 100%);
+  mask-image: linear-gradient(transparent 0, #000 22%, #000 74%, transparent 100%); -webkit-mask-image: linear-gradient(transparent 0, #000 22%, #000 74%, transparent 100%); }
+.band > .band-noche { opacity: var(--band-night); }
+.band[data-version='dia'] > .band-noche, .band[data-version='noche'] > .band-dia { display: none; }
+.band-cielo { position: absolute; inset: 0; pointer-events: none; }
+.band-sol { display: none; position: absolute; left: var(--ax, 50%); top: var(--ay, 30%); translate: -50% -50%; transition: left .8s var(--ease), top .8s var(--ease);
+  width: 64px; height: 64px; border-radius: 50%; opacity: calc(1 - 2 * var(--band-night));
+  background: radial-gradient(circle, #fff8e0 0 24%, #ffdf9a 34%, color-mix(in srgb, #ffdf9a 38%, transparent) 52%, transparent 70%); }
+.band[data-astro='sol'] .band-sol { display: block; }
+/* A band with an anchor (banda2, L30): its sun rests (bottom centre) on the point --px/--py of its painting, the horizon of its bay. The
+   point follows the painting's crop (object-fit: cover at --ox/--oy, the paintings are 2880 x 1235): the painting is --pw x --ph and is
+   offset by (band - painting) x --ox/--oy. In cq units of the band (container-type above), resolved on the sun. */
+.band[data-anclado] .band-sol { --pw: max(100cqw, 100cqh * 2880 / 1235); --ph: calc(var(--pw) * 1235 / 2880);
+  left: calc((100cqw - var(--pw)) * var(--ox) + var(--px) * var(--pw)); top: calc((100cqh - var(--ph)) * var(--oy) + var(--py) * var(--ph)); translate: -50% -100%; }
+#hero ~ #contenido > .band + .section { padding-top: 40px; }
+
+/* B · The title on a wooden plaque, its number on a tejuela (madera literals of design/system.md). */
+.sec-head { position: relative; z-index: 1; display: grid; justify-items: start; gap: 18px; margin-bottom: 34px; }
+.sec-head .kicker { margin: 0; }
+.plaque { position: relative; display: inline-flex; align-items: center; gap: 20px; max-width: 100%; padding: 12px 40px 14px 18px; border-radius: 12px; transform-origin: calc(100% - 18px) 14px;
+  background: repeating-linear-gradient(180deg, #8a5a3529 0 1px, transparent 1px 9px), repeating-linear-gradient(180deg, transparent 0 21px, #6b3f231a 21px 23px), linear-gradient(180deg, #e6d4ae, #b98b57 58%, #a06b3f);
+  box-shadow: inset 0 0 0 1px #5b3a22, inset 0 2px 0 -1px #ffedd366, 0 3px 5px #080811a6; }
+.plaque::before, .plaque::after { content: ''; position: absolute; right: 14px; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #f6dfa4, #b98b57 55%, #5b3a22); }
+.plaque::before { top: 10px; }
+.plaque::after { bottom: 10px; }
+.plaque .section-title { margin: 0; color: #140805; text-shadow: 0 1px 0 #ffedd38c; }
+.plaque .section-title:focus-visible { outline-offset: 8px; }
+.tejuela-num { position: relative; flex: none; display: grid; place-items: end center; width: 54px; height: 74px; margin: -24px 0 -30px; padding-bottom: 12px;
+  border-radius: 5px 5px 27px 27px / 5px 5px 24px 24px; transform: rotate(-4deg);
+  background: repeating-linear-gradient(90deg, #6b3f231a 0 1px, transparent 1px 7px), var(--tj, #8a5a35);
+  box-shadow: inset 0 0 0 1px #5b3a22, inset 0 2px 0 -1px #ffedd366, 0 3px 5px #080811a6; color: var(--tj-ink, #f8fafc); font: 700 20px var(--font-mono), ui-monospace, monospace; letter-spacing: -.04em; }
+.tejuela-num::before { content: ''; position: absolute; top: 9px; left: 50%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #f6dfa4, #b98b57 55%, #5b3a22); }
+#sobre-mi .tejuela-num { --tj: #3d8fb0; --tj-ink: #140805; }
+#stack .tejuela-num { --tj: #f69b4a; --tj-ink: #140805; }
+#proyectos .tejuela-num { --tj: #c0392b; }
+#trayectoria .tejuela-num { --tj: #8a5a35; }
+#contacto .tejuela-num { --tj: #0a7a61; padding-bottom: 12px; font-size: 28px; }
+
+/* C · Stack as tejuelas nailed on a palafito wall: one batten per course with its category carved on a label. */
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.stack-hint { margin: 10px 0 0; font: 12px var(--font-mono), ui-monospace, monospace; color: var(--muted); }
+.wall { margin-top: 30px; }
+.course { position: relative; z-index: calc(10 - var(--i)); display: grid; grid-template-columns: 224px 1fr; gap: 24px; align-items: start; }
+.course + .course { margin-top: -34px; }
+.course:hover, .course:focus-within { z-index: 20; }
+.course::before { content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: 66px; height: 26px; border-radius: 3px;
+  background: repeating-linear-gradient(180deg, #8a5a3529 0 1px, transparent 1px 6px), repeating-linear-gradient(90deg, transparent 0 140px, #6b3f2333 140px 142px, transparent 142px 260px), linear-gradient(180deg, #d2b483, #a06b3f 70%, #8a5a35);
+  box-shadow: inset 0 0 0 1px #5b3a22, inset 0 2px 0 -1px #ffedd366, 0 3px 4px #080811a6; }
+.course-label { position: relative; margin-top: 52px; padding: 9px 30px 10px 16px; border-radius: 4px 10px 10px 4px; color: #140805;
+  background: repeating-linear-gradient(180deg, #8a5a3529 0 1px, transparent 1px 7px), repeating-linear-gradient(180deg, transparent 0 17px, #6b3f231a 17px 19px), linear-gradient(180deg, #e6d4ae, #c9a06c 70%, #b98b57);
+  box-shadow: inset 0 0 0 1px #5b3a22, inset 0 2px 0 -1px #ffedd366, inset 0 -3px 0 -1px #6b3f2340, 0 3px 5px #080811a6; }
+.course-label::before, .course-label::after { content: ''; position: absolute; right: 11px; width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #f6dfa4, #b98b57 55%, #5b3a22); box-shadow: 0 1px 0 #ffedd38c; }
+.course-label::before { top: 9px; }
+.course-label::after { bottom: 9px; }
+.course-label h3 { margin: 0; font: 700 17px var(--font-display), ui-sans-serif, sans-serif; letter-spacing: .01em; text-shadow: 0 1px 0 #ffedd38c; }
+.course-label p { margin: 2px 0 0; font: 12px var(--font-mono), ui-monospace, monospace; text-shadow: 0 1px 0 #ffedd366; }
+.shingles { display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.course:nth-child(even) .shingles { padding-left: 84px; }
+.shingles li { --c: var(--paint); position: relative; flex: none; width: var(--w, 168px); transform: rotate(var(--r, 0deg)); transform-origin: 50% 0; filter: drop-shadow(0 5px 3px #140805a6); }
+/* Per shingle a little paler (sun-bleached) or darker (weathered) than the course paint. */
+.shingles li.v-b { --c: color-mix(in srgb, var(--paint) var(--pale, 88%), #ffedd3); }
+.shingles li.v-c { --c: color-mix(in srgb, var(--paint) var(--weather, 90%), #5b3a22); }
+.tj { display: block; width: 100%; height: 156px; padding: 0; border: 0; background: none; cursor: pointer; perspective: 700px; color: inherit; text-align: center; border-radius: 4px 4px 50% 50% / 4px 4px 32% 32%; }
+.tj-in { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .45s var(--ease); }
+.tj:focus-visible .tj-in, .tj[aria-pressed='true'] .tj-in { transform: rotateY(180deg); }
+@media (hover: hover) { .tj:hover .tj-in { transform: rotateY(180deg); } }
+.face { position: absolute; inset: 0; isolation: isolate; display: grid; align-content: end; justify-items: center; gap: 1px; padding: 0 14px 16px; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.face > .wood { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; }
+.front { color: var(--ink); }
+.front b { font: 600 17px/1.2 var(--font-display), ui-sans-serif, sans-serif; text-shadow: var(--ink-halo); }
+.turn { font: 700 13px var(--font-mono), ui-monospace, monospace; opacity: .9; text-shadow: var(--ink-halo); }
+.back { transform: rotateY(180deg); color: #140805; padding-bottom: 20px; }
+.back b { font: 700 20px/1.15 var(--font-display), ui-sans-serif, sans-serif; color: #6b3f23; text-shadow: 0 1px 0 #ffedd38c; }
+.back small { font: 12px/1.35 var(--font-body), ui-sans-serif, system-ui, sans-serif; }
+/* Light paints carry dark ink with a paint-coloured halo; dark paints carry light ink with a soft shadow. */
+[data-ink='dark'] { --ink: #140805; --weather: 95%; }
+[data-ink='dark'] .front { --ink-halo: 0 0 3px var(--c), 0 1px 0 #ffedd359; }
+[data-ink='light'] { --ink: #f8fafc; --ink-halo: 0 1px 1px #140805a6; --pale: 94%; }
+/* v3 front: the official mark (Simple Icons, CC0) burned into the paint (tejuela-sprite.tsx, burn-l / burn-d); a monogram for a tool without one. */
+.burn { width: 40px; height: 40px; margin-bottom: 6px; overflow: visible; }
+.burn use, .burn text { fill: #2a1608; }
+.burn text { font: 700 14px var(--font-mono), ui-monospace, monospace; letter-spacing: -.8px; }
+[data-ink='dark'] .burn g { filter: url(#burn-l); }
+[data-ink='light'] .burn g { filter: url(#burn-d); }
+.back small { max-width: 15ch; }
+
+/* E · Trayectoria: a rope hanging from a beam, one buoy per experience; the current one glows (and says «actualidad»). */
+.rope-wrap { position: relative; max-width: 1040px; margin: 0 auto; padding: 78px 0 64px; }
+.beam { position: absolute; top: 18px; left: 50%; z-index: 2; width: 240px; height: 30px; margin-left: -120px; border-radius: 4px;
+  background: repeating-linear-gradient(180deg, #8a5a3529 0 1px, transparent 1px 7px), linear-gradient(180deg, #e6d4ae, #b98b57 58%, #a06b3f);
+  box-shadow: inset 0 0 0 1px #5b3a22, inset 0 2px 0 -1px #ffedd366, 0 3px 5px #080811a6; }
+.rope { position: absolute; top: 40px; bottom: 20px; left: 50%; width: 14px; margin-left: -7px; border-radius: 7px;
+  background: repeating-linear-gradient(-55deg, #e6d4ae 0 5px, #b98b57 5px 10px, #8a5a35 10px 12px); box-shadow: inset 0 0 0 1px #5b3a22, 0 3px 5px #080811a6; }
+.rope::after { content: ''; position: absolute; left: -5px; right: -5px; bottom: 0; height: 22px; border-radius: 10px; background: #6b3f23; box-shadow: inset 0 0 0 1px #433224, inset 0 2px 0 -1px #ffedd366; }
+.knots { position: relative; display: grid; gap: 30px; margin: 0; padding: 0; list-style: none; }
+.knot { position: relative; display: grid; grid-template-columns: 1fr 76px 1fr; align-items: center; }
+.knot + .knot { margin-top: -84px; }
+.buoy { grid-column: 2; grid-row: 1; justify-self: center; position: relative; z-index: 1; width: 38px; height: 48px; border-radius: 50% / 46%;
+  background: linear-gradient(#c0392b 0 36%, #f8fafc 36% 62%, #c0392b 62%); box-shadow: inset 0 0 0 1px #5b3a22, inset 0 3px 0 -1px #ffedd366, 0 3px 5px #080811a6; }
+.knot.is-now .buoy { box-shadow: inset 0 0 0 1px #5b3a22, 0 0 0 4px #fff1c2, 0 0 22px 6px #ffda9788; }
+.knot-card { position: relative; grid-row: 1; grid-column: 1; }
+.knot:nth-child(even) .knot-card { grid-column: 3; }
+.knot-card::after { content: ''; position: absolute; top: 50%; right: -38px; width: 38px; height: 6px; margin-top: -3px; border-radius: 3px;
+  background: repeating-linear-gradient(-55deg, #e6d4ae 0 3px, #b98b57 3px 6px, #8a5a35 6px 7px); box-shadow: inset 0 0 0 1px #5b3a22; }
+.knot:nth-child(even) .knot-card::after { right: auto; left: -38px; }
+.knot-card h3 { margin: 8px 0 6px; font: 600 20px var(--font-display), ui-sans-serif, sans-serif; color: var(--text-strong); }
+.knot-card p { margin: 0 0 10px; color: var(--muted); line-height: 1.55; }
 
 /* Contacto */
 .contact-big { font: 700 clamp(36px, 6vw, 84px)/1 var(--font-display), ui-sans-serif, sans-serif; letter-spacing: -.04em; text-decoration: none; color: var(--text-strong); }
@@ -665,12 +789,9 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .hud[data-modo='explorer'] :is(.hud-tuhora .weather-note, .hud-coords) { display: none; }
   .hud-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .content { padding: 0 18px; }
-  .about-grid, .project-grid, .timeline { grid-template-columns: 1fr; }
+  .about-grid, .project-grid { grid-template-columns: 1fr; }
   .gallery { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; padding-bottom: 6px; }
   .shot { flex: 0 0 84%; aspect-ratio: 4 / 5; scroll-snap-align: start; }
-  .bento { grid-template-columns: 1fr; }
-  .b-front, .b-back, .b-cms, .b-desk, .b-site { grid-column: auto; }
-  .tiles { grid-template-columns: 1fr; }
   footer { padding: 26px 18px 50px; }
 }
 /*
@@ -685,6 +806,53 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .moon-glow { left: calc(var(--moon-x) - 65% + 163.5px + 50cqw - var(--left) + 6px); top: calc(42% - (42% - var(--moon-y)) * .59); }
   .meteors i:nth-child(1) { --x: calc(100cqw - 4px); --y: 28%; --a: 125deg; --l: 4cqw; }
   .meteors i:nth-child(2) { --x: calc(100cqw - 6px); --y: 28.5%; --a: 125deg; --l: 3.8cqw; }
+}
+/*
+ * Entrance of the home sections (owner, 2026-12-26: «por cada sesion incluir animación utilizando tailwindcss o propiedad css»): the reveal
+ * mechanism above (scroll-driven, IntersectionObserver fallback in scroll-effects.tsx) with keyframes for each piece: the plaques swing in on
+ * their nails, the tejuelas settle course by course, the buoys drop down the rope, the sunset fades in. Their ranges end a little before the
+ * piece has fully entered, so whatever is in view after a reload, or at the very bottom of the page (the footer, a fraction of a pixel short), is whole. Transforms and opacity
+ * only (no layout shift); reduced motion shows them still (the rule right below).
+ */
+@keyframes plaqueSwing { from { opacity: 0; rotate: -9deg; } 65% { opacity: 1; rotate: 2deg; } }
+@keyframes shingleSettle { from { opacity: 0; translate: 0 -28px; rotate: -1.5deg; } }
+@keyframes buoyDrop { from { opacity: 0; translate: 0 -48px; } 70% { opacity: 1; translate: 0 6px; } }
+@keyframes bandIn { from { opacity: 0; scale: 1.06; } }
+@supports (animation-timeline: view()) {
+  .plaque.reveal { animation-name: plaqueSwing; animation-range: entry 0% entry 85%; }
+  .wall.stagger > .course { animation-name: shingleSettle; animation-range: entry 0% entry 85%; }
+  .knots.stagger > .knot { animation-name: buoyDrop; animation-range: entry 0% entry 85%; }
+  .band img.reveal { animation-name: bandIn; animation-range: entry 0% entry 85%; }
+  footer.stagger > * { animation-range: entry 0% entry 85%; }
+}
+@media (max-width: 900px) {
+  #hero ~ #contenido > .section { padding-top: 84px; }
+  .plaque { gap: 14px; padding: 10px 30px 12px 14px; }
+  .tejuela-num { width: 46px; height: 64px; margin: -20px 0 -26px; padding-bottom: 10px; font-size: 18px; }
+  .course { grid-template-columns: 1fr; gap: 12px; }
+  .course + .course { margin-top: 26px; }
+  .course::before { top: 15px; }
+  .course-label { margin-top: 0; justify-self: start; }
+  .course:nth-child(even) .shingles { padding-left: 0; }
+  .shingles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; }
+  .shingles li { width: auto; z-index: calc(10 - var(--j)); }
+  .shingles li:nth-child(n + 3) { margin-top: -30px; }
+  .tj { height: 146px; }
+  #contenido > .band { height: 320px; --oy: .5; }
+  /* The church's painting is cropped from its left on a phone, so the bay where its sun rests (x 19 %) stays in view with the church. */
+  #contenido > .band[data-banda='banda2'] { --ox: .2; }
+  #hero ~ #contenido > .band + .section { padding-top: 40px; }
+  .band-sol { width: 48px; height: 48px; }
+  .burn { width: 34px; height: 34px; margin-bottom: 4px; }
+  .rope-wrap { padding: 64px 0 56px; }
+  .beam { top: 14px; left: 0; width: 72px; margin-left: 0; }
+  .rope { left: 29px; }
+  .knot { grid-template-columns: 72px 1fr; }
+  .knot + .knot { margin-top: 0; }
+  .buoy { grid-column: 1; }
+  .knot-card, .knot:nth-child(even) .knot-card { grid-column: 2; }
+  .knot-card::after, .knot:nth-child(even) .knot-card::after { right: auto; left: -18px; width: 18px; }
+  .knot-card h3 { font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

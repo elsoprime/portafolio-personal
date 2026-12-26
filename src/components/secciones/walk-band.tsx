@@ -1,0 +1,54 @@
+import { cssVars } from '@/lib/css-vars';
+import type { WalkBand as Band } from '@/lib/secciones-walk';
+
+/** Every band painting comes in these widths (scripts/secciones-assets.mjs): 1440 x 617 at the largest. */
+const WIDTHS = [780, 1200, 1440];
+const srcSet = (name: string, format: 'avif' | 'webp') => WIDTHS.map((width) => `/secciones/${name}-${width}.${format} ${width}w`).join(', ');
+/** Full width on desktop; on a phone the band is 320 px tall, so the painting covers it about 750 px wide. */
+const SIZES = '(max-width: 900px) 750px, 100vw';
+
+/** One version of the band's painting: lazy, decorative. Only the versions the hour needs are drawn (display), so only they load. */
+function Painting({ band, version }: { band: Band; version: 'dia' | 'noche' }) {
+  const name = `${band.id}-${version}`;
+  return (
+    <picture className={`band-${version}`}>
+      <source type='image/avif' srcSet={srcSet(name, 'avif')} sizes={SIZES} />
+      <img className='reveal' src={`/secciones/${name}-1440.webp`} srcSet={srcSet(name, 'webp')} sizes={SIZES} width={1440} height={617} alt='' loading='lazy' decoding='async' />
+    </picture>
+  );
+}
+
+/**
+ * A band of the home (A, L25), in its fixed gap: the painting at the hour of its place in the walk, the day and the night versions crossfaded
+ * by it (`--night`), faded at the edges into the sections around it, and the live sun over it by day, on its arc; at night the night painting
+ * alone, no live moon or stars (L31). A band with an anchor (banda2, L30) rests its sun on that point of its painting instead, placed by
+ * globals.css with the painting's own crop (`--px`/`--py`, `data-anclado`), so it stays on the bay's horizon at any width. Decorative, no text. Rendered by the server for the visit's minute; the client updater
+ * (walk-follower.tsx) rewrites the same attributes and variables when the hour changes. The paintings are the owner's: banda1 (palafitos)
+ * and banda2 (village with its wooden church), baked by scripts/secciones-assets.mjs.
+ */
+export function WalkBand({ band }: { band: Band }) {
+  const point = band.anchor ? null : band.sun;
+  return (
+    <div
+      className='band'
+      data-banda={band.id}
+      data-version={band.version}
+      data-astro={band.sun ? 'sol' : undefined}
+      data-anclado={band.anchor ? '' : undefined}
+      aria-hidden='true'
+      style={cssVars({
+        '--above': band.above,
+        '--below': band.below,
+        '--band-night': band.night.toFixed(3),
+        ...(band.anchor ? { '--px': String(band.anchor.x), '--py': String(band.anchor.y) } : {}),
+        ...(point ? { '--ax': `${(point.x * 100).toFixed(2)}%`, '--ay': `${(point.y * 100).toFixed(2)}%` } : {}),
+      })}
+    >
+      <Painting band={band} version='dia' />
+      <Painting band={band} version='noche' />
+      <span className='band-cielo'>
+        <span className='band-sol' />
+      </span>
+    </div>
+  );
+}

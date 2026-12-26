@@ -6,8 +6,20 @@ import type { WeatherState } from '@/lib/weather';
  * `null` until the HUD has read the clock, so nothing draws a time of day that is not the one on the page.
  */
 
-/** `minutes` is the Ancud minute of the day the visitor put the scene at (explorer mode, G-2 D6); absent in «Tiempo real», where the scene is the real clock. */
-export type HeroSceneState = { t: number; weather: WeatherState; paused: boolean; minutes?: number };
+/**
+ * `minutes` is the Ancud minute of the day the visitor put the scene at (explorer mode, G-2 D6); absent in «Tiempo real», where the scene is the real clock.
+ * `clockMinutes` is the minute the arc clock shows in both modes and `sunrise`/`sunset` the sun hours it uses (decimal, Ancud): the page walk of
+ * the home sections follows them (secciones-walk.ts).
+ */
+export type HeroSceneState = {
+  t: number;
+  weather: WeatherState;
+  paused: boolean;
+  minutes?: number;
+  clockMinutes?: number;
+  sunrise?: number;
+  sunset?: number;
+};
 
 let current: HeroSceneState | null = null;
 const listeners = new Set<() => void>();
@@ -15,7 +27,17 @@ const listeners = new Set<() => void>();
 export const getHeroScene = (): HeroSceneState | null => current;
 
 export function publishHeroScene(next: HeroSceneState): void {
-  if (current && current.t === next.t && current.weather === next.weather && current.paused === next.paused && current.minutes === next.minutes) return;
+  if (
+    current &&
+    current.t === next.t &&
+    current.weather === next.weather &&
+    current.paused === next.paused &&
+    current.minutes === next.minutes &&
+    current.clockMinutes === next.clockMinutes &&
+    current.sunrise === next.sunrise &&
+    current.sunset === next.sunset
+  )
+    return;
   current = next;
   for (const listener of [...listeners]) listener();
 }
