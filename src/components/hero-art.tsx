@@ -1,4 +1,3 @@
-import { preload } from 'react-dom';
 import { artBoxVars } from '@/components/art-box-vars';
 import { HeroBoats } from '@/components/hero-boats';
 import { HeroCoast } from '@/components/hero-coast';
@@ -7,19 +6,7 @@ import { HeroMoon } from '@/components/hero-moon';
 import { HeroPicture } from '@/components/hero-picture';
 import { HeroWaterLoader } from '@/components/hero-water-loader';
 import { HERO_ASSETS } from '@/lib/hero-assets';
-import { HERO_MEDIA, heroImage, heroSizes } from '@/lib/hero-image';
 import { HERO_PHASES, type HeroPhase } from '@/types/hero';
-
-/**
- * Asks for the LCP image before the `<img>` is parsed: one preload per branch of the `<picture>`, with the same media, srcset and sizes, so the
- * browser fetches only the matching one and picks the same file as the picture (one download). Not `<Image preload>`: it has no `media`.
- */
-function preloadLcp(phase: HeroPhase): void {
-  const image = heroImage(phase);
-  const sizes = heroSizes();
-  preload(image.src, { as: 'image', fetchPriority: 'high', imageSrcSet: image.srcSet, imageSizes: sizes, media: HERO_MEDIA.wide });
-  preload(image.src, { as: 'image', fetchPriority: 'high', imageSrcSet: image.phoneSrcSet, imageSizes: sizes, media: HERO_MEDIA.phone });
-}
 
 const others = (phase: HeroPhase): HeroPhase[] => HERO_PHASES.filter((p) => p !== phase);
 
@@ -34,7 +21,6 @@ const others = (phase: HeroPhase): HeroPhase[] => HERO_PHASES.filter((p) => p !=
  * The picture box is sized and placed by CSS alone, so the server-rendered page is already framed.
  */
 export function HeroArt({ phase }: { phase: HeroPhase }) {
-  preloadLcp(phase);
   return (
     <div className='stage' id='escena'>
       <div className='sky-fill' aria-hidden='true'>

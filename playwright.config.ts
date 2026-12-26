@@ -8,7 +8,7 @@ export default defineConfig({
   testDir: 'e2e',
   // Production-only specs (the error page needs Strapi unreachable; the long-task check is about the build, not `next dev`):
   // they run with playwright.prod.config.ts (`npm run test:e2e:prod`).
-  testIgnore: ['error-page.spec.ts', 'kitchen-long-task.spec.ts'],
+  testIgnore: ['error-page.spec.ts', 'kitchen-long-task.spec.ts', 'hero-fase-inicial.spec.ts'],
   fullyParallel: true,
   reporter: 'list',
   use: { baseURL, channel: 'msedge' },
