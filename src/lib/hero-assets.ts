@@ -41,18 +41,18 @@ export const HERO_ASSETS = {
   ],
   "horizon": 536,
   "skyTop": {
-    "day": "#55a2f0",
-    "tarde": "#6d749b",
+    "day": "#54a2f0",
+    "tarde": "#676c98",
     "night": "#060d1f"
   },
   "seaBottom": {
     "day": "#387381",
-    "tarde": "#773d2b",
+    "tarde": "#753b2a",
     "night": "#091527"
   },
   "copyLuma": {
     "day": 0.798,
-    "tarde": 0.692,
+    "tarde": 0.669,
     "night": 0.188
   }
 } as const satisfies HeroAssets;
@@ -60,28 +60,28 @@ export const HERO_ASSETS = {
 /** File of each background per width under /hero/marea/, named by its content (<phase>-<width>.<hash>.webp): served immutable (next.config.ts). */
 export const HERO_FILES = {
   "day": {
-    "960": "day-960.5b007d18.webp",
-    "1921": "day-1921.780ce367.webp",
-    "2560": "day-2560.a6d30448.webp",
-    "3840": "day-3840.6383528a.webp"
+    "960": "day-960.f2bc7807.webp",
+    "1921": "day-1921.7e0f5e56.webp",
+    "2560": "day-2560.fb82bdd7.webp",
+    "3840": "day-3840.2169e01e.webp"
   },
   "tarde": {
-    "960": "tarde-960.e3eb54e8.webp",
-    "1921": "tarde-1921.4ba38671.webp",
-    "2560": "tarde-2560.b9b948de.webp",
-    "3840": "tarde-3840.2ee3c26c.webp"
+    "960": "tarde-960.8a3b958f.webp",
+    "1921": "tarde-1921.1e4654db.webp",
+    "2560": "tarde-2560.f3d978a1.webp",
+    "3840": "tarde-3840.3618168e.webp"
   },
   "night": {
-    "960": "night-960.4035d8f6.webp",
-    "1921": "night-1921.2e02d481.webp",
-    "2560": "night-2560.6e01498c.webp",
-    "3840": "night-3840.56ab40b7.webp"
+    "960": "night-960.d0c45cd9.webp",
+    "1921": "night-1921.dbf5d83c.webp",
+    "2560": "night-2560.3cfb8267.webp",
+    "3840": "night-3840.95557452.webp"
   }
 } as const satisfies Readonly<Record<HeroPhase, Readonly<Record<number, string>>>>;
 
 /** Tiny WebP of each background as a data URL (32 px wide): the blurred first paint under the sharp picture (D22). */
 export const HERO_PLACEHOLDERS = {
-  "day": "data:image/webp;base64,UklGRhwBAABXRUJQVlA4IBABAADwBQCdASogAA4APm0skUWkIqGYBABABsS2AE6ZQjub0mmAepXvKqNA2oecfISku2T9+HC/FkxOaAD+/wTRlmO3H4hpcSTLaRUna4ASf2/8j7e+l6n4H9CItkfvy21Yshj919HOeDt+qXdj8avK+v8NFOTMQWLdfHpJwr04272J50rm//mUkVnIb4k2RKJS/GdFEPWwFMkkJ7zUH0/7GXiqR4cvIWRDVKeJLFfb+4kVZbyhsHjK6X8+my+XHn4/LX/gTBarN4/vLZnw6ksM5zlnMFjXFjCnmbCMpWcjqUBZOlD01Emjmi3jqvwAUv4J30xJC6WW1xhV3scssq/nXiQQnSoVgHY+Ngs8M10cF4oAAA==",
-  "tarde": "data:image/webp;base64,UklGRugAAABXRUJQVlA4INwAAAAQBQCdASogAA4APm0uk0WkIqGYBABABsS2AE6ZQjgA6EqDcdHePt3rsvqQPUTuVWQAAP7GBDMXUVcZK4goZrC72PoC4cS2W41Fvq0YtP2lGRUsGb3Yv/bv2SZtgR9P/I2v/x3lp+jzfbGJp+3WjtfPeq2VRJUeAMyXA5+nkyIZtNEM1JUi5J5P3XzR5937OXCn+PUncQiXI1rOqBnl/HZu8H1LbHYthabYOu3Ao+q1S0KBFMjd/c579VfN144uwltJmpjnfTycTL5IAaC6RRsXTT92jQ+e7xjZP8AA",
-  "night": "data:image/webp;base64,UklGRpQAAABXRUJQVlA4IIgAAAAQBACdASogAA4APm0qkUWkIqGYBABABsSxhuCiHKsKj9D0Qe2BXCcbAAD+/FfVHBMUFqDAp5DiilEwalN5HIoCmjLW4qLX8aQP/39fblPgkIVB6N9cp49RIY9kpMD/87Hvp+8/A/mYWU/cDizvQTc4cuMVgQrJZLZVTp+dWdoQrXZxDonjfYAA"
+  "day": "data:image/webp;base64,UklGRhABAABXRUJQVlA4IAQBAABwBQCdASogAA4APm0qkUWkIqGYBABABsS2AE6ZQjgRZoVWSI+SsPKK2URoPZXaPSsUdoEAAP7/BNGUdbd7b+/H3w60SOalw0hz6Y9n8/ppi/Q4MybwtXZLdw5vlLJFOLtuwjwohRvSipfX+GinJmIKzeqTCiDV6ZjRJxltKdLb0haE4WQLAHv5vnhAvH+MzFcH0osZvEr/Y+/fzI7eD8W7nbxXwOMHuF/rSrvI6r2Q+duPmFRSyf0/p/H6GrkPYMFaC4xoDqmrqTJVrvT6rSE4+T8UIfNzujizaR0fWADunmzXE/2oRdZFORKMkV/1hlEMzWkZOKkBBMko9opZSewvFAAAAA==",
+  "tarde": "data:image/webp;base64,UklGRtgAAABXRUJQVlA4IMwAAACwBACdASogAA4APm0sk0WkIqGYBABABsS2AE6ZQjuA6CyDo7GeaLIflKV2TQbAAP7GBDIwyo6V34aPbkpFCrKfFESgJewpf/pkTN5QSuGGqEtrd1OXczeP1JWerX/8ja/MSSjc6ozF4u78rDnKIh9kljF2a0JN0XCCesrlYpYda8eTvkXhBBKf46Tm5+ICPrtG5d9w/W4T1l42X/PF4vBhvW2RWrS8BFMZfwTX7Kdg2fxa79wxDkvpHKbObJGAxXwMgA+pWW9CWNm1aAA=",
+  "night": "data:image/webp;base64,UklGRpAAAABXRUJQVlA4IIQAAADwAwCdASogAA4APm0qkkWkIqGYBABABsSg3BRDlWFMAB6IPbArhL0AAP78V9UcExQWoMCnkOKKUTBqU3kcigKaMtbiotNdbG/7+vtynwSEKg9G+uU8eokMeyUmB/+dj30/efgfzMLKfuBxZ3oJucOXGKwIVksgofAQGry2IAPupMcmKAA="
 } as const satisfies Readonly<Record<HeroPhase, string>>;

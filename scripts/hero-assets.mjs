@@ -6,8 +6,8 @@
  *   npm run hero:assets
  *   npm run hero:assets -- --placeholders    (only the inline placeholders, from the committed backgrounds; nothing in public/ changes)
  *
- * Inputs (committed, scripts/marea/source/): day.webp, the owner's v3 day master (stage M6.3, T0: the approved
- * Imagenes/propuestas-volcan-corcovado/hero-volcan-dia-3842-v3.png, 3842 x 1638, exactly twice the 1921 x 819 picture; AI illustration edited by
+ * Inputs (committed, scripts/marea/source/): day.webp, the owner's v3 day master without the painted sun (stage G-2 A: the approved
+ * Imagenes/propuestas-volcan-corcovado/hero-volcan-dia-3842-v3-sin-sol.png, the sun is drawn in code, 3842 x 1638, exactly twice the 1921 x 819 picture; AI illustration edited by
  * the owner, D10), stored as WebP q96 (SSIM over the four houses 0.995-0.996 against the PNG, 1.3 MB instead of 11.6 MB),
  * and the owner's lab sprites (D8, S17): caleuche.webp (only for the «Explorar proyectos» hover since M6.3 S8; the lab's lancha-0/1.webp stay in the
  * source folder but are not published: the realistic launches below replaced them), the five figures brujo, voladora, pincoya, trauco and
