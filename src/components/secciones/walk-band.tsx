@@ -26,8 +26,8 @@ function Painting({ band, version }: { band: Band; version: 'dia' | 'noche' }) {
  * A band of the home (A, L25), in its fixed gap: the painting at the hour of its place in the walk, the day and the night versions crossfaded
  * by it (`--night`), faded at the edges into the sections around it, and the live sky over it: the sun on its arc by day, the real moon with
  * its phase or the stars by night (band-sky.ts). Decorative, no text. Rendered by the server for the visit's minute; the client updater
- * (walk-follower.tsx) rewrites the same attributes and variables when the hour changes. The paintings are provisional until the owner's
- * banda1 (palafitos) and banda2 (wooden church) arrive: same file names, re-baked by scripts/secciones-assets.mjs.
+ * (walk-follower.tsx) rewrites the same attributes and variables when the hour changes. The paintings are the owner's: banda1 (palafitos)
+ * and banda2 (village with its wooden church), baked by scripts/secciones-assets.mjs.
  */
 export function WalkBand({ band, sky }: { band: Band; sky: NightSky | undefined }) {
   const astro = band.sun ? 'sol' : (sky?.kind ?? 'estrellas');
