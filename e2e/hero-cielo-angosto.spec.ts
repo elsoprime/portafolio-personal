@@ -1,12 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import { openHero } from './hero-helpers';
+import { openHero, sceneQuery } from './hero-helpers';
 
 // M6.3 L18 (owner: «Arreglarlo en este mismo PR»): on phones narrower than 390 px the compact copy (L15, L17) fills the sky where the moon
 // climbs and the shooting stars fall at 390, so there both move to free sky. The same rules as hero-moon.spec.ts (:97, :130) and
 // hero-meteors.spec.ts (:128), at 375 × 812 and 360 × 780 (those specs pin 390 and the desktop, which do not change).
 
 test.setTimeout(120_000);
+
+// The open phone clock lies over the picture by design (D-T7, a transient overlay): the sky is checked against the folded one (`sceneQuery`).
 
 const SIZES = [
   { width: 375, height: 812 },
@@ -109,7 +111,7 @@ for (const size of SIZES) {
     });
 
     test('the full moon at its apex is in free sky: clear of the copy and the HUD, above the water and behind the clouds', async ({ page }) => {
-      await openHero(page, '?hora=noche&clima=despejado&luna=0.5');
+      await openHero(page, sceneQuery(page, '?hora=noche&clima=despejado&luna=0.5'));
       await expect(disc(page)).toBeVisible();
       await expect(page.locator('#escena .water-host')).toHaveCount(1);
       await expectDiscClear(page, 'the moon at the apex');
@@ -130,18 +132,18 @@ for (const size of SIZES) {
     });
 
     test('a waxing quarter is lit on the left and a waning one on the right, with nothing over the disc', async ({ page }) => {
-      await openHero(page, '?hora=noche&clima=despejado&luna=0.25');
+      await openHero(page, sceneQuery(page, '?hora=noche&clima=despejado&luna=0.25'));
       await page.addStyleTag({ content: HIDE_OVERLAYS });
       await expectDiscClear(page, 'the waxing quarter');
       await expect.poll(() => leftOverRight(page), { timeout: 15_000 }).toBeGreaterThan(1.5);
-      await openHero(page, '?hora=noche&clima=despejado&luna=0.75');
+      await openHero(page, sceneQuery(page, '?hora=noche&clima=despejado&luna=0.75'));
       await page.addStyleTag({ content: HIDE_OVERLAYS });
       await expectDiscClear(page, 'the waning quarter');
       await expect.poll(() => leftOverRight(page), { timeout: 15_000 }).toBeLessThan(1 / 1.5);
     });
 
     test('each streak runs down the right half of the sky toward the horizon, inside the screen, clear of the copy, the full moon and the HUD', async ({ page }) => {
-      await openHero(page, '?hora=noche&clima=despejado&luna=llena');
+      await openHero(page, sceneQuery(page, '?hora=noche&clima=despejado&luna=llena'));
       await expect(page.locator('#escena .moon-disc')).toBeVisible();
       const { lines, controls, art, hud } = await frame(page);
       expect(art && hud).toBeTruthy();

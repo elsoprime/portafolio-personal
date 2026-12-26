@@ -19,7 +19,7 @@ const settled = (page: Page, selector: string) =>
   expect.poll(() => page.locator(selector).evaluate((node) => node.getAnimations({ subtree: true }).filter((animation) => animation.playState === 'running').length)).toBe(0);
 
 test.describe('desktop arc clock', () => {
-  test.skip(({ viewport }) => (viewport?.width ?? 0) < 901, 'the phone bar is unchanged in T2');
+  test.skip(({ viewport }) => (viewport?.width ?? 0) < 901, 'desktop; the phone layout is in hud-reloj.spec.ts');
 
   for (const size of SIZES) {
     test(`at ${size.width}x${size.height} night the folded medallion is centred and clear of the house signs and the boats`, async ({ page }) => {

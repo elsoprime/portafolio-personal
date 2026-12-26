@@ -98,13 +98,14 @@ test.describe('HUD', () => {
   test('Pausar and Reanudar freeze and resume the scene', async ({ page }) => {
     await openHero(page);
     const pause = hud(page).getByRole('button', { name: /^(Pausar|Reanudar)$/ });
-    await expect(pause).toHaveText('Pausar');
+    // Its name (on a phone the plate shows a glyph, ❚❚ or ▶, and the name is the accessible one).
+    await expect(pause).toHaveAccessibleName('Pausar');
     await expect(page.locator('#hero')).toHaveAttribute('data-motion', 'running');
     await pause.click();
-    await expect(pause).toHaveText('Reanudar');
+    await expect(pause).toHaveAccessibleName('Reanudar');
     await expect(page.locator('#hero')).toHaveAttribute('data-motion', 'paused');
     await pause.click();
-    await expect(pause).toHaveText('Pausar');
+    await expect(pause).toHaveAccessibleName('Pausar');
     await expect(page.locator('#hero')).toHaveAttribute('data-motion', 'running');
   });
   test('with reduced motion the pause button says so and is disabled', async ({ page }) => {

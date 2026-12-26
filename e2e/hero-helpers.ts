@@ -25,6 +25,17 @@ export async function openHero(page: Page, query = ''): Promise<void> {
   if (search.get('hud') === 'abierto') await expect(bar).toHaveAttribute('data-estado', 'expandido');
 }
 
+/**
+ * The query for a check of the scene itself (the houses, the sky): on a phone the open arc clock lies over the picture by design (D-T7, a
+ * transient overlay that folds after 6 s), so there the check runs with the clock folded, as a visitor sees the scene.
+ */
+export const sceneQuery = (page: Page, query = ''): string => {
+  if ((page.viewportSize()?.width ?? 0) > 900) return query;
+  const search = new URLSearchParams(query);
+  search.set('hud', 'plegado');
+  return `?${search.toString()}`;
+};
+
 /** The backgrounds of the other times of day load on demand (D15): touches the time slider, the first interaction that asks for them, and waits until all three are decoded. */
 export async function heroImagesLoaded(page: Page): Promise<void> {
   await hud(page).getByRole('slider', { name: 'Hora de la escena' }).focus();

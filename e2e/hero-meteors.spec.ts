@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { hud, openHero } from './hero-helpers';
+import { hud, openHero, sceneQuery } from './hero-helpers';
 
 test.setTimeout(120_000);
 
@@ -126,7 +126,8 @@ test.describe('shooting stars', () => {
   });
 
   test('each streak runs down the right half of the sky toward the horizon, inside the screen and clear of the copy, the full moon at its apex and the HUD', async ({ page }) => {
-    await openHero(page, '?hora=noche&clima=despejado&luna=llena');
+    // On a phone the open clock lies over the picture by design (D-T7, a transient overlay): the sky is checked against the folded one.
+    await openHero(page, sceneQuery(page, '?hora=noche&clima=despejado&luna=llena'));
     await expect(page.locator('#escena .moon-disc')).toBeVisible();
     const view = page.viewportSize();
     expect(view).not.toBeNull();
@@ -236,7 +237,8 @@ test.describe('shooting stars', () => {
   });
 
   test('they request nothing and take no click: the houses answer at their centre with a streak held mid-path', async ({ page }) => {
-    await openHero(page, '?hora=noche&clima=despejado');
+    // On a phone the open clock would lie over the houses (D-T7, a transient overlay): the hero opens with it folded there.
+    await openHero(page, sceneQuery(page, '?hora=noche&clima=despejado'));
     await expect(meteors(page)).toBeVisible();
     const styles = await page.evaluate(() =>
       [...document.querySelectorAll('#escena .meteors, #escena .meteors *')].flatMap((el) =>

@@ -31,7 +31,7 @@ if (typeof window !== 'undefined') void loadSceneOverride(window.location.search
 
 const asWeatherState = (value: string): WeatherState | undefined => WEATHER_STATES.find((state) => state === value);
 
-/** Plate rectangle → its place in the plate box, in percent (the stylesheet reads them on desktop only). */
+/** Plate rectangle → its place on the plate, in percent (the centre on both layouts; the side pieces on desktop only). */
 const geo = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) =>
   cssVars({ '--gx': pct(x, PLATE.width), '--gy': pct(y, PLATE.height), '--gw': pct(w, PLATE.width), '--gh': pct(h, PLATE.height) });
 const pct = (value: number, of: number): string => `${((value / of) * 100).toFixed(3)}%`;
@@ -44,7 +44,7 @@ const PHASE_TEXT = { dia: 'de día', amanecer: 'amanecer', atardecer: 'atardecer
  * The arc clock of the hero (stage hud-reloj-arco, T2; lámina 03): folded as the owner's medallion with the sun or the moon and the Ancud
  * time; open, the plate with the live sky, the sun or the moon on the rail of the day, the scene time, the weather, «Tiempo real» (the
  * time and the weather of Ancud) and «Modo explorador» (drag the sun or the moon, pick the weather), pause and the visitor's time. On a
- * phone (≤ 900 px) it keeps the bar it had (T3 brings the phone composition).
+ * phone (≤ 900 px, T3, lámina 04) the same DOM shows only the arch of the plate, with the side pieces in a wood sheet under it (globals.css).
  * It drives the image scene by writing CSS variables and data attributes on `.hero` (see `heroVars`); the stylesheet
  * does the crossfade, the weather layers and the pause. No React state per frame.
  */
@@ -332,7 +332,7 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
         }}
       >
         <span className='med-vidrio' aria-hidden='true' />
-        <HudPicture images={HUD_SPRITES.medallon} sizes='102px' className='med-aro' />
+        <HudPicture images={HUD_SPRITES.medallon} sizes='(min-width: 901px) 102px, 64px' className='med-aro' />
         <span className='med-dentro' aria-hidden='true'>
           <span className='med-astro'>{astroPicture}</span>
           <span>{formatMinutes(minutes)}</span>
@@ -340,13 +340,32 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
       </button>
 
       <div className='hud-panel' id='hud-panel' onPointerMove={poke} onPointerDown={poke} onKeyDown={poke} onFocus={poke} onBlur={poke} onWheel={poke}>
-        <div className='hud-plate' ref={plateRef}>
-          <ArcSky t={time.t} weather={weatherState} />
-          {assets ? <HudPicture images={HUD_SPRITES.marco} sizes='(min-width: 901px) 960px, 100vw' className='hud-marco' /> : null}
-          <ArcOverlay liveMinutes={liveMinutes} showNotch={mode === 'explorer'} drag={drag} />
-          <div className='hud-astro' data-astro={kind} style={{ left: pct(rail.x, PLATE.width), top: pct(rail.y, PLATE.height) }} {...drag}>
-            {astroPicture}
+        {/* The plate box; `.hud-lamina` is the whole plate in it (on a phone wider than the box, which shows only its arch, x 344-892). */}
+        <div className='hud-plate'>
+          <div className='hud-lamina' ref={plateRef}>
+            <ArcSky t={time.t} weather={weatherState} />
+            {assets ? (
+              <HudPicture images={HUD_SPRITES.marco} sizes='(min-width: 901px) 960px, calc(min(100vw - 20px, 420px) * 2.256)' className='hud-marco' />
+            ) : null}
+            <ArcOverlay liveMinutes={liveMinutes} showNotch={mode === 'explorer'} drag={drag} />
+            <div className='hud-astro' data-astro={kind} style={{ left: pct(rail.x, PLATE.width), top: pct(rail.y, PLATE.height) }} {...drag}>
+              {astroPicture}
+            </div>
+            <div className='hud-centro hud-pieza' style={geo(GEO.text)}>
+              <p className='hud-estado'>
+                <span className='hud-marca' aria-hidden='true' />
+                {mode === 'live' ? 'En vivo · Ancud' : 'Modo explorador'}
+              </p>
+              <p className='hud-hora'>
+                <time>{formatMinutes(minutes)}</time>
+              </p>
+              <p className='hud-clima'>
+                <WeatherIcon state={weatherState} />
+                <span>{weatherText}</span>
+              </p>
+            </div>
           </div>
+          <p className='sr-only'>Construyendo desde Ancud, Chiloé</p>
 
           <div className='hud-slider'>
             <label htmlFor='hud-time-range'>Hora de la escena</label>
@@ -377,7 +396,10 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
               Arrastra el sol o la luna por el arco. Flechas: 15 minutos; Re Pág y Av Pág: una hora; Inicio y Fin: medianoche.
             </p>
           </div>
+        </div>
 
+        {/* The side pieces: on desktop each on its glass of the plate (display: contents), on a phone the wood sheet under the arch. */}
+        <div className='hud-hoja'>
           <div className='hud-modo hud-pieza' style={geo(GEO.leftGlass)}>
             <p className='hud-eyebrow' id='hud-modo-t'>
               Modo
@@ -391,36 +413,25 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
               </button>
             </div>
             <button className='hud-placa hud-placa-chico hud-pausa' type='button' disabled={reducedMotion} onClick={() => setPausedChoice(!pausedChoice)}>
-              {reducedMotion ? 'Movimiento reducido' : paused ? 'Reanudar' : 'Pausar'}
+              <span className='hud-glifo' aria-hidden='true'>
+                {reducedMotion ? '–' : paused ? '▶' : '❚❚'}
+              </span>
+              <span className='hud-txt'>{reducedMotion ? 'Movimiento reducido' : paused ? 'Reanudar' : 'Pausar'}</span>
             </button>
           </div>
           <p className='hud-coords hud-pieza' style={geo(GEO.coords)}>
             41°52′S 73°49′W · Ancud, Chiloé
           </p>
 
-          <div className='hud-centro hud-pieza' style={geo(GEO.text)}>
-            <p className='hud-estado'>
-              <span className='hud-marca' aria-hidden='true' />
-              {mode === 'live' ? 'En vivo · Ancud' : 'Modo explorador'}
-            </p>
-            <p className='hud-hora'>
-              <time>{formatMinutes(minutes)}</time>
-            </p>
-            <p className='hud-clima'>
-              <WeatherIcon state={weatherState} />
-              <span>{weatherText}</span>
-            </p>
-          </div>
-          <p className='sr-only'>Construyendo desde Ancud, Chiloé</p>
-
           <div className='hud-tuhora hud-pieza' style={geo(GEO.rightGlass)}>
             {mode === 'live' ? (
               <>
-                <p className='hud-eyebrow'>Tu hora</p>
+                {/* The spaces only show on a phone, where these run as one line (in the desktop's flex boxes they are not drawn). */}
+                <p className='hud-eyebrow'>Tu hora</p>{' '}
                 <p className='hud-tu-fila'>
-                  <span className='hud-tu-reloj'>{visitor?.clock ?? '--:--'}</span>
+                  <span className='hud-tu-reloj'>{visitor?.clock ?? '--:--'}</span>{' '}
                   <span className='hud-tu-local'>Local</span>
-                </p>
+                </p>{' '}
               </>
             ) : (
               <div className='hud-chips' role='radiogroup' aria-label='Clima de la escena'>
@@ -444,7 +455,7 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
           </div>
 
           <button className='hud-placa hud-placa-chico hud-plegar hud-pieza' type='button' style={geo(GEO.plegar)} aria-expanded={expanded} aria-controls='hud-panel' onClick={foldBack}>
-            Plegar <span aria-hidden='true'>▾</span>
+            <span className='hud-txt'>Plegar</span> <span aria-hidden='true'>▾</span>
           </button>
         </div>
       </div>
