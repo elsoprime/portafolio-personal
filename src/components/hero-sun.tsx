@@ -27,7 +27,8 @@ function measureCopy(): TextBox[] | undefined {
   return boxes.length > 0 ? boxes : undefined;
 }
 
-const percent = (fraction: number): string => `${(fraction * 100).toFixed(3)}%`;
+/** A fraction of the picture as a plain percent number: globals.css reads it as cqw/cqh in `translate` (no unit here). */
+const percent = (fraction: number): string => (fraction * 100).toFixed(3);
 
 /**
  * The sun of Ancud on the hero (G-2 B, odd/tasks/g2-cielo-sol.md): a disc and a halo in CSS at the place `sunSky` gives for the instant, cut by
