@@ -22,8 +22,12 @@ type Media = z.output<typeof MediaSchema>;
 type FormatName = 'large' | 'medium' | 'small' | 'thumbnail';
 
 const THUMBNAIL_FORMATS = ['medium', 'small', 'thumbnail', 'large'] as const satisfies readonly FormatName[];
-const PORTRAIT_FORMATS = ['medium', 'small', 'thumbnail'] as const satisfies readonly FormatName[];
 const ORIGINAL_ONLY = [] as const satisfies readonly FormatName[];
+
+/** The CMS knob, or its default when empty, kept inside [min, max]. */
+function knob(value: number | null | undefined, fallback: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value ?? fallback));
+}
 
 function resolveUrl(path: string): string {
   return path.startsWith('http') ? path : `${env.STRAPI_URL}${path}`;
@@ -137,13 +141,15 @@ export const ProfileSchema = z
     education: row.education,
     about: row.about || undefined,
     hobbies: row.hobbies,
-    portraitUrl: mediaUrl(row.portrait, PORTRAIT_FORMATS),
-    portraitOpacity: row.portraitOpacity ?? 0.92,
-    portraitBlur: row.portraitBlur ?? 10,
-    portraitScale: row.portraitScale ?? 1,
-    portraitX: row.portraitX ?? 0,
-    portraitY: row.portraitY ?? 0,
-    maskStop: row.maskStop ?? 72,
+    // The original (896 px wide today): the medium format (562 px) is blurry at DPR 2 in a 430 px column (T2).
+    portraitUrl: mediaUrl(row.portrait, ORIGINAL_ONLY),
+    // D-T2: opacity, halo blur (px), scale, offset (px) and where the fade starts (%), clamped so a typo in the CMS cannot hide or break the portrait.
+    portraitOpacity: knob(row.portraitOpacity, 0.92, 0, 1),
+    portraitBlur: knob(row.portraitBlur, 10, 0, 80),
+    portraitScale: knob(row.portraitScale, 1, 0.5, 1.5),
+    portraitX: knob(row.portraitX, 0, -120, 120),
+    portraitY: knob(row.portraitY, 0, -120, 120),
+    maskStop: knob(row.maskStop, 72, 40, 95),
   }));
 
 export const PhotoSchema = z

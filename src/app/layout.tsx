@@ -45,8 +45,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
+    // data-scroll-behavior: Next turns html's smooth scroll off while it routes, so a client navigation lands at the top (S1); #anchors stay smooth.
     <html
       lang='es'
+      data-scroll-behavior='smooth'
       className={`${fontDisplay.variable} ${fontBody.variable} ${fontMono.variable}`}
     >
       <body>{children}</body>

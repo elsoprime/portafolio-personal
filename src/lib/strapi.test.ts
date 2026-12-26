@@ -271,11 +271,11 @@ describe('getProfile', () => {
     expect(profile?.about).toContain('desarrollador full stack en Ancud');
   });
 
-  it('resolves the portrait against STRAPI_URL, preferring medium', async () => {
+  it('resolves the portrait against STRAPI_URL, using the original file (sharp at DPR 2, T2)', async () => {
     asProduction();
     respondWith({ data: { ...profileFixture.data, portrait: mediaFixture } });
     const profile = await getProfile();
-    expect(profile?.portraitUrl).toBe(`${env.STRAPI_URL}/uploads/medium_captura_a1.png`);
+    expect(profile?.portraitUrl).toBe(`${env.STRAPI_URL}/uploads/captura_a1.png`);
   });
 
   it('parses skills and education stored as JSON', async () => {
