@@ -5,7 +5,8 @@ import { formatClock, getAncudClock } from '../src/lib/ancud-time';
 // (`s-maxage=60, stale-while-revalidate`), the first visitor after a quiet spell gets the clock and the phase of the last render.
 const ancudClock = (): string => formatClock(getAncudClock(new Date()));
 const LIVE_URL = `http://127.0.0.1:${Number(process.env.E2E_PROD_PORT ?? '3300') + 1}`; // the server of playwright.prod.config.ts with Strapi up
-const CLOCK = /<time id="clock">(\d{2}:\d{2})<\/time>/;
+// The arc clock (hero-hud.tsx) server-renders the Ancud time of the request in its root's `data-clock` (the old `<time id="clock">` went with stage hud-reloj-arco).
+const CLOCK = /data-clock="(\d{2}:\d{2})"/;
 const PHASE = /<div class="phase" data-phase="(day|tarde|night)">/;
 
 test.describe('initial phase of the hero (production)', () => {
