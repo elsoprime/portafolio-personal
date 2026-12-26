@@ -6,8 +6,8 @@ import { easeBlend } from './hero-phase';
  * hour (the Hero's and the arc clock's, also in Modo explorador) and the footer 12 h later. Each rendered segment (the sections and the
  * footer) paints the colours of its stretch of hours with the light or the dark tone of its middle hour, so the tone changes only between
  * segments. Two bands sit in fixed gaps (after Stack and after Proyectos), each at the hour of its gap: the day or the night version of its
- * painting crossfaded like the Hero's pictures, and the sun on its arc by day (the moon or the stars by night come from band-sky.ts); a band
- * with an anchor (banda2, L30) keeps its sun and its moon fixed on that point of its painting instead.
+ * painting crossfaded like the Hero's pictures, and the sun on its arc by day (no live astro at night, L31); a band with an anchor (banda2,
+ * L30) keeps its sun fixed on that point of its painting instead.
  * Pure: the Server Component paints the first frame with it and the client updater repaints on a new minute or a move of the explorer.
  */
 
@@ -21,7 +21,7 @@ export type SkyPoint = { x: number; y: number };
 /**
  * `hour`: the scene hour at the band's gap. `night`: weight of the night version (0 day … 1 night), `version` which ones are drawn.
  * `above`/`below`: the colours of the segments it fades into. `sun`: where the sun is, by day (null at night). `anchor`: the fixed point of
- * the painting (fractions of the painting, not of the band) where the sun by day and the moon by night rest, or null for the arc.
+ * the painting (fractions of the painting, not of the band) where the sun rests, or null for the arc.
  */
 export type WalkBand = {
   id: BandId;
@@ -38,7 +38,7 @@ export type WalkLayout = { segments: WalkSegment[]; bands: WalkBand[] };
 
 /**
  * The two bands (L25): the owner's palafitos after Stack, a Chiloé wooden church after Proyectos. Fixed places: the hour never adds or removes
- * one. The church's sun and moon rest on the horizon of its bay (L30): the open water between the left islands and the far hills, measured on
+ * one. The church's sun rests on the horizon of its bay (L30): the open water between the left islands and the far hills, measured on
  * design/secciones-chiloe/banda2-dia.jpg and banda2-noche.jpg (2880 x 1235, same horizon): x 547 px, y 383 px, the top of the far hills just
  * above the water line (395 px).
  */
@@ -52,7 +52,7 @@ const SPAN = 12;
 /** Share of the 12 h of each segment (the artboard's 0 · .22 · .46 · .66 · .86 · .95 · 1), normalised over the rendered ones. */
 const WEIGHT: Record<string, number> = { 'sobre-mi': 22, stack: 24, proyectos: 20, trayectoria: 20, contacto: 9, pie: 5 };
 const DEFAULT_WEIGHT = 10;
-/** The arc of the sun and the moon over a band: from its left to its right, on the horizon of the paintings and up to the apex. */
+/** The arc of the sun over a band: from its left to its right, on the horizon of the paintings and up to the apex. */
 const ARC = { x0: 0.14, x1: 0.86, horizon: 0.56, apex: 0.2 } as const;
 
 const mod24 = (h: number): number => ((h % 24) + 24) % 24;

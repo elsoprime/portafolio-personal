@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { bandInstant, nightSky } from '@/components/secciones/band-sky';
-import { approximateSunHours, moonPhase } from './ancud-time';
-import { moonSky } from './moon-sky';
+import { approximateSunHours } from './ancud-time';
 import { skyArc, walkLayout, type SunHours, type WalkLayout } from './secciones-walk';
 
 // The page walk of lámina v3 (odd/tasks/fix-puerta-retrato.md L18, L25): the top of the page is the scene hour and the footer 12 h later;
-// two fixed bands, each at the hour of its gap, with the sun by day and the real moon or the stars by night.
+// two fixed bands, each at the hour of its gap, with the sun by day and no live astro at night (L31).
 
 /** Sun hours of the solstices and an equinox (the artboard's seasonal approximation, the same the HUD falls back to). */
 const DECEMBER = approximateSunHours({ year: 2026, month: 12, day: 21 });
@@ -83,7 +81,7 @@ describe('walkLayout: the two bands (L25)', () => {
     expect(layout.bands[0]?.anchor).toBeNull();
   });
 
-  it('banda2 (L30) rests its sun by day and its moon by night on the horizon of its bay, a fixed point of its painting, at any hour', () => {
+  it('banda2 (L30) rests its sun by day on the horizon of its bay, a fixed point of its painting, at any hour', () => {
     // The open water between the left islands and the far hills of banda2-dia.jpg / banda2-noche.jpg (2880 x 1235): x 547 px, y 383 px.
     const BAY = { x: 0.19, y: 0.31 };
     for (const clock of ['05:00', '07:00', '10:00']) {
@@ -178,42 +176,4 @@ describe('walkLayout: AA contrast (4.5 : 1) at every hour', () => {
       });
     }
   }
-});
-
-describe('nightSky: the real moon over a night band, or the stars', () => {
-  const HOUR = 3_600_000;
-  /** Every hour of December 2026. */
-  const hours = Array.from({ length: 31 * 24 }, (_, i) => new Date(Date.UTC(2026, 11, 1) + i * HOUR));
-
-  it('the moon above the horizon: its phase sprite, mirrored for Ancud, on its arc between rise and set', () => {
-    const full = hours.find((date) => Math.abs(moonPhase(date) - 0.5) < 0.03 && moonSky(date).above && Math.abs(moonSky(date).progress - 0.5) < 0.2);
-    if (!full) throw new Error('no full moon up in December 2026');
-    const sky = nightSky(full);
-    expect(sky).toMatchObject({ kind: 'luna', mirror: true, image: { webp: '/hero/hud/luna-4.webp' } });
-    if (sky.kind === 'luna') expect({ x: sky.x, y: sky.y }).toEqual(skyArc(moonSky(full).progress));
-  });
-
-  it('the stars when the moon is below the horizon', () => {
-    const below = hours.find((date) => Math.abs(moonPhase(date) - 0.5) < 0.03 && !moonSky(date).above);
-    if (!below) throw new Error('no full moon down in December 2026');
-    expect(nightSky(below)).toEqual({ kind: 'estrellas' });
-  });
-
-  it('the stars on a nearly new moon, even with the moon up', () => {
-    const nearlyNew = hours.find((date) => Math.min(moonPhase(date), 1 - moonPhase(date)) < 0.02 && moonSky(date).above);
-    if (!nearlyNew) throw new Error('no new moon up in December 2026');
-    expect(nightSky(nearlyNew)).toEqual({ kind: 'estrellas' });
-  });
-
-  it('the development ?luna forces the phase at the apex: 0 (new) gives the stars, 0.25 the first quarter lit on the left', () => {
-    const any = new Date('2026-12-22T06:00:00Z');
-    expect(nightSky(any, 0)).toEqual({ kind: 'estrellas' });
-    expect(nightSky(any, 0.25)).toMatchObject({ kind: 'luna', image: { webp: '/hero/hud/luna-2.webp' }, mirror: true, ...skyArc(0.5) });
-  });
-
-  it('bandInstant: the band hour on the Ancud day of the visit (27.5 h at 13:00 on the 21st is 03:30 on the 22nd)', () => {
-    expect(bandInstant(new Date('2026-12-21T16:00:00Z'), 27.5).toISOString()).toBe('2026-12-22T06:30:00.000Z');
-    // Seconds into the minute do not move it: server and client agree within a minute.
-    expect(bandInstant(new Date('2026-12-21T16:00:41Z'), 27.5).toISOString()).toBe('2026-12-22T06:30:00.000Z');
-  });
 });

@@ -58,7 +58,7 @@ export async function Section({ id, kicker, title, walk = id !== 'proyectos', ch
         </header>
         {children}
       </section>
-      {band ? <WalkBand band={band} sky={page.skies[band.id]} /> : null}
+      {band ? <WalkBand band={band} /> : null}
     </>
   );
 }

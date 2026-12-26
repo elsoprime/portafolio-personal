@@ -1,6 +1,4 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { bandInstant, nightSky } from '../src/components/secciones/band-sky';
-import { walkLayout } from '../src/lib/secciones-walk';
 import { hud, openHero } from './hero-helpers';
 
 // Sections under the Hero in the Chiloé style (odd/tasks/fix-puerta-retrato.md T3, láminas 03/04 v2 and 05/06 v3): A the page follows the
@@ -100,7 +98,7 @@ const middle = (a: string, b: string) => {
 
 type WalkState = {
   segments: Array<{ id: string; tone: string; from: string; to: string }>;
-  bands: Array<{ id: string; version: string; astro: string; night: number; moon: string; mirrored: boolean }>;
+  bands: Array<{ id: string; version: string; astro: string; night: number }>;
 };
 
 /** The walk as the page shows it: each segment's tone and target colours (its inline variables), and each band's version and sky. */
@@ -117,8 +115,6 @@ const walkState = (page: Page): Promise<WalkState> =>
       version: band.dataset.version ?? '',
       astro: band.dataset.astro ?? '',
       night: Number(band.style.getPropertyValue('--band-night')),
-      moon: band.querySelector('.band-luna img')?.getAttribute('src') ?? '',
-      mirrored: (band.querySelector<HTMLElement>('.band-luna img')?.style.transform ?? '') === 'scaleX(-1)',
     })),
   }));
 
@@ -278,16 +274,6 @@ const HOURS = [
   { hora: '05:00', top: null, footer: 'light', banda1: 'dia' },
 ] as const;
 
-/** The night sky band-sky.ts gives a band of scene hour `hora` at the client's clock (SERVER_NOW): what the page must show. */
-async function expectedSky(page: Page, hora: string, bandId: string, forcedPhase?: number) {
-  const ids = await page.locator('[data-walk]').evaluateAll((list) => list.map((element) => (element as HTMLElement).dataset.walk ?? ''));
-  const [h = 0, m = 0] = hora.split(':').map(Number);
-  // The hour of a band's gap does not depend on the sun hours: any will do here.
-  const band = walkLayout(h + m / 60, { sunrise: 6, sunset: 21 }, ids).bands.find((item) => item.id === bandId);
-  if (!band) throw new Error(`no ${bandId}`);
-  return nightSky(bandInstant(SERVER_NOW, band.hour), forcedPhase);
-}
-
 test.describe('A · the page follows the scene hour (lámina v3, L25)', () => {
   for (const { hora, top, footer, banda1 } of HOURS) {
     test(`at ${hora} (?hora) the sections take the colours and tone of their hours in AA, and the bands the version and sky of theirs`, async ({ page }) => {
@@ -340,69 +326,80 @@ test.describe('A · the page follows the scene hour (lámina v3, L25)', () => {
           expect(band.astro, band.id).toBe('sol');
           await expect(element.locator('.band-sol')).toBeVisible();
         } else {
-          // The real moon of that instant (its phase sprite, mirrored for Ancud) or the stars.
-          const sky = await expectedSky(page, hora, band.id);
-          expect(band.astro, band.id).toBe(sky.kind);
-          if (sky.kind === 'luna') {
-            expect(band.moon).toBe(sky.image.webp);
-            expect(band.mirrored).toBe(sky.mirror);
-            await expect(element.locator('.band-luna')).toBeVisible();
-          } else await expect(element.locator('.band-estrellas')).toBeVisible();
+          // L31: no live astro at night, the night painting alone.
+          expect(band.astro, band.id).toBe('');
+          await expect(element.locator('.band-sol')).toBeHidden();
         }
       }
     });
   }
 
-  test('a forced new moon (?luna=0) gives the night bands the stars; a full one (?luna=llena) the full moon at the apex', async ({ page }) => {
-    await openHero(page, '?hora=22:00&clima=despejado&luna=0');
-    await expect(page.locator('[data-banda="banda1"]')).toHaveAttribute('data-astro', 'estrellas');
-    await expect(page.locator('[data-banda="banda1"] .band-estrellas')).toBeVisible();
-    await expect(page.locator('[data-banda="banda1"] .band-luna')).toBeHidden();
+  // L31 (owner): «Quita la luna no se ve real deja solo el sol», on both bands.
+  test('at 22:00 neither band shows a moon or stars, even with ?luna=llena, and the band sky code is never loaded', async ({ page }) => {
+    const requests: string[] = [];
+    page.on('request', (request) => requests.push(request.url()));
     await openHero(page, '?hora=22:00&clima=despejado&luna=llena');
-    const band = page.locator('[data-banda="banda1"]');
-    await expect(band).toHaveAttribute('data-astro', 'luna');
-    await expect(band.locator('.band-luna img')).toHaveAttribute('src', '/hero/hud/luna-4.webp');
-    const sky = await expectedSky(page, '22:00', 'banda1', 0.5);
-    if (sky.kind !== 'luna') throw new Error('expected the moon');
-    expect(await band.evaluate((element) => (element as HTMLElement).style.getPropertyValue('--ax'))).toBe(`${(sky.x * 100).toFixed(2)}%`);
+    await expect(centreTime(page)).toHaveText('22:00');
+    for (const id of ['banda1', 'banda2']) {
+      const band = page.locator(`[data-banda="${id}"]`);
+      await expect(band).toHaveAttribute('data-version', 'noche');
+      await expect(band).not.toHaveAttribute('data-astro');
+      await bringIntoView(band);
+      await expect(band.locator('.band-noche img')).toBeVisible();
+      // Only the paintings: no moon picture, no starfield, the sun hidden.
+      await expect(band.locator('.band-luna, .band-estrellas')).toHaveCount(0);
+      expect(await band.locator('img, source').evaluateAll((list) => list.map((item) => item.getAttribute('src') ?? item.getAttribute('srcset') ?? '').filter((url) => !url.startsWith('/secciones/')))).toEqual([]);
+      await expect(band.locator('.band-sol')).toBeHidden();
+    }
+    await page.waitForTimeout(500);
+    // No ephemeris chunk for the bands (the Hero keeps its own moon).
+    expect(requests.filter((url) => /band-sky/.test(url))).toEqual([]);
   });
 
-  // L30: the church band's sun and moon rest on the horizon of its bay, wherever the painting is cropped. The open water between the left
+  test('at 10:00 both bands show the sun', async ({ page }) => {
+    await openHero(page, '?hora=10:00&clima=despejado');
+    for (const id of ['banda1', 'banda2']) {
+      const band = page.locator(`[data-banda="${id}"]`);
+      await expect(band).toHaveAttribute('data-astro', 'sol');
+      await bringIntoView(band);
+      await expect(band.locator('.band-sol')).toBeVisible();
+    }
+  });
+
+  // L30: the church band's sun rests on the horizon of its bay, wherever the painting is cropped. The open water between the left
   // islands and the far hills of banda2-dia.jpg / banda2-noche.jpg (2880 x 1235): x 497-595 px, above the water line (395 px).
   const BAY = { x0: 497, x1: 595, y0: 280, y1: 395 };
-  for (const [hora, astro] of [['10:00', 'sol'], ['22:00', 'luna']] as const) {
-    test(`at ${hora} banda2's ${astro} sits on the horizon of its bay in the painting as rendered`, async ({ page }) => {
-      await openHero(page, `?hora=${hora}&clima=despejado&luna=llena`);
-      const band = page.locator('[data-banda="banda2"]');
-      await expect(band).toHaveAttribute('data-astro', astro);
-      await bringIntoView(band);
-      const disc = band.locator(astro === 'sol' ? '.band-sol' : '.band-luna');
-      await expect(disc).toBeVisible();
-      // The shown painting (lazy) loaded, map the disc's centre into it (object-fit: cover at its object-position).
-      const painting = band.locator('picture img').filter({ visible: true }).first();
-      await expect.poll(() => painting.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-      const point = await band.evaluate((element, selector) => {
-        const img = Array.from(element.querySelectorAll<HTMLImageElement>('picture img')).find((item) => item.getBoundingClientRect().width > 0);
-        const target = element.querySelector(selector);
-        if (!img || !target) throw new Error('no painting or disc');
-        const box = img.getBoundingClientRect();
-        const scale = Math.max(box.width / img.naturalWidth, box.height / img.naturalHeight);
-        const [ox = 50, oy = 50] = getComputedStyle(img).objectPosition.split(' ').map((value) => parseFloat(value));
-        const left = box.left + ((box.width - img.naturalWidth * scale) * ox) / 100;
-        const top = box.top + ((box.height - img.naturalHeight * scale) * oy) / 100;
-        const disc = target.getBoundingClientRect();
-        const fraction = { x: (disc.left + disc.width / 2 - left) / (img.naturalWidth * scale), y: (disc.top + disc.height / 2 - top) / (img.naturalHeight * scale) };
-        return { x: fraction.x * 2880, y: fraction.y * 1235, inBand: disc.left >= box.left && disc.right <= box.right && disc.top >= box.top };
-      }, astro === 'sol' ? '.band-sol' : '.band-luna');
-      expect(point.inBand).toBe(true);
-      expect(point.x).toBeGreaterThanOrEqual(BAY.x0);
-      expect(point.x).toBeLessThanOrEqual(BAY.x1);
-      expect(point.y).toBeGreaterThanOrEqual(BAY.y0);
-      expect(point.y).toBeLessThanOrEqual(BAY.y1);
-      // The client keeps the server's place: no arc position is written on it.
-      expect(await band.evaluate((element) => (element as HTMLElement).style.getPropertyValue('--ax'))).toBe('');
-    });
-  }
+  test("at 10:00 banda2's sun sits on the horizon of its bay in the painting as rendered", async ({ page }) => {
+    await openHero(page, '?hora=10:00&clima=despejado');
+    const band = page.locator('[data-banda="banda2"]');
+    await expect(band).toHaveAttribute('data-astro', 'sol');
+    await bringIntoView(band);
+    const disc = band.locator('.band-sol');
+    await expect(disc).toBeVisible();
+    // The shown painting (lazy) loaded, map the disc's centre into it (object-fit: cover at its object-position).
+    const painting = band.locator('picture img').filter({ visible: true }).first();
+    await expect.poll(() => painting.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const point = await band.evaluate((element, selector) => {
+      const img = Array.from(element.querySelectorAll<HTMLImageElement>('picture img')).find((item) => item.getBoundingClientRect().width > 0);
+      const target = element.querySelector(selector);
+      if (!img || !target) throw new Error('no painting or disc');
+      const box = img.getBoundingClientRect();
+      const scale = Math.max(box.width / img.naturalWidth, box.height / img.naturalHeight);
+      const [ox = 50, oy = 50] = getComputedStyle(img).objectPosition.split(' ').map((value) => parseFloat(value));
+      const left = box.left + ((box.width - img.naturalWidth * scale) * ox) / 100;
+      const top = box.top + ((box.height - img.naturalHeight * scale) * oy) / 100;
+      const disc = target.getBoundingClientRect();
+      const fraction = { x: (disc.left + disc.width / 2 - left) / (img.naturalWidth * scale), y: (disc.top + disc.height / 2 - top) / (img.naturalHeight * scale) };
+      return { x: fraction.x * 2880, y: fraction.y * 1235, inBand: disc.left >= box.left && disc.right <= box.right && disc.top >= box.top };
+    }, '.band-sol');
+    expect(point.inBand).toBe(true);
+    expect(point.x).toBeGreaterThanOrEqual(BAY.x0);
+    expect(point.x).toBeLessThanOrEqual(BAY.x1);
+    expect(point.y).toBeGreaterThanOrEqual(BAY.y0);
+    expect(point.y).toBeLessThanOrEqual(BAY.y1);
+    // The client keeps the server's place: no arc position is written on it.
+    expect(await band.evaluate((element) => (element as HTMLElement).style.getPropertyValue('--ax'))).toBe('');
+  });
 
   test('dragging the sun in Modo explorador repaints the page and the bands at the new hour, easing the colours', async ({ page }) => {
     await openHero(page);
@@ -455,7 +452,7 @@ test.describe('A · the page follows the scene hour (lámina v3, L25)', () => {
       new MutationObserver((records) => {
         for (const record of records) {
           const element = record.target as HTMLElement;
-          if (!element.matches('[data-walk], [data-banda], .band-luna *')) continue;
+          if (!element.matches('[data-walk], [data-banda]')) continue;
           const now = element.getAttribute(record.attributeName ?? '');
           if (now !== record.oldValue) changes.push(`${element.dataset.walk ?? element.dataset.banda ?? element.tagName} ${record.attributeName}: ${record.oldValue} → ${now}`);
         }
@@ -495,7 +492,8 @@ test.describe('A · the page follows the scene hour (lámina v3, L25)', () => {
       await expect(img).toHaveAttribute('loading', 'lazy');
       await expect(img).toHaveAttribute('alt', '');
     }
-    await expect(bands.locator('source[type="image/avif"]')).toHaveCount(6);
+    // Two paintings per band (day and night), nothing else.
+    await expect(bands.locator('source[type="image/avif"]')).toHaveCount(4);
     await page.waitForLoadState('load');
     const requested = () => [...urls];
     // Below the fold: nothing yet (banda2 is far down; banda1 too at least on a phone).
