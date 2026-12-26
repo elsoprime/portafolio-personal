@@ -4,9 +4,15 @@ import { expect, type Page } from '@playwright/test';
 
 export const hud = (page: Page) => page.getByRole('group', { name: 'Controles de la escena' });
 
-/** Opens the page, waits until it has hydrated (the HUD sets data-hero-tone) and the four house hotspots are there. `query` is the dev-only `?hora=…&clima=…` override. */
+/**
+ * Opens the page, waits until it has hydrated (the HUD sets data-hero-tone) and the four house hotspots are there. `query` is the dev-only
+ * `?hora=…&clima=…` override. The arc clock opens and stays open (`hud=abierto`, D-T6) unless the query says `hud=plegado`: its controls
+ * would otherwise fold away in the middle of a test.
+ */
 export async function openHero(page: Page, query = ''): Promise<void> {
-  await page.goto(`/${query}`);
+  const search = new URLSearchParams(query);
+  if (!search.has('hud')) search.set('hud', 'abierto');
+  await page.goto(`/?${search.toString()}`);
   await expect(page.locator('html')).toHaveAttribute('data-hero-tone', /.+/);
   await expect(page.locator('#hero .hotspot')).toHaveCount(4);
   await expect(page.locator('#hero .hotspot').first()).toBeVisible();
@@ -16,6 +22,7 @@ export async function openHero(page: Page, query = ''): Promise<void> {
   if (params.has('hora')) await expect(bar).toHaveAttribute('data-scene-mode', 'manual');
   const clima = params.get('clima');
   if (clima) await expect(bar).toHaveAttribute('data-scene-weather', clima);
+  if (search.get('hud') === 'abierto') await expect(bar).toHaveAttribute('data-estado', 'expandido');
 }
 
 /** The backgrounds of the other times of day load on demand (D15): touches the time slider, the first interaction that asks for them, and waits until all three are decoded. */

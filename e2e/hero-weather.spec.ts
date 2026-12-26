@@ -9,37 +9,38 @@ test.beforeEach(async ({ page }) => {
 });
 
 const layer = (page: Page, name: string) => page.locator(`#escena .fx-${name}`);
+/** A weather plate of the HUD (a radio of «Clima de la escena», shown in Modo explorador); the live one says «(en vivo)» after its name. */
+const weatherPlate = (page: Page, label: string) => hud(page).getByRole('radiogroup', { name: 'Clima de la escena' }).getByRole('radio', { name: new RegExp(`^${label}`) });
 
 /** Animations of the scene (everything inside #escena) that are running right now. */
 const runningInScene = (page: Page): Promise<number> =>
   page.evaluate(() => [...document.querySelectorAll('#escena, #escena *')].flatMap((el) => el.getAnimations()).filter((animation) => animation.playState === 'running').length);
 
 test.describe('weather layers', () => {
-  test('the Clima select turns rain, mist and wind on and off', async ({ page }) => {
+  test('the weather plates turn rain, mist and wind on and off', async ({ page }) => {
     await openHero(page, '?hora=dia&clima=despejado');
-    const select = hud(page).getByRole('combobox', { name: /Clima de la escena/ });
     await expect(layer(page, 'rain')).toBeHidden();
     await expect(layer(page, 'mist')).toBeHidden();
     await expect(layer(page, 'wind')).toBeHidden();
 
-    await select.selectOption('lluvia');
+    await weatherPlate(page, 'Lluvia').check();
     await expect(layer(page, 'rain')).toBeVisible();
     await expect(layer(page, 'rain')).toHaveCSS('opacity', '0.9');
     await expect(layer(page, 'overcast')).toBeVisible();
 
-    await select.selectOption('llovizna');
+    await weatherPlate(page, 'Llovizna').check();
     await expect(layer(page, 'rain')).toHaveCSS('opacity', '0.315');
 
-    await select.selectOption('niebla');
+    await weatherPlate(page, 'Niebla').check();
     await expect(layer(page, 'mist')).toBeVisible();
     await expect(layer(page, 'mist')).toHaveCSS('opacity', '1');
     await expect(layer(page, 'rain')).toBeHidden();
 
-    await select.selectOption('viento');
+    await weatherPlate(page, 'Viento').check();
     await expect(layer(page, 'wind')).toBeVisible();
     await expect(layer(page, 'mist')).toBeHidden();
 
-    await select.selectOption('despejado');
+    await weatherPlate(page, 'Despejado').check();
     await expect(layer(page, 'wind')).toBeHidden();
     await expect(layer(page, 'rain')).toBeHidden();
   });

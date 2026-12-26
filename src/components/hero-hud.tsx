@@ -1,17 +1,24 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { ArcOverlay, ArcSky, WeatherIcon } from '@/components/hud/arc-layers';
+import { HudPicture, moonStyle, plateVars } from '@/components/hud/hud-images';
+import { useFold } from '@/components/hud/use-fold';
 import { useReducedMotion } from '@/components/use-reduced-motion';
-import { formatClock, getAncudClock, scenePhase, visitorTime } from '@/lib/ancud-time';
+import { approximateSunHours, formatClock, getAncudClock, moonPhase, scenePhase, visitorTime } from '@/lib/ancud-time';
+import { cssVars } from '@/lib/css-vars';
 import { activeLayers, heroVars } from '@/lib/hero-fx';
 import { heroTone, midPhaseLabel, phaseLabel, sceneTimeToSlider, shouldRefreshWeather, sliderToSceneTime } from '@/lib/hero-hud';
+import { HUD_SPRITES, moonSprite } from '@/lib/hud-assets';
+import { GEO, PLATE, astroKind, formatMinutes, hudMode, keyMinutes, minutesAtPoint, minutesToSceneTime, railPoint, sceneTimeToMinutes } from '@/lib/hud-clock';
 import type { Weather, WeatherState } from '@/lib/weather';
 import { WEATHER_LABELS, WEATHER_STATES } from '@/lib/weather-states';
 import { loadSceneOverride } from '@/lib/load-scene-override';
 import { computeSceneInputs } from '@/lib/scene-inputs';
 import { markSceneInteraction, publishHeroScene } from '@/lib/hero-scene-store';
 
-type TimeMode = { kind: 'live' } | { kind: 'manual'; t: number; morning: boolean };
+/** `minutes` is where the sun or the moon sits on the arc when it was set there (a drag, the keys); from the slider or `?hora` it follows `t`. */
+type TimeMode = { kind: 'live' } | { kind: 'manual'; t: number; morning: boolean; minutes: number | null };
 type WeatherMode = { kind: 'live' } | { kind: 'manual'; state: WeatherState };
 
 /** Until the clock is read on the client the slider rests at dusk, as in the artboard. */
@@ -24,14 +31,28 @@ if (typeof window !== 'undefined') void loadSceneOverride(window.location.search
 
 const asWeatherState = (value: string): WeatherState | undefined => WEATHER_STATES.find((state) => state === value);
 
+/** Plate rectangle → its place in the plate box, in percent (the stylesheet reads them on desktop only). */
+const geo = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) =>
+  cssVars({ '--gx': pct(x, PLATE.width), '--gy': pct(y, PLATE.height), '--gw': pct(w, PLATE.width), '--gh': pct(h, PLATE.height) });
+const pct = (value: number, of: number): string => `${((value / of) * 100).toFixed(3)}%`;
+const clockMinutes = (clock: string): number => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
+
+/** The phrase of each phase in the clock's announcements and labels (lámina 03). */
+const PHASE_TEXT = { dia: 'de día', amanecer: 'amanecer', atardecer: 'atardecer', noche: 'de noche' } as const;
+
 /**
- * Bottom bar of the hero: Ancud place and time, the visitor's time, the scene time slider ("Hora real" returns to
- * the live Ancud time), the weather (live from the server, or chosen by hand) and pause.
+ * The arc clock of the hero (stage hud-reloj-arco, T2; lámina 03): folded as the owner's medallion with the sun or the moon and the Ancud
+ * time; open, the plate with the live sky, the sun or the moon on the rail of the day, the scene time, the weather, «Tiempo real» (the
+ * time and the weather of Ancud) and «Modo explorador» (drag the sun or the moon, pick the weather), pause and the visitor's time. On a
+ * phone (≤ 900 px) it keeps the bar it had (T3 brings the phone composition).
  * It drives the image scene by writing CSS variables and data attributes on `.hero` (see `heroVars`); the stylesheet
- * does the crossfade, the weather layers and the pause. No React state per frame, nothing to load.
+ * does the crossfade, the weather layers and the pause. No React state per frame.
  */
 export function HeroHud({ weather, initialClock }: { weather: Weather | null; initialClock: string }) {
   const hudRef = useRef<HTMLDivElement>(null);
+  const plateRef = useRef<HTMLDivElement>(null);
+  const rangeRef = useRef<HTMLInputElement>(null);
+  const medallionRef = useRef<HTMLButtonElement>(null);
   const reducedMotion = useReducedMotion();
   const [now, setNow] = useState<Date | null>(null);
   const [liveWeather, setLiveWeather] = useState<Weather | null>(weather);
@@ -40,6 +61,15 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
   const [overrideLoaded, setOverrideLoaded] = useState(false);
   const [pausedChoice, setPausedChoice] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  const [pinned, setPinned] = useState(false);
+  const [forcedMoon, setForcedMoon] = useState<number | undefined>(undefined);
+  const [idle, setIdle] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const { expanded, opened, wake, poke, fold, hold } = useFold(hudRef, pinned);
+  // Folding from inside (Plegar) gives the focus back to the medallion without opening it again; opening from the medallion hands it to
+  // «Hora de la escena» once the panel shows (a hidden control cannot take it).
+  const refocus = useRef(false);
+  const focusRange = useRef(false);
 
   // Ancud clock: read right after mount, then on every minute boundary.
   useLayoutEffect(() => {
@@ -58,8 +88,10 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
     let cancelled = false;
     void loadSceneOverride(window.location.search).then((override) => {
       if (cancelled) return;
-      if (override?.time) setTimeMode({ kind: 'manual', t: override.time.t, morning: override.time.morning });
+      if (override?.time) setTimeMode({ kind: 'manual', t: override.time.t, morning: override.time.morning, minutes: null });
       if (override?.weather) setWeatherMode({ kind: 'manual', state: override.weather });
+      if (override?.hud === 'abierto') setPinned(true);
+      setForcedMoon(override?.moon);
       setOverrideLoaded(true);
     });
     return () => {
@@ -104,7 +136,7 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
     hero.dataset.weather = weatherState;
   }, [overrideLoaded, timeKnown, time.t, weatherState]);
 
-  // The low-sun veil (stage C): in «Hora real» the real height of the sun, on the minute tick, the same value the server rendered; by hand
+  // The low-sun veil (stage C): in «Tiempo real» the real height of the sun, on the minute tick, the same value the server rendered; by hand
   // (the slider or ?hora) neutral. The ephemeris stays out of the initial JavaScript (dynamic import, like hero-moon.tsx).
   const liveT = timeMode.kind === 'live' ? liveTime?.t : undefined;
   useLayoutEffect(() => {
@@ -144,14 +176,42 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
   useLayoutEffect(() => {
     if (overrideLoaded && timeKnown) publishHeroScene({ t: time.t, weather: weatherState, paused });
   }, [overrideLoaded, timeKnown, time.t, weatherState, paused]);
+
+  // Lazy sprites (D-T8): the frame, the moons and the button plates come with the first unfold, or on desktop at the first idle moment.
+  useEffect(() => {
+    if (!window.matchMedia('(min-width: 901px)').matches || !('requestIdleCallback' in window)) return;
+    const id = window.requestIdleCallback(() => setIdle(true));
+    return () => window.cancelIdleCallback(id);
+  }, []);
+  const assets = idle || opened;
+
+  useEffect(() => {
+    if (expanded && focusRange.current) rangeRef.current?.focus({ preventScroll: true });
+    if (expanded) focusRange.current = false;
+    if (expanded || !refocus.current) return;
+    medallionRef.current?.focus({ preventScroll: true });
+    refocus.current = false;
+  }, [expanded]);
+
   const clock = now ? formatClock(getAncudClock(now)) : initialClock;
-  const visitor = now ? visitorTime(now, Intl.DateTimeFormat().resolvedOptions().timeZone)?.text : undefined;
+  const visitor = now ? visitorTime(now, Intl.DateTimeFormat().resolvedOptions().timeZone) : null;
   const liveShown = weatherMode.kind === 'live' && liveWeather !== null;
+  const mode = hudMode(timeMode.kind, weatherMode.kind);
+
+  // Where the sun or the moon sits: the Ancud minute in «Tiempo real»; by hand the minute it was put at, or the place of the slider time.
+  const ancud = now ? getAncudClock(now) : null;
+  const liveMinutes = ancud ? ancud.hour * 60 + ancud.minute : clockMinutes(initialClock);
+  const sun = liveWeather ?? approximateSunHours(ancud ?? getAncudClock(new Date()));
+  const minutes = timeMode.kind === 'manual' ? (timeMode.minutes ?? sceneTimeToMinutes(timeMode.t, timeMode.morning, sun)) : liveMinutes;
+  const kind = astroKind(time.t);
+  const moon = now && kind === 'luna' ? moonSprite(forcedMoon ?? moonPhase(now)) : null;
+  const rail = railPoint(minutes);
+  const valueText = `${formatMinutes(minutes)} · ${phaseLabel(time.t, time.morning)}`;
 
   const weatherText = liveShown
     ? `${Math.round(liveWeather.temperature)} °C · ${WEATHER_LABELS[liveWeather.state]}`
     : weatherMode.kind === 'manual'
-      ? `Simulado · ${WEATHER_LABELS[weatherMode.state]}`
+      ? `${WEATHER_LABELS[weatherMode.state]} · simulado`
       : 'Clima en vivo no disponible';
   const weatherNote = liveShown
     ? 'Clima en vivo: Open-Meteo (CC BY 4.0)'
@@ -159,9 +219,19 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
       ? 'Clima simulado por ti · en vivo: Open-Meteo (CC BY 4.0)'
       : 'Clima en vivo no disponible por ahora.';
 
+  const setSceneMinutes = (next: number): void => {
+    const scene = minutesToSceneTime(next, sun);
+    setTimeMode({ kind: 'manual', t: scene.t, morning: scene.morning, minutes: next });
+  };
   const goLive = (): void => {
     setTimeMode({ kind: 'live' });
-    setAnnouncement(`Hora real de Ancud: ${liveTime ? phaseLabel(liveTime.t, liveTime.morning).toLowerCase() : 'actualizando'}.`);
+    setWeatherMode({ kind: 'live' });
+    setAnnouncement(`Tiempo real: ${formatMinutes(liveMinutes)} en Ancud, ${liveTime ? PHASE_TEXT[liveTime.phase] : 'actualizando'}.`);
+  };
+  const goExplorer = (): void => {
+    if (mode === 'explorer') return;
+    setTimeMode({ kind: 'manual', t: time.t, morning: time.morning, minutes: liveMinutes });
+    setAnnouncement('Modo explorador: mueve el sol o la luna por el arco y elige el clima.');
   };
   const chooseWeather = (value: string): void => {
     const state = asWeatherState(value);
@@ -169,6 +239,61 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
     setWeatherMode(liveWeather && state === liveWeather.state ? { kind: 'live' } : { kind: 'manual', state });
     setAnnouncement(`Clima de la escena: ${WEATHER_LABELS[state].toLowerCase()}.`);
   };
+  const onRangeKey = (event: KeyboardEvent<HTMLInputElement>): void => {
+    const next = keyMinutes(minutes, event.key);
+    if (next === undefined) return;
+    event.preventDefault();
+    setSceneMinutes(next);
+  };
+
+  // The sun or the moon is the slider's visible thumb (D-T2): a drag on it or on the ring of the arc moves «Hora de la escena».
+  const minutesAt = (event: PointerEvent): number | null => {
+    const box = plateRef.current?.getBoundingClientRect();
+    if (!box || box.width === 0) return null;
+    return minutesAtPoint(((event.clientX - box.left) / box.width) * PLATE.width, ((event.clientY - box.top) / box.height) * PLATE.height);
+  };
+  const endDrag = (): void => {
+    if (!dragging) return;
+    hold(false);
+    setDragging(false);
+    poke();
+  };
+  const drag = {
+    onPointerDown: (event: PointerEvent<Element>): void => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      const next = minutesAt(event);
+      if (next === null) return;
+      event.preventDefault();
+      event.currentTarget.setPointerCapture(event.pointerId);
+      hold(true);
+      setDragging(true);
+      rangeRef.current?.focus({ preventScroll: true });
+      setSceneMinutes(next);
+    },
+    onPointerMove: (event: PointerEvent<Element>): void => {
+      if (!dragging) return;
+      const next = minutesAt(event);
+      if (next !== null && next !== minutes) setSceneMinutes(next);
+    },
+    onPointerUp: endDrag,
+    onPointerCancel: endDrag,
+  };
+  const openFromMedallion = (): void => {
+    if (expanded) rangeRef.current?.focus({ preventScroll: true });
+    else focusRange.current = true;
+    wake();
+  };
+  const foldBack = (): void => {
+    refocus.current = true;
+    fold();
+  };
+
+  const astroPicture =
+    kind === 'sol' ? (
+      <HudPicture images={[HUD_SPRITES.sol]} />
+    ) : assets && moon ? (
+      <HudPicture images={[HUD_SPRITES.lunas[moon.index - 1] ?? HUD_SPRITES.sol]} style={moonStyle(moon)} />
+    ) : null;
 
   return (
     <div
@@ -176,70 +301,152 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
       ref={hudRef}
       role='group'
       aria-label='Controles de la escena'
+      data-estado={expanded ? 'expandido' : 'plegado'}
+      data-modo={mode}
+      data-arrastre={dragging ? 'true' : undefined}
+      data-assets={assets ? 'true' : undefined}
       data-scene-mode={timeMode.kind}
       data-scene-time={time.t.toFixed(2)}
       data-scene-phase={phase}
       data-scene-weather={weatherState}
       data-weather-mode={weatherMode.kind}
       data-live-weather={liveWeather ? `${Math.round(liveWeather.temperature)} °C · ${WEATHER_LABELS[liveWeather.state]}` : undefined}
+      data-clock={clock}
+      data-visitor={visitor?.text}
+      style={assets ? cssVars(plateVars()) : undefined}
     >
-      <div className='hud-place'>
-        <span className='place-name'>
-          <svg viewBox='0 0 24 24' aria-hidden='true'>
-            <path d='M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z' />
-            <circle cx='12' cy='10' r='2.5' />
-          </svg>
-          Ancud, Chiloé · <time className='hud-clock'>{clock}</time>
+      <button
+        className='hud-medallon'
+        ref={medallionRef}
+        type='button'
+        aria-expanded={expanded}
+        aria-controls='hud-panel'
+        aria-label={`Reloj de Ancud: ${formatMinutes(minutes)}, ${PHASE_TEXT[phase]}${mode === 'explorer' ? ' (Modo explorador)' : ''}. Mostrar`}
+        data-astro={kind}
+        onPointerEnter={(event) => {
+          if (event.pointerType === 'mouse') wake();
+        }}
+        onClick={openFromMedallion}
+        onFocus={() => {
+          if (!refocus.current) openFromMedallion();
+        }}
+      >
+        <span className='med-vidrio' aria-hidden='true' />
+        <HudPicture images={HUD_SPRITES.medallon} sizes='102px' className='med-aro' />
+        <span className='med-dentro' aria-hidden='true'>
+          <span className='med-astro'>{astroPicture}</span>
+          <span>{formatMinutes(minutes)}</span>
         </span>
-        <span className='dim'>
-          <span className='hud-coords'>41°52′S 73°49′W · </span>
-          <span className='hud-weather'>{weatherText}</span>
-        </span>
-        <span className='dim hud-visitor'>{visitor ?? 'Tu hora: --:--'}</span>
-      </div>
-      <div className='hud-time hud-scene'>
-        <label htmlFor='hud-time-range'>Hora de la escena</label>
-        <input
-          type='range'
-          id='hud-time-range'
-          min={0}
-          max={100}
-          step={1}
-          value={sceneTimeToSlider(time.t)}
-          aria-valuetext={phaseLabel(time.t, time.morning)}
-          onPointerDown={markSceneInteraction}
-          onFocus={markSceneInteraction}
-          onChange={(event) => {
-            const next = sliderToSceneTime(event.currentTarget.valueAsNumber, time.morning);
-            setTimeMode({ kind: 'manual', t: next.t, morning: next.morning });
-          }}
-        />
-        <div className='ticks' aria-hidden='true'>
-          <span>Día</span>
-          <span>{midPhaseLabel(time.morning)}</span>
-          <span>Noche</span>
+      </button>
+
+      <div className='hud-panel' id='hud-panel' onPointerMove={poke} onPointerDown={poke} onKeyDown={poke} onFocus={poke} onBlur={poke} onWheel={poke}>
+        <div className='hud-plate' ref={plateRef}>
+          <ArcSky t={time.t} weather={weatherState} />
+          {assets ? <HudPicture images={HUD_SPRITES.marco} sizes='(min-width: 901px) 960px, 100vw' className='hud-marco' /> : null}
+          <ArcOverlay liveMinutes={liveMinutes} showNotch={mode === 'explorer'} drag={drag} />
+          <div className='hud-astro' data-astro={kind} style={{ left: pct(rail.x, PLATE.width), top: pct(rail.y, PLATE.height) }} {...drag}>
+            {astroPicture}
+          </div>
+
+          <div className='hud-slider'>
+            <label htmlFor='hud-time-range'>Hora de la escena</label>
+            <input
+              type='range'
+              id='hud-time-range'
+              ref={rangeRef}
+              min={0}
+              max={100}
+              step={1}
+              value={sceneTimeToSlider(time.t)}
+              aria-valuetext={valueText}
+              aria-describedby='hud-guia'
+              onPointerDown={markSceneInteraction}
+              onFocus={markSceneInteraction}
+              onKeyDown={onRangeKey}
+              onChange={(event) => {
+                const next = sliderToSceneTime(event.currentTarget.valueAsNumber, time.morning);
+                setTimeMode({ kind: 'manual', t: next.t, morning: next.morning, minutes: null });
+              }}
+            />
+            <div className='ticks' aria-hidden='true'>
+              <span>Día</span>
+              <span>{midPhaseLabel(time.morning)}</span>
+              <span>Noche</span>
+            </div>
+            <p className='sr-only' id='hud-guia'>
+              Arrastra el sol o la luna por el arco. Flechas: 15 minutos; Re Pág y Av Pág: una hora; Inicio y Fin: medianoche.
+            </p>
+          </div>
+
+          <div className='hud-modo hud-pieza' style={geo(GEO.leftGlass)}>
+            <p className='hud-eyebrow' id='hud-modo-t'>
+              Modo
+            </p>
+            <div className='hud-modos' role='group' aria-labelledby='hud-modo-t'>
+              <button className='hud-placa hud-placa-modo' type='button' aria-pressed={mode === 'live'} onClick={goLive}>
+                Tiempo real
+              </button>
+              <button className='hud-placa hud-placa-modo' type='button' aria-pressed={mode === 'explorer'} onClick={goExplorer}>
+                Modo explorador
+              </button>
+            </div>
+            <button className='hud-placa hud-placa-chico hud-pausa' type='button' disabled={reducedMotion} onClick={() => setPausedChoice(!pausedChoice)}>
+              {reducedMotion ? 'Movimiento reducido' : paused ? 'Reanudar' : 'Pausar'}
+            </button>
+          </div>
+          <p className='hud-coords hud-pieza' style={geo(GEO.coords)}>
+            41°52′S 73°49′W · Ancud, Chiloé
+          </p>
+
+          <div className='hud-centro hud-pieza' style={geo(GEO.text)}>
+            <p className='hud-estado'>
+              <span className='hud-marca' aria-hidden='true' />
+              {mode === 'live' ? 'En vivo · Ancud' : 'Modo explorador'}
+            </p>
+            <p className='hud-hora'>
+              <time>{formatMinutes(minutes)}</time>
+            </p>
+            <p className='hud-clima'>
+              <WeatherIcon state={weatherState} />
+              <span>{weatherText}</span>
+            </p>
+          </div>
+          <p className='sr-only'>Construyendo desde Ancud, Chiloé</p>
+
+          <div className='hud-tuhora hud-pieza' style={geo(GEO.rightGlass)}>
+            {mode === 'live' ? (
+              <>
+                <p className='hud-eyebrow'>Tu hora</p>
+                <p className='hud-tu-fila'>
+                  <span className='hud-tu-reloj'>{visitor?.clock ?? '--:--'}</span>
+                  <span className='hud-tu-local'>Local</span>
+                </p>
+              </>
+            ) : (
+              <div className='hud-chips' role='radiogroup' aria-label='Clima de la escena'>
+                {WEATHER_STATES.map((state) => (
+                  <label className='hud-placa hud-placa-modo hud-chip' key={state}>
+                    <input type='radio' name='hud-clima' value={state} checked={state === weatherState} onChange={(event) => chooseWeather(event.currentTarget.value)} />
+                    {WEATHER_LABELS[state]}
+                    {liveWeather?.state === state ? (
+                      <>
+                        <span className='hud-vivo-tag' aria-hidden='true'>
+                          ●
+                        </span>
+                        <span className='sr-only'>(en vivo)</span>
+                      </>
+                    ) : null}
+                  </label>
+                ))}
+              </div>
+            )}
+            <p className='weather-note'>{weatherNote}</p>
+          </div>
+
+          <button className='hud-placa hud-placa-chico hud-plegar hud-pieza' type='button' style={geo(GEO.plegar)} aria-expanded={expanded} aria-controls='hud-panel' onClick={foldBack}>
+            Plegar <span aria-hidden='true'>▾</span>
+          </button>
         </div>
-        <p className='weather-note'>{weatherNote}</p>
-        <p className='weather-note landscape-note'>Paisaje inspirado en Chiloé: palafitos de Castro y mar interior. Ilustración generada con IA y editada por Esteban Leonardo.</p>
-      </div>
-      <div className='hud-actions'>
-        <button className='pill hud-scene' type='button' aria-pressed={timeMode.kind === 'live'} onClick={goLive}>
-          <span aria-hidden='true'>{timeMode.kind === 'live' ? '●' : '○'}</span> Hora real
-        </button>
-        <label className='pill weather-pill hud-scene'>
-          <span className='sr-only'>{liveShown ? 'Clima de la escena (en vivo)' : 'Clima de la escena'}</span>
-          <span aria-hidden='true'>Clima</span>
-          <select value={weatherState} onChange={(event) => chooseWeather(event.currentTarget.value)}>
-            {WEATHER_STATES.map((state) => (
-              <option value={state} key={state}>
-                {WEATHER_LABELS[state]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button className='pill hud-scene' type='button' disabled={reducedMotion} onClick={() => setPausedChoice(!pausedChoice)}>
-          {reducedMotion ? 'Movimiento reducido' : paused ? 'Reanudar' : 'Pausar'}
-        </button>
       </div>
       <p className='sr-only' role='status'>
         {announcement}
