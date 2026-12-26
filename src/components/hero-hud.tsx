@@ -172,11 +172,6 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
     const hero = hudRef.current?.closest<HTMLElement>('.hero');
     if (hero) hero.dataset.motion = paused ? 'paused' : 'running';
   }, [paused]);
-  // The WebGL water follows the same scene (time, weather, pause) through a one-way notice: the HUD stays the only time source.
-  useLayoutEffect(() => {
-    if (overrideLoaded && timeKnown) publishHeroScene({ t: time.t, weather: weatherState, paused });
-  }, [overrideLoaded, timeKnown, time.t, weatherState, paused]);
-
   // Lazy sprites (D-T8): the frame, the moons and the button plates come with the first unfold, or on desktop at the first idle moment.
   useEffect(() => {
     if (!window.matchMedia('(min-width: 901px)').matches || !('requestIdleCallback' in window)) return;
@@ -203,6 +198,11 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
   const liveMinutes = ancud ? ancud.hour * 60 + ancud.minute : clockMinutes(initialClock);
   const sun = liveWeather ?? approximateSunHours(ancud ?? getAncudClock(new Date()));
   const minutes = timeMode.kind === 'manual' ? (timeMode.minutes ?? sceneTimeToMinutes(timeMode.t, timeMode.morning, sun)) : liveMinutes;
+  // The WebGL water and the sun follow the same scene (time, weather, pause) through a one-way notice: the HUD stays the only time source. By hand the sun also gets the minute (G-2 D6).
+  const sceneMinutes = timeMode.kind === 'manual' ? minutes : undefined;
+  useLayoutEffect(() => {
+    if (overrideLoaded && timeKnown) publishHeroScene({ t: time.t, weather: weatherState, paused, ...(sceneMinutes === undefined ? {} : { minutes: sceneMinutes }) });
+  }, [overrideLoaded, timeKnown, time.t, weatherState, paused, sceneMinutes]);
   const kind = astroKind(time.t);
   const moon = now && kind === 'luna' ? moonSprite(forcedMoon ?? moonPhase(now)) : null;
   const rail = railPoint(minutes);
