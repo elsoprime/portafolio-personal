@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openHero } from './hero-helpers';
+import { openHero, sceneQuery } from './hero-helpers';
 
 test.setTimeout(120_000);
 
@@ -89,7 +89,8 @@ async function openKitchen(page: Page, query = ''): Promise<void> {
 test.describe('entering the kitchen from the red house', () => {
   test('clicking the red house zooms toward it and navigates to /cocina with the scene', async ({ page }) => {
     await recordLeaving(page);
-    await openHero(page);
+    // S3/D-T7: on a phone the open clock is a transient overlay over the red house, so this scene check opens it folded there.
+    await openHero(page, sceneQuery(page));
     await label(page).click();
     await expect(page).toHaveURL(/\/cocina$/, { timeout: 30_000 });
     await expect(page.locator('.kitchen-scene')).toBeVisible();
