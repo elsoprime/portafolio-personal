@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { moonPosition, sunPosition } from './astro';
 import { ANCUD } from './ancud-time';
 import { RELIEF } from './sky-relief';
-import { horizonY, litSideDeg, projectSky, reliefY, skyPoint } from './sky-projection';
+import { horizonY, litSideDeg, projectSky, reliefClipPath, reliefY, skyPoint } from './sky-projection';
 import usnoFixture from './__fixtures__/usno-ancud.json';
 
 // Official reference: U.S. Naval Observatory API (provenance in the fixture's `source`). All times UTC.
@@ -231,6 +231,30 @@ describe('sky projection (G-1)', () => {
     expect(horizonY(0.1)).toBeCloseTo(0.54, 6);
   });
 
+  describe('relief clip path (G-2 D4: the sun is cut by the skyline)', () => {
+    const polygon = reliefClipPath();
+    const points = [...polygon.matchAll(/(-?[\d.]+)% (-?[\d.]+)%/g)].map((m) => ({ x: Number(m[1]) / 100, y: Number(m[2]) / 100 }));
+
+    it('is a polygon: the top corners, then the skyline from the right edge to the left, in picture percentages', () => {
+      expect(polygon).toMatch(/^polygon\(0% 0%,100% 0%,/);
+      expect(points).toHaveLength(2 + 481);
+      expect(points[2]?.x).toBe(1);
+      expect(points[points.length - 1]?.x).toBe(0);
+    });
+
+    it('follows reliefY at its 481 columns (right to left), to the two decimals of a percent it is written with', () => {
+      points.slice(2).forEach((point, i) => {
+        expect(Math.abs(point.x - (1 - i / 480))).toBeLessThanOrEqual(5.1e-5);
+        expect(Math.abs(point.y - reliefY(1 - i / 480))).toBeLessThanOrEqual(5.1e-5);
+      });
+    });
+
+    it('is the polygon the stylesheet carries for .sun (globals.css): regenerate it when sky-relief.ts changes', () => {
+      const css = readFileSync(join(__dirname, '..', 'app', 'globals.css'), 'utf8');
+      expect(css.includes(`clip-path: ${polygon};`)).toBe(true);
+    });
+  });
+
   describe('9 · purity', () => {
     const source = readFileSync(join(__dirname, 'sky-projection.ts'), 'utf8');
     it('uses no DOM, network or clock and only the allowed local imports', () => {
@@ -240,13 +264,13 @@ describe('sky projection (G-1)', () => {
       expect(imports.sort()).toEqual(['./ancud-time', './astro', './sky-relief']);
     });
 
-    it('is imported by no component or module (G-1 draws nothing)', () => {
+    it('is imported only by the sun (G-2 draws it; the moon keeps its own arc until G-3)', () => {
       const offenders: string[] = [];
       const walk = (dir: string): void => {
         for (const name of readdirSync(dir)) {
           const full = join(dir, name);
           if (statSync(full).isDirectory()) walk(full);
-          else if (/\.(ts|tsx)$/.test(name) && !/^sky-(projection|relief)/.test(name) && /sky-projection/.test(readFileSync(full, 'utf8'))) offenders.push(full);
+          else if (/\.(ts|tsx)$/.test(name) && !/^(sky-(projection|relief)|sun-sky)/.test(name) && /sky-projection/.test(readFileSync(full, 'utf8'))) offenders.push(full);
         }
       };
       walk(join(__dirname, '..'));

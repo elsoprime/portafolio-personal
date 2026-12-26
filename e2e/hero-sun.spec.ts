@@ -1,0 +1,269 @@
+import { expect, test, type Page } from '@playwright/test';
+import sharp from 'sharp';
+import usno from '../src/lib/__fixtures__/usno-ancud.json';
+import { moonVisibility } from '../src/lib/moon-sky';
+import { reliefY, skyPoint } from '../src/lib/sky-projection';
+import { ancudInstant, sunSky } from '../src/lib/sun-sky';
+import { WEATHER_STATES } from '../src/lib/weather-states';
+import { hud, openHero, sceneQuery, withoutWebgl2 } from './hero-helpers';
+
+test.setTimeout(180_000);
+
+// G-2 B (odd/tasks/g2-cielo-sol.md, criteria 4-8 and 10): the sun is a CSS layer (`.sun`, hero-sun.tsx) at the place `skyPoint` gives for the
+// instant, behind the skyline, absent by night, with reduced motion no glide, and already there without JavaScript. The page's clock is fixed
+// (`page.clock`); the e2e server renders the hero at HERO_SCENE_NOW (playwright.config.ts). `?clima=despejado` keeps the live weather out of it.
+
+const MINUTE = 6e4;
+const DAY = 864e5;
+const CLEAR = '?clima=despejado';
+const SERVER_NOW = new Date('2026-12-21T13:00:00-03:00');
+const NIGHTS = [new Date('2026-12-22T06:00:00Z'), new Date('2026-12-22T02:00:00Z')];
+const mobile = (): boolean => test.info().project.name === 'mobile';
+
+/** The four days of the USNO fixture: the instants of the sun's rise + 60 min, transit and set − 20 min (UTC; the set of December falls the next day). */
+const DAYS = usno.days.map(({ date, sun }) => {
+  const at = (hhmm: string): Date => new Date(`${date}T${hhmm}:00Z`);
+  const rise = at(sun.rise);
+  const transit = at(sun.transit);
+  const set = at(sun.set);
+  return { date, rise, transit, set: set > transit ? set : new Date(set.getTime() + DAY) };
+});
+const shift = (date: Date, minutes: number): Date => new Date(date.getTime() + minutes * MINUTE);
+
+type Centre = { x: number; y: number; w: number; h: number; left: number; top: number };
+
+/** Centre of the disc as fractions of the picture (the day background's box) and as page pixels; null while there is no sun. */
+const discCentre = (page: Page): Promise<Centre | null> =>
+  page.evaluate(() => {
+    const disc = document.querySelector('#escena .sun-disc');
+    const picture = document.querySelector('#escena .phase[data-phase="day"] img');
+    if (!disc || !picture) return null;
+    const d = disc.getBoundingClientRect();
+    const p = picture.getBoundingClientRect();
+    const cx = d.left + d.width / 2;
+    const cy = d.top + d.height / 2;
+    return { x: (cx - p.left) / p.width, y: (cy - p.top) / p.height, w: p.width, h: p.height, left: cx, top: cy };
+  });
+
+/** Waits until the disc is within `tolerance` px of (x, y) (the glide of the last minute takes up to 0.9 s). */
+async function expectSunAt(page: Page, x: number, y: number, tolerance = 1.5): Promise<Centre> {
+  let last: Centre | null = null;
+  await expect
+    .poll(async () => {
+      last = await discCentre(page);
+      return last ? Math.max(Math.abs(last.x - x) * last.w, Math.abs(last.y - y) * last.h) : 99_999;
+    })
+    .toBeLessThanOrEqual(tolerance);
+  if (!last) throw new Error('no sun');
+  return last;
+}
+
+async function openAt(page: Page, instant: Date, query = CLEAR): Promise<void> {
+  await page.clock.setFixedTime(instant);
+  await openHero(page, query);
+}
+
+const pixelAt = async (page: Page, left: number, top: number): Promise<number[]> => {
+  const png = await page.screenshot({ clip: { x: Math.round(left), y: Math.round(top), width: 1, height: 1 } });
+  return [...(await sharp(png).removeAlpha().raw().toBuffer())];
+};
+const distance = (a: number[], b: number[]): number => Math.max(...a.map((v, i) => Math.abs(v - (b[i] ?? 0))));
+
+test.describe('position (criterion 4)', () => {
+  test.skip(mobile, 'a phone compresses the arc (D5): its own test below');
+  for (const { date, rise, transit, set } of DAYS) {
+    for (const [label, instant] of [['rise + 60 min', shift(rise, 60)], ['transit', transit], ['set − 20 min', shift(set, -20)]] as const) {
+      test(`${date} ${label}: the disc is where skyPoint puts it`, async ({ page }) => {
+        await openAt(page, instant);
+        const point = skyPoint('sun', instant);
+        await expectSunAt(page, point.x, point.y);
+      });
+    }
+  }
+
+  test('the transit falls at x 0.535 and y 0.166 in December and 0.300 in June', async ({ page }) => {
+    for (const [date, y] of [['2026-12-21', 0.166], ['2026-06-21', 0.3]] as const) {
+      const transit = DAYS.find((day) => day.date === date)?.transit;
+      if (!transit) throw new Error(`no ${date}`);
+      await openAt(page, transit);
+      await expect.poll(async () => Math.abs(((await discCentre(page))?.x ?? 9) - 0.535)).toBeLessThanOrEqual(0.005);
+      await expect.poll(async () => Math.abs(((await discCentre(page))?.y ?? 9) - y)).toBeLessThanOrEqual(0.003);
+    }
+  });
+});
+
+test('on a phone the arc keeps its horizon and climbs to 55 % of its height (D5)', async ({ page }) => {
+  test.skip(!mobile(), 'desktop draws the plain projection');
+  const instant = DAYS[3]?.transit;
+  if (!instant) throw new Error('no December');
+  await page.clock.setFixedTime(instant);
+  await openHero(page, sceneQuery(page, CLEAR));
+  const point = skyPoint('sun', instant);
+  await expectSunAt(page, point.x, 0.42 - (0.42 - point.y) * 0.55);
+});
+
+test.describe('behind the relief (criterion 5)', () => {
+  test.skip(mobile, 'the pixel checks run on the desktop picture');
+
+  for (const [label, pick] of [['rise', (day: (typeof DAYS)[number]) => day.rise], ['set', (day: (typeof DAYS)[number]) => day.set]] as const) {
+    test(`at the ${label} the centre is hidden: the screen is the background without the sun, and the halo shows above the skyline`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await withoutWebgl2(page);
+      const day = DAYS[3];
+      if (!day) throw new Error('no December');
+      const instant = pick(day);
+      expect(skyPoint('sun', instant).hidden).toBe(true);
+      await openAt(page, instant);
+      const point = skyPoint('sun', instant);
+      const c = await expectSunAt(page, point.x, point.y);
+      // A point of the sky just above the skyline, under the halo.
+      const above = { left: c.left, top: c.top - (point.y - reliefY(point.x) + 0.012) * c.h };
+      const haloWith = await pixelAt(page, above.left, above.top);
+      const discWith = await pixelAt(page, c.left, c.top);
+      await page.addStyleTag({ content: '.sun { display: none !important; }' });
+      const discWithout = await pixelAt(page, c.left, c.top);
+      const haloWithout = await pixelAt(page, above.left, above.top);
+      expect(distance(discWith, discWithout)).toBeLessThanOrEqual(6);
+      expect(distance(haloWith, haloWithout)).toBeGreaterThan(10);
+    });
+  }
+
+  test('at the transit the disc shows on the screen', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await withoutWebgl2(page);
+    const transit = DAYS[3]?.transit;
+    if (!transit) throw new Error('no December');
+    await openAt(page, transit);
+    const point = skyPoint('sun', transit);
+    const c = await expectSunAt(page, point.x, point.y);
+    const withSun = await pixelAt(page, c.left, c.top);
+    await page.addStyleTag({ content: '.sun { display: none !important; }' });
+    expect(distance(withSun, await pixelAt(page, c.left, c.top))).toBeGreaterThan(40);
+  });
+});
+
+test.describe('by night (criterion 6)', () => {
+  for (const instant of NIGHTS) {
+    test(`${instant.toISOString()}: no sun in the DOM after hydrating and its code is never fetched`, async ({ page }) => {
+      const scripts: string[] = [];
+      page.on('response', (response) => {
+        if (response.request().resourceType() === 'script') scripts.push(response.url());
+      });
+      await openAt(page, instant);
+      await expect(page.locator('#escena .sun')).toHaveCount(0);
+      await expect(hud(page)).toHaveAttribute('data-scene-phase', 'noche');
+      // sun-sky.ts is loaded on demand by hero-sun.tsx (like the moon's): at night nothing asks for it.
+      const bodies = await Promise.all(scripts.map((url) => page.request.get(url).then((response) => response.text())));
+      expect(bodies.filter((body) => body.includes('discBrightness'))).toEqual([]);
+    });
+  }
+});
+
+test.describe('motion (criterion 7)', () => {
+  test.skip(mobile, 'the glide is the same on a phone');
+  const discTransition = (page: Page): Promise<number> =>
+    page.locator('#escena .sun-disc').evaluate((el) => Math.max(...getComputedStyle(el).transitionDuration.split(',').map((s) => parseFloat(s))));
+
+  test('with reduced motion the disc does not glide and moves with the minute', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const instant = DAYS[1] ? shift(DAYS[1].transit, -120) : new Date();
+    await page.clock.install({ time: instant });
+    await openHero(page, CLEAR);
+    const point = skyPoint('sun', instant);
+    const before = await expectSunAt(page, point.x, point.y);
+    expect(await discTransition(page)).toBe(0);
+    await page.clock.runFor(MINUTE);
+    const next = skyPoint('sun', shift(instant, 1));
+    const after = await expectSunAt(page, next.x, next.y);
+    const moved = Math.hypot(after.left - before.left, after.top - before.top);
+    expect(moved).toBeGreaterThan(0.2);
+    expect(moved).toBeLessThanOrEqual(3);
+  });
+
+  test('without it the glide is at most one second', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await openAt(page, DAYS[1]?.transit ?? new Date());
+    await expect(page.locator('#escena .sun-disc')).toHaveCount(1);
+    const seconds = await discTransition(page);
+    expect(seconds).toBeGreaterThan(0);
+    expect(seconds).toBeLessThanOrEqual(1);
+  });
+});
+
+test.describe('without JavaScript (criterion 8)', () => {
+  test.skip(mobile, 'the server draws the plain projection; the phone rule is CSS');
+  test.use({ javaScriptEnabled: false });
+
+  test('the page carries the sun of the server instant, cut by the skyline', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('#escena .sun-disc')).toHaveCount(1);
+    const point = skyPoint('sun', SERVER_NOW);
+    const c = await expectSunAt(page, point.x, point.y);
+    expect(c.w).toBeGreaterThan(0);
+    expect(await page.locator('#escena .sun').evaluate((el) => getComputedStyle(el).clipPath)).toMatch(/^polygon\(/);
+  });
+});
+
+test.describe('the clouds and the colour (criterion 10)', () => {
+  test.skip(mobile, 'the values do not depend on the size');
+  const noon = DAYS[1]?.transit ?? new Date();
+  const vars = (page: Page): Promise<{ halo: number; disc: number; warm: number }> =>
+    page.locator('#escena .sun').evaluate((node) => {
+      const el = node as HTMLElement;
+      return {
+      halo: Number(el.style.getPropertyValue('--sun-halo')),
+      disc: Number(el.style.getPropertyValue('--sun-disc')),
+      warm: Number(el.style.getPropertyValue('--sun-warm')),
+      };
+    });
+
+  for (const weather of WEATHER_STATES) {
+    test(`${weather}: the sun lets ${moonVisibility(weather)} through (the moon's table)`, async ({ page }) => {
+      await openAt(page, noon, `?clima=${weather}`);
+      if (moonVisibility(weather) === 0) {
+        await expect(page.locator('#escena .sun')).toHaveCount(0);
+        return;
+      }
+      const expected = sunSky(noon, { weather });
+      if (!expected) throw new Error('no sun');
+      await expect.poll(async () => (await vars(page)).halo).toBeCloseTo(expected.halo, 3);
+      expect((await vars(page)).disc).toBeCloseTo(expected.disc, 3);
+    });
+  }
+
+  test('it is neutral at the transit and orange on the horizon', async ({ page }) => {
+    await openAt(page, noon);
+    await expect(page.locator('#escena .sun-disc')).toHaveCSS('background-color', 'rgb(255, 247, 214)');
+    const low = shift(DAYS[1]?.set ?? noon, -5);
+    await openAt(page, low);
+    await expect.poll(async () => (await vars(page)).warm).toBeGreaterThan(0.9);
+    const colour = await page.locator('#escena .sun-disc').evaluate((el) => getComputedStyle(el).backgroundColor);
+    const blue = Number(/rgb\(\d+, \d+, (\d+)\)/.exec(colour)?.[1]);
+    expect(blue).toBeLessThan(110);
+  });
+});
+
+test.describe('explorer mode (D6)', () => {
+  test.skip(mobile, 'the HUD is the same on a phone');
+
+  test('the sun follows the minute the HUD shows, by the preset and by the keys', async ({ page }) => {
+    const slider = (): ReturnType<Page['getByRole']> => hud(page).getByRole('slider', { name: 'Hora de la escena' });
+    const minutesShown = async (): Promise<number> => {
+      const text = (await slider().getAttribute('aria-valuetext')) ?? '';
+      const [h, m] = text.slice(0, 5).split(':').map(Number);
+      return (h ?? 0) * 60 + (m ?? 0);
+    };
+    const instant = DAYS[3]?.transit ?? new Date();
+    await page.clock.setFixedTime(instant);
+    await openHero(page, '?hora=dia&clima=despejado');
+    const first = await minutesShown();
+    let point = skyPoint('sun', ancudInstant(instant, first));
+    await expectSunAt(page, point.x, point.y);
+    await slider().focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(minutesShown).not.toBe(first);
+    point = skyPoint('sun', ancudInstant(instant, await minutesShown()));
+    await expectSunAt(page, point.x, point.y);
+  });
+});

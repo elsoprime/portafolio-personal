@@ -6,7 +6,8 @@ import type { WeatherState } from '@/lib/weather';
  * `null` until the HUD has read the clock, so nothing draws a time of day that is not the one on the page.
  */
 
-export type HeroSceneState = { t: number; weather: WeatherState; paused: boolean };
+/** `minutes` is the Ancud minute of the day the visitor put the scene at (explorer mode, G-2 D6); absent in «Tiempo real», where the scene is the real clock. */
+export type HeroSceneState = { t: number; weather: WeatherState; paused: boolean; minutes?: number };
 
 let current: HeroSceneState | null = null;
 const listeners = new Set<() => void>();
@@ -14,7 +15,7 @@ const listeners = new Set<() => void>();
 export const getHeroScene = (): HeroSceneState | null => current;
 
 export function publishHeroScene(next: HeroSceneState): void {
-  if (current && current.t === next.t && current.weather === next.weather && current.paused === next.paused) return;
+  if (current && current.t === next.t && current.weather === next.weather && current.paused === next.paused && current.minutes === next.minutes) return;
   current = next;
   for (const listener of [...listeners]) listener();
 }

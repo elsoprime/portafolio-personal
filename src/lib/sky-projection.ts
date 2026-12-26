@@ -55,6 +55,20 @@ export function reliefY(x: number): number {
   return a + (b - a) * (position - i);
 }
 
+/**
+ * The skyline as a CSS `clip-path` polygon in picture percentages (G-2 D4): the top corners, then `reliefY` at 481 columns from the right edge to
+ * the left. What is inside is the sky, so a layer clipped by it is hidden behind the hills. The stylesheet carries this text for `.sun`
+ * (a test keeps both equal): regenerate it when `sky-relief.ts` changes.
+ */
+export function reliefClipPath(): string {
+  const points = ['0% 0%', '100% 0%'];
+  for (let i = 0; i <= 480; i++) {
+    const x = 1 - i / 480;
+    points.push(`${(x * 100).toFixed(2)}% ${(reliefY(x) * 100).toFixed(2)}%`);
+  }
+  return `polygon(${points.join(',')})`;
+}
+
 /** Normalised height 0 at the horizon, 1 at the sun's highest altitude; it passes 1 for the moon's higher passes. */
 const lift = (altitude: number): number => (1 - Math.exp(-altitude / TAU)) / (1 - Math.exp(-ALT_MAX / TAU));
 
