@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import { AboutSection } from '@/components/about/about-section';
 import { ContactSection } from '@/components/contact-section';
 import { ConsoleHost } from '@/components/console-host';
@@ -19,6 +20,9 @@ export default async function Home() {
     getProjects(),
     fetchAncudWeather(),
   ]);
+
+  // Per-request render on purpose: the hero's phase and clock come from the visitor's moment, not from the last ISR page (odd/tasks/cache-fase-inicial.md, O1).
+  await connection();
 
   const panels = buildHousePanels({ profile, projects, photos, experiences, sectionIds: sections.map((section) => section.id) });
 

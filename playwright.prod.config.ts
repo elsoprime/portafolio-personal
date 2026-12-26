@@ -9,17 +9,29 @@ import base from './playwright.config';
 // E2E_PROD_PORT moves the server (agent worktrees use 3200).
 const port = process.env.E2E_PROD_PORT ?? '3300';
 const baseURL = `http://127.0.0.1:${port}`;
+// Second server for specs that need the home page with Strapi reachable (`/` reads it on every request): hero-fase-inicial.spec.ts.
+const livePort = Number(port) + 1;
+const liveURL = `http://127.0.0.1:${livePort}`;
 
 export default defineConfig({
   ...base,
   testIgnore: [],
-  testMatch: ['error-page.spec.ts', 'kitchen-long-task.spec.ts'],
+  testMatch: ['error-page.spec.ts', 'kitchen-long-task.spec.ts', 'hero-fase-inicial.spec.ts'],
   use: { ...base.use, baseURL },
-  webServer: {
-    command: `npx next start --hostname 127.0.0.1 --port ${port}`,
-    url: baseURL,
-    env: { STRAPI_URL: 'http://127.0.0.1:3399' },
-    reuseExistingServer: false,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: `npx next start --hostname 127.0.0.1 --port ${port}`,
+      // Not `/`: it needs Strapi on every request and this server cannot reach it.
+      url: `${baseURL}/robots.txt`,
+      env: { STRAPI_URL: 'http://127.0.0.1:3399' },
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    {
+      command: `npx next start --hostname 127.0.0.1 --port ${livePort}`,
+      url: liveURL,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+  ],
 });
