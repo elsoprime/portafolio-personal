@@ -78,3 +78,12 @@ export const STACK_GROUPS = [
     ],
   },
 ] satisfies readonly StackGroup[];
+
+/** Projects a tool is used in: its note lists them separated by « · » («SaaS · este portafolio» is two). The back of its tejuela shows it. */
+export function projectCount(tile: StackTile): number {
+  return tile.note.split(' · ').length;
+}
+
+export function projectCountLabel(count: number): string {
+  return `${count} ${count === 1 ? 'proyecto' : 'proyectos'}`;
+}

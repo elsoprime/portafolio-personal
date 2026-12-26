@@ -18,17 +18,12 @@ type SectionAvailability = {
   hasGithub: boolean;
 };
 
-/** Sections to render and link, numbered 01., 02. ... except Contacto, which uses "_" (artboard). */
+/** Sections to render and link, numbered 01., 02. ... in order (Contacto too: «05 Contacto», fix-puerta-retrato L7). */
 export function visibleSections({ hasExperiences, hasGithub }: SectionAvailability): NavSection[] {
   const visible = SECTION_DEFS.filter((section) => {
     if (section.id === 'trayectoria') return hasExperiences;
     if (section.id === 'contacto') return hasGithub;
     return true;
   });
-  let counter = 0;
-  return visible.map((section) => {
-    if (section.id === 'contacto') return { ...section, num: '_' };
-    counter += 1;
-    return { ...section, num: `${String(counter).padStart(2, '0')}.` };
-  });
+  return visible.map((section, index) => ({ ...section, num: `${String(index + 1).padStart(2, '0')}.` }));
 }

@@ -109,11 +109,11 @@ test.describe('home', () => {
     }
   });
 
-  test('Stack shows the five bento groups with icons', async ({ page }) => {
+  test('Stack shows the five groups as courses of tejuelas (fix-puerta-retrato T3, C)', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('#stack .bento-card')).toHaveCount(5);
-    await expect(page.locator('#stack .tile').first()).toContainText('Next.js');
-    await expect(page.locator('#stack .tile svg.ti')).not.toHaveCount(0);
+    await expect(page.locator('#stack .course')).toHaveCount(5);
+    await expect(page.locator('#stack .course h3')).toHaveText(['Frontend', 'Backend', 'Contenido', 'Escritorio', 'Este sitio']);
+    await expect(page.locator('#stack button.tj').first()).toContainText('Next.js');
   });
 
   test('Proyectos lists the Strapi projects, each with a preview or the illustrative label', async ({ page }) => {

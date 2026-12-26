@@ -15,7 +15,7 @@ export async function SiteFrame({ children }: { children: React.ReactNode }) {
       <ScrollEffects />
       <Navbar sections={sections} />
       <main id='inicio'>{children}</main>
-      <footer>
+      <footer className='reveal'>
         <span>{'</>'} Construido y diseñado por {profile.displayName}</span>
         <span>Desde Ancud, Chiloé · paisaje inspirado en Chiloé</span>
         <span>Ilustración generada con IA y editada por {profile.displayName}</span>
