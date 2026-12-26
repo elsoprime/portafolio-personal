@@ -23,20 +23,20 @@ const MAX_LINES = 300;
 
 type LiveState = Pick<ConsoleContext, 'weather' | 'night' | 'ancudClock' | 'visitorTime'>;
 
-/** The HUD and the hero own the live state (weather, scene time, clock); the console reads what they publish as data attributes and text. */
+/** The HUD and the hero own the live state (weather, scene time, clock); the console reads what they publish as data attributes (D-T5). */
 function readLiveState(): LiveState {
   const hud = document.querySelector<HTMLElement>('.hud');
   const hero = document.getElementById('hero');
   const shown = WEATHER_STATES.find((state) => state === hud?.dataset.sceneWeather);
-  const visitor = hud?.querySelector('.hud-visitor')?.textContent?.trim();
+  const visitor = hud?.dataset.visitor;
   return {
     weather: {
       live: hud?.dataset.liveWeather ?? null,
       manual: hud?.dataset.weatherMode === 'manual' && shown ? WEATHER_LABELS[shown] : null,
     },
     night: hero?.dataset.fx?.split(' ').includes('myth') ?? false,
-    ancudClock: hud?.querySelector('.hud-clock')?.textContent?.trim() ?? '--:--',
-    visitorTime: visitor && !visitor.includes('--:--') ? visitor : null,
+    ancudClock: hud?.dataset.clock ?? '--:--',
+    visitorTime: visitor || null,
   };
 }
 

@@ -103,7 +103,8 @@ test('each house button is a touch target of at least 44 x 44', async ({ page })
 for (const [hora, lit] of [['dia', false], ['atardecer', false], ['noche', true]] as const) {
   test(`the faroles are ${lit ? 'lit' : 'unlit'} (${hora}), and hovering does not change it`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openHero(page, `?hora=${hora}&clima=despejado`);
+    // S3/D-T7: the clock starts folded; open, it is a transient overlay over the scene, so this scene check opens it folded.
+    await openHero(page, `?hora=${hora}&clima=despejado&hud=plegado`);
     const light = (spot: Locator) =>
       spot.evaluate((element) => ({
         glass: [...element.querySelectorAll('.farol-luz')].map((node) => Number(getComputedStyle(node).opacity)),
@@ -126,7 +127,8 @@ for (const [hora, lit] of [['dia', false], ['atardecer', false], ['noche', true]
 }
 
 test('hover raises the sign 1 px and warms its frame and the lantern, easing in over 280 ms and out over 380 ms', async ({ page }) => {
-  await openHero(page, '?hora=dia&clima=despejado');
+  // S3/D-T7: the clock starts folded; open, it is a transient overlay over the scene, so this scene check opens it folded.
+  await openHero(page, '?hora=dia&clima=despejado&hud=plegado');
   await settled(page);
   const spot = spots(page).nth(1);
   const sign = spot.locator('.farol-sign');
@@ -166,7 +168,8 @@ test('keyboard focus shows the same highlight and a focus ring around the farol,
 
 test('with reduced motion the highlight is immediate: no transition, no lift', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openHero(page, '?hora=dia&clima=despejado');
+  // S3/D-T7: the clock starts folded; open, it is a transient overlay over the scene, so this scene check opens it folded.
+  await openHero(page, '?hora=dia&clima=despejado&hud=plegado');
   await settled(page);
   const spot = spots(page).nth(0);
   const sign = spot.locator('.farol-sign');
@@ -183,7 +186,8 @@ test('with reduced motion the highlight is immediate: no transition, no lift', a
 for (const hora of ['dia', 'atardecer', 'noche'] as const) {
   test(`every sign's name reads at 4.5:1 or more (${hora})`, async ({ page }, testInfo) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openHero(page, `?hora=${hora}&clima=despejado`);
+    // S3/D-T7: the clock starts folded; open, it is a transient overlay over the scene, so this scene check opens it folded.
+    await openHero(page, `?hora=${hora}&clima=despejado&hud=plegado`);
     await settled(page);
     for (const [index, name] of NAMES.entries()) {
       const ratio = await contrast(page, spots(page).nth(index).locator('.farol-name'));

@@ -297,7 +297,8 @@ for (const size of SIZES) {
     test(`the floating ${key} stays in the visible hero at ${size.name}, clear of the controls`, async ({ page }, info) => {
       test.skip(info.project.name === 'mobile', 'sets its own sizes: runs once, in the desktop project');
       await page.setViewportSize({ width: size.width, height: size.height });
-      await openHero(page, query(key, 4));
+      // S3/D-T7: the clock starts folded; open, it is a transient overlay over the scene, so this scene check opens it folded.
+      await openHero(page, `${query(key, 4)}&hud=plegado`);
       await expect.poll(async () => (await markers(page, key)).length, { timeout: 30_000 }).toBeGreaterThan(0);
       let afloat = 0;
       await expect

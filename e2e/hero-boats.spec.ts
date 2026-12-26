@@ -108,7 +108,7 @@ test('at 1024 x 768 the yellow launch and ANCUD would be cut: they are hidden, n
 });
 
 /**
- * The sailboat's sprite box (its sails, mast and hull are inside it) against the hero copy: the text of the name, the title, the status line, the
+ * The sailboat's sprite box (its sails, mast and hull are inside it) against the hero copy: the text of the name, the title, the headline, the
  * description and the hint (their glyphs' box, not the paragraph's), and the three buttons. True when none of them meets it.
  */
 const sailsClearOfCopy = (page: Page) =>
@@ -117,7 +117,7 @@ const sailsClearOfCopy = (page: Page) =>
     if (!sprite) return 'no sailboat';
     const s = sprite.getBoundingClientRect();
     const boxes: [string, DOMRect][] = [];
-    for (const selector of ['.kicker', '.title', '.headline', '.status', '.desc', '.hint']) {
+    for (const selector of ['.kicker', '.title', '.headline', '.desc', '.hint']) {
       const el = document.querySelector(`#hero .hero-copy ${selector}`);
       if (!el || getComputedStyle(el).display === 'none') continue;
       const range = document.createRange();
@@ -125,7 +125,7 @@ const sailsClearOfCopy = (page: Page) =>
       boxes.push([selector, range.getBoundingClientRect()]);
     }
     document.querySelectorAll('#hero .hero-copy .cta-row > *').forEach((el, i) => boxes.push([`button ${i}`, el.getBoundingClientRect()]));
-    if (boxes.length < 8) return `only ${boxes.length} copy boxes`;
+    if (boxes.length < 7) return `only ${boxes.length} copy boxes`;
     const hit = boxes.filter(([, b]) => b.width > 0 && b.left < s.right && b.right > s.left && b.top < s.bottom && b.bottom > s.top).map(([name]) => name);
     return hit.length ? `sails meet ${hit.join(', ')}` : 'clear';
   });

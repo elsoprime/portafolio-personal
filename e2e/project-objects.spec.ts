@@ -6,7 +6,8 @@ test.setTimeout(120_000);
 
 /** Opens the Proyectos house and returns its dialog and the titles of its objects, in order. */
 async function openProjects(page: Page) {
-  await openHero(page);
+  // S3/D-T7: the clock starts folded; open, it is a transient overlay over the scene, so this scene check opens it folded.
+  await openHero(page, '?hud=plegado');
   // The Proyectos label now goes to /cocina; the Proyectos panel (full catalogue) is reached from "Sobre mí".
   await page.locator('#hero .labels').getByRole('button', { name: /Sobre mí/ }).click();
   await page.getByRole('button', { name: /Casa anterior/ }).click();

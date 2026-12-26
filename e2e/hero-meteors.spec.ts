@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { hud, openHero } from './hero-helpers';
+import { hud, openHero, sceneQuery } from './hero-helpers';
 
 test.setTimeout(120_000);
 
@@ -126,7 +126,8 @@ test.describe('shooting stars', () => {
   });
 
   test('each streak runs down the right half of the sky toward the horizon, inside the screen and clear of the copy, the full moon at its apex and the HUD', async ({ page }) => {
-    await openHero(page, '?hora=noche&clima=despejado&luna=llena');
+    // On a phone the open clock lies over the picture by design (D-T7, a transient overlay): the sky is checked against the folded one.
+    await openHero(page, sceneQuery(page, '?hora=noche&clima=despejado&luna=llena'));
     await expect(page.locator('#escena .moon-disc')).toBeVisible();
     const view = page.viewportSize();
     expect(view).not.toBeNull();
@@ -149,7 +150,8 @@ test.describe('shooting stars', () => {
         const r = el.getBoundingClientRect();
         if (r.width > 0) copy.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
       }
-      return { art: box(document.querySelector('#escena .art-box')), moon: box(document.querySelector('#escena .moon-disc')), hud: box(document.querySelector('.hud')), copy };
+      // The clock as drawn: open, the panel (the .hud box keeps the medallion size so it never shifts the layout); folded, the medallion.
+      return { art: box(document.querySelector('#escena .art-box')), moon: box(document.querySelector('#escena .moon-disc')), hud: box((document.querySelector<HTMLElement>('.hud')?.dataset.estado === 'expandido' ? document.querySelector('#hud-panel') : document.querySelector('.hud'))), copy };
     });
     const { art, moon, hud: bar, copy } = frame;
     expect(art && moon && bar).toBeTruthy();
@@ -236,7 +238,8 @@ test.describe('shooting stars', () => {
   });
 
   test('they request nothing and take no click: the houses answer at their centre with a streak held mid-path', async ({ page }) => {
-    await openHero(page, '?hora=noche&clima=despejado');
+    // On a phone the open clock would lie over the houses (D-T7, a transient overlay): the hero opens with it folded there.
+    await openHero(page, sceneQuery(page, '?hora=noche&clima=despejado'));
     await expect(meteors(page)).toBeVisible();
     const styles = await page.evaluate(() =>
       [...document.querySelectorAll('#escena .meteors, #escena .meteors *')].flatMap((el) =>

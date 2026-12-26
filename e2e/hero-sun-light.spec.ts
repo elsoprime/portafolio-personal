@@ -7,7 +7,7 @@ import { hud, openHero, withoutWebgl2 } from './hero-helpers';
 
 test.setTimeout(180_000);
 
-// Stage C (odd/tasks/c-brillo-sol.md): with «Hora real» a dark veil (--sun-dim) dims the picture and the water while the sun is low, by the
+// Stage C (odd/tasks/c-brillo-sol.md): with «Tiempo real» a dark veil (--sun-dim) dims the picture and the water while the sun is low, by the
 // real height of the sun in Ancud; neutral (0) with the slider or ?hora. The page's clock is fixed (the HUD follows it); the e2e server
 // renders at HERO_SCENE_NOW (playwright.config.ts). The instants are chosen so the scene time does not depend on the real day's sunrise
 // and sunset (the live weather the server passes, or the seasonal approximation): the day picture holds at the low morning and the noons,
@@ -28,7 +28,7 @@ const SERVER_NOW = new Date('2026-12-21T13:00:00-03:00');
 const veil = (page: Page) => page.locator('#escena .sun-dim');
 const sunDimOf = (page: Page): Promise<string> => page.locator('#hero').evaluate((el) => (el as HTMLElement).style.getPropertyValue('--sun-dim'));
 
-/** Opens the hero in «Hora real» at `instant` and waits until the HUD has written the veil of that instant. */
+/** Opens the hero in «Tiempo real» at `instant` and waits until the HUD has written the veil of that instant. */
 async function openAt(page: Page, instant: Date, query = ''): Promise<void> {
   await page.clock.setFixedTime(instant);
   await openHero(page, query);
@@ -39,7 +39,7 @@ async function expectVeil(page: Page, value: string): Promise<void> {
   await expect(veil(page)).toHaveCSS('opacity', value);
 }
 
-test.describe('«Hora real» follows the height of the sun', () => {
+test.describe('«Tiempo real» follows the height of the sun', () => {
   test('a low morning sun dims more than noon, the June noon a little and the December noon not at all; the pictures keep their opacities', async ({ page }) => {
     const morning = sunDimVar(LOW_MORNING, 0);
     const juneNoon = sunDimVar(JUNE_NOON, 0);
@@ -81,7 +81,7 @@ test.describe('«Hora real» follows the height of the sun', () => {
 });
 
 test.describe('the scene time by hand is neutral', () => {
-  test('moving the slider sets the veil to 0 and «Hora real» brings the real value back', async ({ page }) => {
+  test('moving the slider sets the veil to 0 and «Tiempo real» brings the real value back', async ({ page }) => {
     const morning = sunDimVar(LOW_MORNING, 0);
     await openAt(page, LOW_MORNING);
     await expectVeil(page, morning);
@@ -89,7 +89,7 @@ test.describe('the scene time by hand is neutral', () => {
     await bar.getByRole('slider', { name: 'Hora de la escena' }).fill('10');
     await expect(bar).toHaveAttribute('data-scene-mode', 'manual');
     await expectVeil(page, '0');
-    await bar.getByRole('button', { name: /Hora real/ }).click();
+    await bar.getByRole('button', { name: 'Tiempo real' }).click();
     await expect(bar).toHaveAttribute('data-scene-mode', 'live');
     await expectVeil(page, morning);
   });

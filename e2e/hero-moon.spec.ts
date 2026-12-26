@@ -129,10 +129,11 @@ test('with ?luna=0.5 the full moon is at the apex of the arc, above the water an
 
 test('a waxing quarter (?luna=0.25) is lit on the left and a waning one (?luna=0.75) on the right, as seen from Ancud', async ({ page }) => {
   // Polled: the halves only differ once the moon picture has arrived and been painted.
-  await openHero(page, '?hora=noche&clima=despejado&luna=0.25');
+  // S3/D-T7: the clock starts folded; open, it is a transient overlay over the scene, so this scene check opens it folded.
+  await openHero(page, '?hora=noche&clima=despejado&luna=0.25&hud=plegado');
   await page.addStyleTag({ content: HIDE_OVERLAYS });
   await expect.poll(() => leftOverRight(page), { timeout: 15_000 }).toBeGreaterThan(1.5);
-  await openHero(page, '?hora=noche&clima=despejado&luna=0.75');
+  await openHero(page, '?hora=noche&clima=despejado&luna=0.75&hud=plegado');
   await page.addStyleTag({ content: HIDE_OVERLAYS });
   await expect.poll(() => leftOverRight(page), { timeout: 15_000 }).toBeLessThan(1 / 1.5);
 });

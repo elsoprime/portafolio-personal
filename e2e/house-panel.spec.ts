@@ -1,8 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { hud, openHero } from './hero-helpers';
+import { hud, openHero, sceneQuery } from './hero-helpers';
 
 test.setTimeout(120_000);
+
+// On a phone the open clock would lie over the houses (D-T7, a transient overlay): `sceneQuery` opens the hero with it folded there.
 
 const HOUSES = [
   { index: 0, title: 'Proyectos', anchor: 'proyectos' },
@@ -32,7 +34,7 @@ async function enter(page: Page, title: string) {
 test.describe('house panel', () => {
   for (const house of HOUSES) {
     test(`${house.title}: label opens a modal dialog named by its heading, with the focus on the heading`, async ({ page }) => {
-      await openHero(page);
+      await openHero(page, sceneQuery(page));
       const dialog = await enter(page, house.title);
       await expect(dialog).toHaveAttribute('aria-modal', 'true');
       await expect(dialog.getByRole('heading', { level: 2, name: house.title })).toBeFocused();
@@ -44,7 +46,7 @@ test.describe('house panel', () => {
   }
 
   test('Esc closes the panel and the focus returns to the label that opened it', async ({ page }) => {
-    await openHero(page);
+    await openHero(page, sceneQuery(page));
     await enter(page, 'Sobre mí');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -53,7 +55,7 @@ test.describe('house panel', () => {
   });
 
   test('"Salir" closes it too, and the page scrolls again', async ({ page }) => {
-    await openHero(page);
+    await openHero(page, sceneQuery(page));
     const dialog = await enter(page, 'Contacto');
     await expect(page.locator('html')).toHaveAttribute('data-house-open', '');
     await expect(page.locator('html')).toHaveCSS('overflow', 'hidden');
@@ -64,7 +66,7 @@ test.describe('house panel', () => {
   });
 
   test('previous and next house move around the four houses', async ({ page }) => {
-    await openHero(page);
+    await openHero(page, sceneQuery(page));
     const dialog = await enter(page, 'Proyectos');
     await expect(page.locator('#hero')).toHaveAttribute('data-house', '0');
     await dialog.getByRole('button', { name: /Casa siguiente/ }).click();
@@ -117,7 +119,7 @@ test.describe('house panel', () => {
 
   test('"Ver sección completa" leaves the house and scrolls to the section', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openHero(page);
+    await openHero(page, sceneQuery(page));
     const dialog = await enter(page, 'Proyectos');
     await dialog.getByRole('link', { name: /Ver sección completa/ }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -127,7 +129,7 @@ test.describe('house panel', () => {
 
   test('a navbar link still scrolls to its section and closes the panel', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openHero(page);
+    await openHero(page, sceneQuery(page));
     // Over the Hero the bar hides its links (M6.3 S4): with a house entered over it they are not there at all.
     await enter(page, 'Galería');
     await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(0);
@@ -149,7 +151,7 @@ test.describe('house panel', () => {
   });
 
   test('the picture zooms toward the house before the panel opens', async ({ page }) => {
-    await openHero(page);
+    await openHero(page, sceneQuery(page));
     await enter(page, 'Galería');
     const scale = await page.locator('#hero .stage').evaluate((stage) => new DOMMatrix(getComputedStyle(stage).transform).a);
     expect(scale).toBeGreaterThan(1.5);
@@ -159,14 +161,14 @@ test.describe('house panel', () => {
 
   test('reduced motion: no zoom, the panel just appears and nothing animates', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openHero(page);
+    await openHero(page, sceneQuery(page));
     await enter(page, 'Galería');
     await expect(page.locator('#hero .stage')).toHaveCSS('transform', 'none');
     await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) => animation.playState === 'running').length)).toBe(0);
   });
 
   test('the HUD never covers the panel', async ({ page }) => {
-    await openHero(page);
+    await openHero(page, sceneQuery(page));
     const dialog = await enter(page, 'Sobre mí');
     await expect.poll(() => dialog.evaluate((node) => node.getAnimations().filter((animation) => animation.playState === 'running').length)).toBe(0);
     const view = page.viewportSize();
@@ -191,7 +193,7 @@ test.describe('house panel', () => {
 
   test('on a phone the panel is a bottom sheet and the HUD is hidden', async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile');
-    await openHero(page);
+    await openHero(page, sceneQuery(page));
     const dialog = await enter(page, 'Proyectos');
     await expect(hud(page)).toBeHidden();
     const view = page.viewportSize();
@@ -204,7 +206,7 @@ test.describe('house panel', () => {
   for (const key of ['Tab', 'Shift+Tab'] as const) {
     test(`${key} keeps the focus inside the open panel, round and round`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await openHero(page);
+      await openHero(page, sceneQuery(page));
       const dialog = await enter(page, 'Contacto');
       const stops = await dialog.locator('a[href], button:not([disabled]), [tabindex="0"]').count();
       const seen = new Set<string>();
@@ -226,7 +228,7 @@ test.describe('house panel', () => {
   for (const house of HOUSES) {
     test(`axe: no critical or serious violations with ${house.title} open`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await openHero(page);
+      await openHero(page, sceneQuery(page));
       await enter(page, house.title);
       const results = await new AxeBuilder({ page }).analyze();
       const blocking = results.violations

@@ -52,7 +52,8 @@ test.describe('hero controls in palafito wood (S7)', () => {
     expect(disc.bottom - disc.top).toBeCloseTo(44, 0);
     await expect(github(page)).toHaveCSS('border-radius', '50%');
     if (info.project.name === 'mobile') return;
-    expect(cta.top).toBeCloseTo(382, 0);
+    // 382 until the status line left the copy for the arc clock (stage hud-reloj-arco, S8): the row moved up by its 35 px.
+    expect(cta.top).toBeCloseTo(347, 0);
     const pill = await rect(heroConsole(page));
     expect(pill.right - pill.left).toBeCloseTo(160, 0);
     expect(pill.top).toBeCloseTo(cta.top, 0);

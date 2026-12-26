@@ -24,7 +24,8 @@ async function openKitchen(page: Page, query = ''): Promise<void> {
 test.describe('the door of the exit wall (S4)', () => {
   test('clicking the door goes to the pier exactly like «Volver al muelle», and the focus lands on the red-house label', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openHero(page);
+    // S3/D-T7: the clock starts folded; open, it is a transient overlay over the scene, so this scene check opens it folded.
+    await openHero(page, '?hud=plegado');
     await label(page).click();
     await expect(page).toHaveURL(/\/cocina$/, { timeout: 30_000 });
     await expect(page.locator('.kroom[data-ready]')).toBeAttached({ timeout: 60_000 });

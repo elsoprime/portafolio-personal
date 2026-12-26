@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { hud, openHero } from './hero-helpers';
 
 /** The navbar links show once the Hero is behind (M6.3 S4: past the solid bar's threshold, the Hero's height − 80 px). */
 const pastHero = (page: Page) =>
@@ -15,13 +16,20 @@ test.describe('home', () => {
     await expect(page.locator('#escena')).toHaveCount(1);
   });
 
-  test('status line shows Ancud, an HH:MM clock and, if the weather is available, its credit', async ({ page }) => {
-    await page.goto('/');
-    const status = page.locator('.hero .status');
-    await expect(status).toContainText('Status: construyendo desde Ancud, Chiloé · ');
-    await expect(status.locator('time#clock')).toHaveText(/^([01]\d|2[0-3]):[0-5]\d$/);
-    // The weather part (e.g. "· 13 °C, llovizna") is optional: the network may be offline.
-    const weatherShown = /· \d+ °C, (despejado|nublado|llovizna|lluvia|niebla|viento)/.test((await status.textContent()) ?? '');
+  test('the status line left the hero copy: Ancud, its HH:MM and the weather live in the clock, and the credit follows the weather (S8)', async ({ page }) => {
+    await openHero(page);
+    await expect(page.locator('.hero-copy')).not.toContainText(/Status|construyendo/i);
+    await expect(page.locator('.hero .status, time#clock')).toHaveCount(0);
+    const bar = hud(page);
+    await expect(bar.locator('.hud-cinta')).toHaveText('Construyendo desde Ancud, Chiloé');
+    await expect(bar.locator('.hud-cinta')).toBeVisible();
+    await expect(bar.locator('.hud-estado')).toHaveText('En vivo · Ancud');
+    const clock = (await bar.getAttribute('data-clock')) ?? '';
+    expect(clock).toMatch(/^([01]\d|2[0-3]):[0-5]\d$/);
+    await expect(bar.locator('.hud-hora')).toHaveText(clock);
+    // The live weather (e.g. «13 °C · Llovizna») is optional: the network may be offline.
+    await expect(bar.locator('.hud-clima')).toHaveText(/^(\d+ °C · (Despejado|Nublado|Llovizna|Lluvia|Niebla|Viento)|Clima en vivo no disponible)$/);
+    const weatherShown = /°C/.test((await bar.locator('.hud-clima').textContent()) ?? '');
     const credit = page.locator('footer a[href="https://open-meteo.com/"]');
     await expect(credit).toHaveCount(weatherShown ? 1 : 0);
   });
@@ -36,7 +44,8 @@ test.describe('home', () => {
 
   test('keeps the portrait out of the hero', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.hero img:not(#escena img)')).toHaveCount(0);
+    // The scene's pictures and the clock's sprites (the owner's medallion, sun and moons) are the hero's own images.
+    await expect(page.locator('.hero img:not(#escena img, .hud img)')).toHaveCount(0);
   });
 
   test('every navbar anchor points at a rendered section', async ({ page }) => {
