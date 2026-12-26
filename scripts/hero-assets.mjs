@@ -25,6 +25,7 @@
  * Outputs: <phase>-<width>.<hash>.webp for day, tarde, night at 960, 1921, 2560 and 3840 px wide (<hash>: the first 8 hex of the SHA-256 of
  * the file, listed in the manifest's HERO_FILES; a new picture is a new name, so next.config.ts serves them immutable); caleuche.avif at its
  * native size (never downscaled), and the five kitchen prints as the lab's own <name>.webp copied byte for byte.
+ * The HUD clock's sprites (writeHudSprites) go to public/hero/hud/ with fixed names, from scripts/hud/source/ (src/lib/hud-assets.ts lists them).
  * The folder is wiped first, and so are the earlier Blender layers that sat directly in public/hero/ (plate-*, front-*, windows-*).
  * The manifest also gets HERO_PLACEHOLDERS: per phase a 32 px wide WebP of the written background as a data URL (a few hundred bytes,
  * inline in the HTML, D22), painted blurred under the sharp picture until it arrives. The bake of tarde and night is not byte-stable between runs
@@ -117,6 +118,22 @@ const LAUNCH_WEBP = { quality: 88, alphaQuality: 90, effort: 6 };
 const MOON = { name: 'luna', size: 256, gamma: 1.8, avif: { quality: 70, effort: 6, chromaSubsampling: '4:4:4' }, webp: { quality: 85, effort: 6 } };
 /** The blurred first paint (D22): 32 x 14 px, blurred on screen anyway; WebP q80 keeps the colours of the sky, the houses and the sea in < 420 bytes of data URL. */
 const PLACEHOLDER = { width: 32, quality: 80 };
+/**
+ * The HUD clock's sprites (hud-reloj-arco T1, D-T8): the owner's transparent PNGs in scripts/hud/source/ -> public/hero/hud/<name>.avif|webp,
+ * fixed names listed in src/lib/hud-assets.ts. `widths` names each file <name>-<width>; `size` fits a square; neither keeps the native size.
+ */
+const HUD_SOURCE = path.join(ROOT, 'scripts', 'hud', 'source');
+const HUD_DIR = path.join(HERO_DIR, 'hud');
+const HUD_SPRITES = [
+  { source: 'lamina-marco-2x', name: 'marco', widths: [1236, 2472] },
+  { source: 'medallon', name: 'medallon', widths: [256, 512] },
+  { source: 'sol', name: 'sol', size: 192 },
+  ...[1, 2, 3, 4, 5, 6].map((i) => ({ source: `luna-${i}`, name: `luna-${i}`, size: 128 })),
+  ...['activo', 'cristal', 'chico'].map((plate) => ({ source: `boton-${plate}`, name: `boton-${plate}` })),
+];
+// 4:4:4 and high quality so the alpha edges and the gold gradients do not band.
+const HUD_AVIF = { quality: 80, effort: 6, chromaSubsampling: '4:4:4' };
+const HUD_WEBP = { quality: 88, alphaQuality: 100, effort: 6 };
 
 /**
  * The four houses (Proyectos, Sobre mí, Galería, Contacto), left to right, in source pixels. Measured on day.webp: the
@@ -291,6 +308,29 @@ export async function writeLaunches(outDir) {
   return sizes;
 }
 
+/** The HUD sprites (HUD_SPRITES) as AVIF and WebP in `outDir`; returns their sizes in bytes by file name. */
+export async function writeHudSprites(outDir = HUD_DIR) {
+  await mkdir(outDir, { recursive: true });
+  const sizes = {};
+  for (const sprite of HUD_SPRITES) {
+    const source = sharp(path.join(HUD_SOURCE, `${sprite.source}.png`));
+    const outputs = sprite.widths
+      ? sprite.widths.map((width) => [`${sprite.name}-${width}`, source.clone().resize(width)])
+      : [[sprite.name, sprite.size ? source.clone().resize(sprite.size, sprite.size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }) : source.clone()]];
+    for (const [name, image] of outputs) {
+      for (const [format, write] of [
+        ['avif', (img) => img.avif(HUD_AVIF)],
+        ['webp', (img) => img.webp(HUD_WEBP)],
+      ]) {
+        const file = `${name}.${format}`;
+        await write(image.clone()).toFile(path.join(outDir, file));
+        sizes[file] = (await stat(path.join(outDir, file))).size;
+      }
+    }
+  }
+  return sizes;
+}
+
 const hex = (r, g, b) => `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 
 /** Average colour of 4 rows at the top (or bottom) edge: the narrow-screen hero continues the picture above and below with it. */
@@ -408,6 +448,7 @@ export async function buildHeroAssets({ outDir = OUT_DIR, manifestFile = MANIFES
     files[phase] = written.files;
   }
   Object.assign(bytes, await writeSprites(outDir));
+  for (const [file, size] of Object.entries(await writeHudSprites())) bytes[`hud/${file}`] = size;
 
   const manifest = {
     width: FRAME.width,
