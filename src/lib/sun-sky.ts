@@ -30,9 +30,12 @@ const HORIZON = -0.833;
 const NIGHT = -6;
 /** Altitude from which the colour is neutral, degrees (`warm` 1). */
 const WARM_FROM = 15;
-/** The halo near the text: `haloMargin` and `haloMin`; the disc fades between these distances (D3 option D2). */
+/**
+ * Near the text (D3, then the owner's non-regression rule): the halo is out once its edge touches the text (its radius, 4.2 disc radii) and whole from
+ * `haloMargin` away; the disc fades between the next two distances (option D2).
+ */
 const HALO_MARGIN = 0.12;
-const HALO_MIN = 0.12;
+const HALO_RADIUS = 0.0546;
 const DISC_HIDDEN = 0.02;
 const DISC_SHOWN = 0.09;
 /** The line a phone compresses the arc towards (globals.css: `top: calc(42% − (42% − y) × .55)`). */
@@ -64,8 +67,8 @@ export const haloRamp = (altitude: number): number => clamp((altitude - NIGHT) /
 /** Warmth: 1 at the horizon and below, 0 from 15° up. */
 export const sunWarmth = (altitude: number): number => clamp((WARM_FROM - altitude) / WARM_FROM, 0, 1);
 
-/** Brightness of the halo at `distance` from the text (picture widths): `haloMin` over it, 1 from `haloMargin` away. */
-export const haloBrightness = (distance: number): number => HALO_MIN + (1 - HALO_MIN) * smooth(0, 1, distance / HALO_MARGIN);
+/** Brightness of the halo at `distance` from the text (picture widths): 0 up to its radius, 1 from `haloMargin` away. */
+export const haloBrightness = (distance: number): number => smooth(HALO_RADIUS, HALO_MARGIN, distance);
 
 /** Opacity of the disc at `distance` from the text: gone within 0.02, whole from 0.09. */
 export const discBrightness = (distance: number): number => smooth(DISC_HIDDEN, DISC_SHOWN, distance);

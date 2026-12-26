@@ -41,12 +41,13 @@ describe('sunWarmth: warmer towards the horizon (`warm` 1, from 15° of altitude
   });
 });
 
-describe('haloBrightness / discBrightness: attenuation near the text (haloMargin 0.12, haloMin 0.12; the disc fades between 0.09 and 0.02)', () => {
-  it('dims the halo to 0.12 over the text and releases it from 0.12 away, smoothly', () => {
-    expect(haloBrightness(0)).toBeCloseTo(0.12, 10);
+describe('haloBrightness / discBrightness: attenuation near the text (the halo is out once its edge, 0.0546 from the centre, touches the text, and whole from 0.12; the disc fades between 0.09 and 0.02)', () => {
+  it('puts the halo out when its edge touches the text and releases it from 0.12 away, smoothly', () => {
+    expect(haloBrightness(0)).toBe(0);
+    expect(haloBrightness(0.0546)).toBe(0);
     expect(haloBrightness(0.12)).toBeCloseTo(1, 10);
     expect(haloBrightness(0.5)).toBe(1);
-    expect(haloBrightness(0.06)).toBeCloseTo(0.12 + 0.88 * 0.5, 10);
+    expect(haloBrightness((0.0546 + 0.12) / 2)).toBeCloseTo(0.5, 10);
   });
   it('hides the disc at 0.02 from the text and shows it whole from 0.09', () => {
     expect(discBrightness(0)).toBe(0);
@@ -99,12 +100,15 @@ describe('sunSky: where and how the sun is drawn at an instant', () => {
   it('dims the halo and fades the disc by their distance to the text box (x by the aspect of the picture)', () => {
     const sun = skyPoint('sun', JUNE_NOON);
     const over: TextBox = { x0: sun.x - 0.01, y0: sun.y - 0.01, x1: sun.x + 0.01, y1: sun.y + 0.01 };
-    expect(sunSky(JUNE_NOON, { weather: 'despejado', boxes: [over] })).toMatchObject({ halo: 0.12, disc: 0 });
-    // A box 0.055 to the right: the disc is half way (0.055 on its fade 0.02 → 0.09) and the halo at 0.12 + 0.88·s(0.055 / 0.12).
+    expect(sunSky(JUNE_NOON, { weather: 'despejado', boxes: [over] })).toMatchObject({ halo: 0, disc: 0 });
+    // A box 0.055 to the right: the disc is half way (0.055 on its fade 0.02 → 0.09) and the halo is out (0.055 is inside the halo's radius).
     const right: TextBox = { x0: sun.x + 0.055, y0: sun.y, x1: sun.x + 0.2, y1: sun.y };
     const sky = sunSky(JUNE_NOON, { weather: 'despejado', boxes: [right] });
     expect(sky?.disc).toBeCloseTo(0.5, 6);
     expect(sky?.halo).toBeCloseTo(haloBrightness(0.055), 10);
+    expect(sky?.halo).toBeLessThan(0.001);
+    const apart: TextBox = { x0: sun.x + 0.09, y0: sun.y, x1: sun.x + 0.2, y1: sun.y };
+    expect(sunSky(JUNE_NOON, { weather: 'despejado', boxes: [apart] })?.halo).toBeCloseTo(haloBrightness(0.09), 10);
     // Vertical distance is weighted by 1 / aspect: 0.055 · aspect above is the same distance.
     const above: TextBox = { x0: sun.x, y0: sun.y - 0.055 * ASPECT - 0.01, x1: sun.x, y1: sun.y - 0.055 * ASPECT };
     expect(sunSky(JUNE_NOON, { weather: 'despejado', boxes: [above] })?.disc).toBeCloseTo(0.5, 6);
@@ -144,7 +148,9 @@ describe('the text boxes the sun is dimmed by (the layout moves the copy across 
     const sun = skyPoint('sun', JUNE_NOON);
     const shown = 0.42 - (0.42 - sun.y) * 0.55;
     const box: TextBox = { x0: sun.x - 0.01, y0: shown - 0.01, x1: sun.x + 0.01, y1: shown + 0.01 };
-    expect(sunSky(JUNE_NOON, { weather: 'despejado', boxes: [box], arc: 0.55 })).toMatchObject({ halo: 0.12, disc: 0 });
-    expect(sunSky(JUNE_NOON, { weather: 'despejado', boxes: [box] })?.halo).toBeGreaterThan(0.12);
+    expect(sunSky(JUNE_NOON, { weather: 'despejado', boxes: [box], arc: 0.55 })).toMatchObject({ halo: 0, disc: 0 });
+    // The same text off to the side: the displayed distance (arc) and the uncompressed one give different halos.
+    const aside: TextBox = { x0: sun.x + 0.07, y0: shown - 0.01, x1: sun.x + 0.2, y1: shown + 0.01 };
+    expect(sunSky(JUNE_NOON, { weather: 'despejado', boxes: [aside], arc: 0.55 })?.halo).not.toBe(sunSky(JUNE_NOON, { weather: 'despejado', boxes: [aside] })?.halo);
   });
 });

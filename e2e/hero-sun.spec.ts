@@ -308,7 +308,7 @@ test.describe('the real text boxes of the layout (non-regression of the contrast
         const halo = sunSky(at, { weather: 'despejado', boxes })?.halo ?? 1;
         if (halo < lowest) [lowest, pick] = [halo, at];
       }
-      expect(lowest).toBeLessThan(0.5);
+      expect(lowest).toBe(0); // the halo is out where it touches this layout's copy
       await openAt(page, pick);
       await page.waitForTimeout(1500);
       const expected = sunSky(pick, { weather: 'despejado', boxes: await copyBoxes(page) });
