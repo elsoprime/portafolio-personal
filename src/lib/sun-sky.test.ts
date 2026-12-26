@@ -3,7 +3,7 @@ import { ANCUD } from './ancud-time';
 import { sunPosition } from './astro';
 import { moonVisibility } from './moon-sky';
 import { skyPoint } from './sky-projection';
-import { ancudInstant, discBrightness, haloBrightness, haloRamp, sunSky, sunWarmth, type TextBox } from './sun-sky';
+import { CONSERVATIVE_TEXT, ancudInstant, discBrightness, haloBrightness, haloRamp, sunSky, sunWarmth, type TextBox } from './sun-sky';
 import { WEATHER_STATES } from './weather-states';
 
 // G-2 B (odd/tasks/g2-cielo-sol.md, S2-S3, S8, S12, D2, D3, D7): the look of the drawn sun at an instant, with the values the owner approved
@@ -115,5 +115,36 @@ describe('ancudInstant: the minute of the Ancud day on the date of `now`', () =>
   it('maps a wall-clock minute to the instant, across the daylight-saving offset', () => {
     expect(ancudInstant(new Date('2026-12-21T05:00:00Z'), 13 * 60).toISOString()).toBe('2026-12-21T16:00:00.000Z');
     expect(ancudInstant(new Date('2026-06-21T05:00:00Z'), 12 * 60 + 30).toISOString()).toBe('2026-06-21T16:30:00.000Z');
+  });
+});
+
+describe('the text boxes the sun is dimmed by (the layout moves the copy across the picture)', () => {
+  // The copy's text extents measured on the production build (fractions of the picture): kicker, title, headline, description, hint.
+  const MEASURED: Record<string, TextBox[]> = {
+    '1280x800': [[0.2145, 0.1256, 0.2902, 0.1478], [0.2145, 0.1515, 0.4884, 0.2525], [0.2145, 0.2522, 0.3924, 0.3002], [0.2145, 0.3212, 0.4909, 0.3825], [0.2145, 0.5017, 0.3365, 0.5214]].map(([x0, y0, x1, y1]) => ({ x0: x0 ?? 0, y0: y0 ?? 0, x1: x1 ?? 0, y1: y1 ?? 0 })),
+    '1440x900': [[0.212, 0.1118, 0.2793, 0.1316], [0.212, 0.1338, 0.4861, 0.2346], [0.212, 0.2329, 0.387, 0.28], [0.212, 0.2987, 0.4578, 0.3533], [0.212, 0.4594, 0.3205, 0.477]].map(([x0, y0, x1, y1]) => ({ x0: x0 ?? 0, y0: y0 ?? 0, x1: x1 ?? 0, y1: y1 ?? 0 })),
+    '1920x1080': [[0.1625, 0.0934, 0.2187, 0.1099], [0.1625, 0.1108, 0.4039, 0.1996], [0.1625, 0.198, 0.3086, 0.2374], [0.1625, 0.2529, 0.3676, 0.2985], [0.1625, 0.3872, 0.2531, 0.4018]].map(([x0, y0, x1, y1]) => ({ x0: x0 ?? 0, y0: y0 ?? 0, x1: x1 ?? 0, y1: y1 ?? 0 })),
+    '2560x1440': [[0.1582, 0.0702, 0.2003, 0.0826], [0.1582, 0.0833, 0.3394, 0.1501], [0.1582, 0.1489, 0.2679, 0.1785], [0.1582, 0.1902, 0.3122, 0.2245], [0.1582, 0.2912, 0.2262, 0.3022]].map(([x0, y0, x1, y1]) => ({ x0: x0 ?? 0, y0: y0 ?? 0, x1: x1 ?? 0, y1: y1 ?? 0 })),
+  };
+
+  it('the server and no-JS boxes (CONSERVATIVE_TEXT) cover every box measured from 1280 to 2560 px wide, element by element', () => {
+    for (const [size, boxes] of Object.entries(MEASURED)) {
+      boxes.forEach((box, i) => {
+        const cover = CONSERVATIVE_TEXT[i];
+        expect(cover, `${size} #${i}`).toBeDefined();
+        expect(cover?.x0 ?? 1, `${size} #${i} x0`).toBeLessThanOrEqual(box.x0);
+        expect(cover?.y0 ?? 1, `${size} #${i} y0`).toBeLessThanOrEqual(box.y0);
+        expect(cover?.x1 ?? 0, `${size} #${i} x1`).toBeGreaterThanOrEqual(box.x1);
+        expect(cover?.y1 ?? 0, `${size} #${i} y1`).toBeGreaterThanOrEqual(box.y1);
+      });
+    }
+  });
+
+  it('on a phone the arc is compressed to 55 %: the distance uses the displayed height', () => {
+    const sun = skyPoint('sun', JUNE_NOON);
+    const shown = 0.42 - (0.42 - sun.y) * 0.55;
+    const box: TextBox = { x0: sun.x - 0.01, y0: shown - 0.01, x1: sun.x + 0.01, y1: shown + 0.01 };
+    expect(sunSky(JUNE_NOON, { weather: 'despejado', boxes: [box], arc: 0.55 })).toMatchObject({ halo: 0.12, disc: 0 });
+    expect(sunSky(JUNE_NOON, { weather: 'despejado', boxes: [box] })?.halo).toBeGreaterThan(0.12);
   });
 });

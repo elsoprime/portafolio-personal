@@ -35,6 +35,8 @@ const HALO_MARGIN = 0.12;
 const HALO_MIN = 0.12;
 const DISC_HIDDEN = 0.02;
 const DISC_SHOWN = 0.09;
+/** The line a phone compresses the arc towards (globals.css: `top: calc(42% − (42% − y) × .55)`). */
+const ARC_TOP = 0.42;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 const smooth = (a: number, b: number, x: number): number => {
@@ -42,15 +44,19 @@ const smooth = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** The hero's copy as the preview measured it at 1920 × 1080 (houses at 61 % of the hero): kicker, name, headline, description and hint. */
-const REFERENCE_PICTURE = { width: 1080 * ASPECT, left: 1920 * 0.61 - 0.608 * 1080 * ASPECT };
-const box = (left: number, top: number, width: number, height: number): TextBox => ({
-  x0: (left - REFERENCE_PICTURE.left) / REFERENCE_PICTURE.width,
-  y0: top / 1080,
-  x1: (left + width - REFERENCE_PICTURE.left) / REFERENCE_PICTURE.width,
-  y1: (top + height) / 1080,
-});
-export const REFERENCE_TEXT: readonly TextBox[] = [box(40, 96, 150, 21), box(40, 131, 620, 72), box(40, 213, 430, 41), box(40, 268, 455, 86), box(40, 458, 260, 15)];
+/**
+ * Where the copy sits in the picture depends on the layout (the picture is framed by the viewport and the text is sized by it), so the client measures
+ * the real boxes (hero-sun.tsx). The server and a visitor without JavaScript do not know the viewport: they get, per element (kicker, title, headline,
+ * description, hint), the union of the boxes measured on the production build from 1280 × 800 to 2560 × 1440 — conservative, it only dims more until the
+ * client takes over. A test keeps it covering those measurements.
+ */
+export const CONSERVATIVE_TEXT: readonly TextBox[] = [
+  { x0: 0.1582, y0: 0.0702, x1: 0.2902, y1: 0.1478 },
+  { x0: 0.1582, y0: 0.0833, x1: 0.4884, y1: 0.2525 },
+  { x0: 0.1582, y0: 0.1489, x1: 0.3924, y1: 0.3002 },
+  { x0: 0.1582, y0: 0.1902, x1: 0.4909, y1: 0.3825 },
+  { x0: 0.1582, y0: 0.2912, x1: 0.3365, y1: 0.5214 },
+];
 
 /** Halo ramp: full from the horizon up, linear down to nothing at −6° (no hard cut). */
 export const haloRamp = (altitude: number): number => clamp((altitude - NIGHT) / (HORIZON - NIGHT), 0, 1);
@@ -71,12 +77,15 @@ function textDistance(x: number, y: number, boxes: readonly TextBox[]): number {
   return nearest;
 }
 
-/** The sun at `date`, or null when nothing is drawn: below −6° (night) or with a sky that lets none through (lluvia, niebla). */
-export function sunSky(date: Date, { weather, boxes = REFERENCE_TEXT }: { weather: WeatherStateName; boxes?: readonly TextBox[] }): SunSky | null {
+/**
+ * The sun at `date`, or null when nothing is drawn: below −6° (night) or with a sky that lets none through (lluvia, niebla). `boxes` are the copy's text
+ * boxes as drawn; `arc` is the share of its climb the sun is drawn with (0.55 on a phone, D5), so the distance to the text is the displayed one.
+ */
+export function sunSky(date: Date, { weather, boxes = CONSERVATIVE_TEXT, arc = 1 }: { weather: WeatherStateName; boxes?: readonly TextBox[]; arc?: number }): SunSky | null {
   const { x, y, altitude, above } = skyPoint('sun', date);
   const through = moonVisibility(weather);
   if (altitude <= NIGHT || through <= 0) return null;
-  const distance = textDistance(x, y, boxes);
+  const distance = textDistance(x, ARC_TOP - (ARC_TOP - y) * arc, boxes);
   return {
     x,
     y,

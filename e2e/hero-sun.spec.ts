@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import usno from '../src/lib/__fixtures__/usno-ancud.json';
 import { moonVisibility } from '../src/lib/moon-sky';
 import { reliefY, skyPoint } from '../src/lib/sky-projection';
-import { ancudInstant, sunSky } from '../src/lib/sun-sky';
+import { ancudInstant, sunSky, type TextBox } from '../src/lib/sun-sky';
 import { WEATHER_STATES } from '../src/lib/weather-states';
 import { hud, openHero, sceneQuery, withoutWebgl2 } from './hero-helpers';
 
@@ -62,6 +62,23 @@ async function openAt(page: Page, instant: Date, query = CLEAR): Promise<void> {
   await page.clock.setFixedTime(instant);
   await openHero(page, query);
 }
+
+/** The copy's text extents (one box per line of text) as fractions of the picture, as hero-sun.tsx measures them. */
+const copyBoxes = (page: Page): Promise<TextBox[]> =>
+  page.evaluate(() => {
+    const picture = document.querySelector('#escena .layer-back')?.getBoundingClientRect();
+    if (!picture) return [];
+    const boxes: { x0: number; y0: number; x1: number; y1: number }[] = [];
+    for (const selector of ['.kicker', '.title', '.headline', '.desc', '.hint']) {
+      const element = document.querySelector('.hero-copy ' + selector);
+      if (!element || getComputedStyle(element).display === 'none') continue;
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      for (const r of range.getClientRects())
+        if (r.width > 1 && r.height > 1) boxes.push({ x0: (r.left - picture.left) / picture.width, y0: (r.top - picture.top) / picture.height, x1: (r.right - picture.left) / picture.width, y1: (r.bottom - picture.top) / picture.height });
+    }
+    return boxes;
+  });
 
 const pixelAt = async (page: Page, left: number, top: number): Promise<number[]> => {
   const png = await page.screenshot({ clip: { x: Math.round(left), y: Math.round(top), width: 1, height: 1 } });
@@ -225,10 +242,14 @@ test.describe('the clouds and the colour (criterion 10)', () => {
         await expect(page.locator('#escena .sun')).toHaveCount(0);
         return;
       }
-      const expected = sunSky(noon, { weather });
-      if (!expected) throw new Error('no sun');
-      await expect.poll(async () => (await vars(page)).halo).toBeCloseTo(expected.halo, 3);
-      expect((await vars(page)).disc).toBeCloseTo(expected.disc, 3);
+      // The layer dims by the boxes of this layout, which settle once the copy has slid in: compare with the ones measured now.
+      await expect
+        .poll(async () => {
+          const expected = sunSky(noon, { weather, boxes: await copyBoxes(page) });
+          const shown = await vars(page);
+          return expected ? Math.max(Math.abs(shown.halo - expected.halo), Math.abs(shown.disc - expected.disc)) : 1;
+        })
+        .toBeLessThan(0.002);
     });
   }
 
@@ -266,4 +287,35 @@ test.describe('explorer mode (D6)', () => {
     point = skyPoint('sun', ancudInstant(instant, await minutesShown()));
     await expectSunAt(page, point.x, point.y);
   });
+});
+
+test.describe('the real text boxes of the layout (non-regression of the contrast, criterion 9)', () => {
+  test.skip(mobile, 'the phone has no halo on the copy; the arc rule is tested above');
+
+  for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }, { width: 2560, height: 1440 }]) {
+    test(`${size.width}×${size.height}: the attenuation is by the boxes of this layout, not by another one`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const noon = DAYS[3]?.transit ?? new Date();
+      await openAt(page, noon);
+      await page.waitForTimeout(1500);
+      const boxes = await copyBoxes(page);
+      expect(boxes.length).toBeGreaterThan(4);
+      // The instant of the day (December 21, every 5 min) at which the layout's boxes dim the halo most while it is still drawn.
+      let pick = noon;
+      let lowest = 1;
+      for (let at = shift(noon, -300); at < shift(noon, 420); at = shift(at, 5)) {
+        const halo = sunSky(at, { weather: 'despejado', boxes })?.halo ?? 1;
+        if (halo < lowest) [lowest, pick] = [halo, at];
+      }
+      expect(lowest).toBeLessThan(0.5);
+      await openAt(page, pick);
+      await page.waitForTimeout(1500);
+      const expected = sunSky(pick, { weather: 'despejado', boxes: await copyBoxes(page) });
+      if (!expected) throw new Error('no sun');
+      await expect.poll(async () => Number(await page.locator('#escena .sun').evaluate((el) => (el as HTMLElement).style.getPropertyValue('--sun-halo')))).toBeCloseTo(expected.halo, 2);
+      await expect(page.locator('#escena .sun')).toHaveCount(1);
+      expect(Number(await page.locator('#escena .sun').evaluate((el) => (el as HTMLElement).style.getPropertyValue('--sun-disc')))).toBeCloseTo(expected.disc, 2);
+    });
+  }
 });
