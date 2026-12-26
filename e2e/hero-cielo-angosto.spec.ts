@@ -38,7 +38,8 @@ const frame = (page: Page) =>
     const controls = [...document.querySelectorAll('.hero-copy :is(a, button)')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0).map(box);
     const blocks = [...document.querySelectorAll('.hero-copy > *')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0).map(box);
     const art = document.querySelector('#escena .art-box')?.getBoundingClientRect();
-    const hud = document.querySelector('.hud')?.getBoundingClientRect();
+    // The clock as drawn: open, the panel (the .hud box keeps the medallion size); folded, the medallion.
+    const hud = (document.querySelector<HTMLElement>('.hud')?.dataset.estado === 'expandido' ? document.querySelector('#hud-panel') : document.querySelector('.hud'))?.getBoundingClientRect();
     return { lines, controls, blocks, art: art ? box(art) : null, hud: hud ? box(hud) : null };
   });
 

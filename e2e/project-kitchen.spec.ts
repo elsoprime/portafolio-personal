@@ -112,7 +112,8 @@ test.describe('entering the kitchen from the red house', () => {
 
   test('the kitchen never arrives (request hangs): the curtain lifts and the pier comes back', async ({ page }) => {
     await holdKitchen(page);
-    await openHero(page);
+    // S3/D-T7: the clock starts folded; open, it is a transient overlay over the scene, so this scene check opens it folded.
+    await openHero(page, '?hud=plegado');
     await label(page).click();
     await expect(page.locator('html')).toHaveAttribute('data-kitchen-leaving', '');
     await expect(page.locator('html')).not.toHaveAttribute('data-kitchen-leaving', /.*/, { timeout: 15_000 });
@@ -124,7 +125,8 @@ test.describe('entering the kitchen from the red house', () => {
 
   test('backing out with Esc cancels the failsafe: a house entered afterwards stays open', async ({ page }) => {
     await holdKitchen(page);
-    await openHero(page);
+    // S3/D-T7: the clock starts folded; open, it is a transient overlay over the scene, so this scene check opens it folded.
+    await openHero(page, '?hud=plegado');
     const navigation = kitchenNavigation(page);
     await label(page).click();
     await expect(page.locator('html')).toHaveAttribute('data-kitchen-leaving', '');
@@ -145,7 +147,8 @@ test.describe('entering the kitchen from the red house', () => {
   test('the zoom is under way before the navigation (mid-zoom)', async ({ page }) => {
     // The kitchen is held, so the pier stays mounted however slow the machine is.
     await holdKitchen(page);
-    await openHero(page);
+    // S3/D-T7: the clock starts folded; open, it is a transient overlay over the scene, so this scene check opens it folded.
+    await openHero(page, '?hud=plegado');
     await label(page).click();
     await expect(page.locator('#hero')).toHaveAttribute('data-house', '0');
     await expect(page.locator('#hero')).toHaveCSS('--zs', /.+/);
@@ -155,7 +158,8 @@ test.describe('entering the kitchen from the red house', () => {
   test('reduced motion: no zoom and no curtain, immediate navigation', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await recordLeaving(page);
-    await openHero(page);
+    // S3/D-T7: the clock starts folded; open, it is a transient overlay over the scene, so this scene check opens it folded.
+    await openHero(page, '?hud=plegado');
     await label(page).click();
     await expect(page).toHaveURL(/\/cocina$/, { timeout: 30_000 });
     expect(await saw(page, 'saw-zoom')).toBeNull();
@@ -180,7 +184,8 @@ test.describe('entering the kitchen from the red house', () => {
 
   test('house 2 still opens its panel and does not navigate', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openHero(page);
+    // S3/D-T7: the clock starts folded; open, it is a transient overlay over the scene, so this scene check opens it folded.
+    await openHero(page, '?hud=plegado');
     await page.locator('#hero .labels').getByRole('button', { name: /Sobre mí/ }).click();
     // Generous: in the dev server the lazy panel chunk may still be compiling the first time.
     await expect(page.getByRole('dialog', { name: 'Sobre mí' })).toBeVisible({ timeout: 30_000 });
@@ -236,7 +241,8 @@ test.describe('/cocina', () => {
 
   test('«Volver al muelle» returns to the pier and the focus lands on the red-house label', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openHero(page);
+    // S3/D-T7: the clock starts folded; open, it is a transient overlay over the scene, so this scene check opens it folded.
+    await openHero(page, '?hud=plegado');
     await label(page).click();
     await expect(page).toHaveURL(/\/cocina$/, { timeout: 30_000 });
     const back = page.getByRole('link', { name: /Volver al muelle/ });

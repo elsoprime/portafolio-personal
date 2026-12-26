@@ -97,6 +97,30 @@ test.describe('fold and unfold (S3, S6)', () => {
     await expect(medallion(page)).toBeFocused();
   });
 
+  // Fase 4 (L9): the group grew to the open clock and back, a layout shift on every unfold and on every auto-fold (no input before it, so it
+  // counted: CLS 0.08 on a desktop, 0.22 on a phone). Every shift is counted here, with or without an input before it.
+  test('neither the unfold nor the fold 6 s later shifts the layout (CLS 0)', async ({ page }, info) => {
+    await page.clock.install({ time: NOON });
+    await page.addInitScript(() => {
+      Reflect.set(window, '__shift', 0);
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) Reflect.set(window, '__shift', Number(Reflect.get(window, '__shift')) + Number(Reflect.get(entry, 'value') ?? 0));
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
+    await openHero(page, '?hud=plegado');
+    if (info.project.name === 'mobile') await medallion(page).tap();
+    else await medallion(page).hover();
+    await expectOpen(page, true);
+    await settled(page);
+    await page.mouse.move(5, 5);
+    await page.clock.runFor(6500);
+    await expectOpen(page, false);
+    await settled(page);
+    // The observer reports after the next frame.
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => Number(Reflect.get(window, '__shift')))).toBe(0);
+  });
+
   test('unfolds with a transition (S6), and instantly with reduced motion', async ({ page }) => {
     await openHero(page, '?hud=plegado');
     await medallion(page).hover();
@@ -177,7 +201,10 @@ test.describe('Tiempo real and Modo explorador (S4, S5)', () => {
     await expect(bar.locator('.hud-clima')).toHaveText(`${label} · simulado`);
 
     const pause = bar.getByRole('button', { name: /^(Pausar|Reanudar)$/ });
+    // Its text is its name alone (D-T1: the scene specs read «Pausar» and «Reanudar»); the phone's glyph is drawn by the stylesheet.
+    await expect(pause).toHaveText('Pausar');
     await pause.click();
+    await expect(pause).toHaveText('Reanudar');
     await expect(page.locator('#hero')).toHaveAttribute('data-motion', 'paused');
     await pause.click();
     await expect(page.locator('#hero')).toHaveAttribute('data-motion', 'running');
@@ -395,6 +422,10 @@ test.describe('phone arc clock (T3, lámina 04)', () => {
 
     await bar.getByRole('button', { name: 'Pausar' }).tap();
     await expect(page.locator('#hero')).toHaveAttribute('data-motion', 'paused');
+    // The plate shows the glyph (▶ to resume), the text stays the name.
+    await expect(bar.locator('.hud-pausa .hud-glifo')).toBeVisible();
+    expect(await bar.locator('.hud-pausa .hud-glifo').evaluate((el) => getComputedStyle(el, '::before').content)).toBe('"▶"');
+    await expect(bar.locator('.hud-pausa')).toHaveText('Reanudar');
     await bar.getByRole('button', { name: 'Reanudar' }).tap();
     await expect(page.locator('#hero')).toHaveAttribute('data-motion', 'running');
 

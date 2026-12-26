@@ -449,7 +449,7 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
 .hotspot:hover .house-tag, .hotspot:focus-visible .house-tag { background: #06d6a0; }
 
 /* ---------- HUD · arc clock (stage hud-reloj-arco: T2 desktop, lámina 03; T3 phone, lámina 04) ---------- */
-/* --hud-w is the open width on desktop (S7: one variable to tune it in the preview), clamped to the viewport. Folded the clock is the medallion, bottom centre; open, the panel grows out of it (it is placed on its own). */
+/* --hud-w is the open width on desktop (S7: one variable to tune it in the preview), clamped to the viewport. Folded the clock is the medallion, bottom centre; open, the panel grows out of it (it is placed on its own). The group keeps the medallion's box both ways: resizing it shifted the layout on every unfold and auto-fold (CLS, fase 4). */
 .hud { --hud-w: 960px; --hud-span: min(var(--hud-w), 100vw - 32px); --med: 102px; position: absolute; z-index: 8; left: 50%; bottom: 12px; translate: -50% 0; width: var(--med); height: var(--med); pointer-events: none; }
 .weather-note { margin: 0; font: 11px var(--font-mono), ui-monospace, monospace; color: var(--muted); }
 .ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
@@ -502,6 +502,7 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
 .hud-vivo-tag { font: 700 .75em var(--font-mono), ui-monospace, monospace; }
 /* «Pausar» and «Plegar» say their name on desktop; on a phone they are a glyph on the arch (the name stays the accessible one). */
 .hud-glifo { display: none; }
+.hud-glifo::before { content: attr(data-glifo); }
 
 /* Centre glass: dark ink straight on the plate's frosted glass (AA: 4.6–7.7 : 1). */
 .hud-centro { left: var(--gx); top: var(--gy); width: var(--gw); height: var(--gh); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #140805; text-align: center; text-shadow: 0 1px 0 rgb(248 250 252 / .35); pointer-events: none; }
@@ -514,7 +515,6 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
 .hud-clima svg { width: 1.5em; height: 1.5em; }
 
 @media (min-width: 901px) {
-  .hud[data-estado='expandido'] { width: var(--hud-span); height: auto; aspect-ratio: 1236 / 473; }
   /* The panel is as wide as the plate: the side pieces are placed on it with the plate's percentages and cqw. */
   .hud-panel { container-type: inline-size; }
   .hud-plate { aspect-ratio: 1236 / 473; }
@@ -540,7 +540,6 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .hud-chip { --ph: 2.5cqw; width: 100%; min-height: 24px; font-size: max(11px, 1.1cqw); }
   .hud-plegar { --ph: 3.3cqw; font-size: max(12px, 1.3cqw); }
   /* A house panel takes the screen: the clock shows folded meanwhile (open, it would cover the panel). */
-  .hero[data-house] .hud { width: var(--med); height: var(--med); aspect-ratio: auto; }
   .hero[data-house] .hud .hud-panel { opacity: 0; visibility: hidden; }
   .hero[data-house] .hud .hud-medallon { opacity: 1; visibility: visible; scale: 1; rotate: 0deg; }
 }
@@ -613,10 +612,7 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
    * Modo explorador. The whole plate at this width would shrink the side glasses and their text under 12 px. It lies over the picture (D-T7).
    */
   .hud { --med: 64px; --hud-phone: min(100vw - 20px, 420px); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
-  .hud[data-estado='expandido'] { width: var(--hud-phone); height: auto; }
   .hud-panel { width: var(--hud-phone); }
-  /* Open, the panel is in the flow, so the group is as big as what it draws; folded it goes back to the medallion's place, the same box. */
-  .hud[data-estado='expandido'] .hud-panel { position: relative; left: auto; translate: none; }
   .hud-plate { aspect-ratio: 548 / 473; }
   .hud-lamina { right: auto; left: calc(-100% * 344 / 548); width: calc(100% * 1236 / 548); }
   /* Only the arch of the frame shows; the roof, cut at the arch posts, fades out over 4 % of the box instead of ending in a hard edge. */

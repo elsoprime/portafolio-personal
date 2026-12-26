@@ -413,9 +413,8 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
               </button>
             </div>
             <button className='hud-placa hud-placa-chico hud-pausa' type='button' disabled={reducedMotion} onClick={() => setPausedChoice(!pausedChoice)}>
-              <span className='hud-glifo' aria-hidden='true'>
-                {reducedMotion ? '–' : paused ? '▶' : '❚❚'}
-              </span>
+              {/* The phone's glyph is drawn by the stylesheet, so the button's text stays its name (D-T1). */}
+              <span className='hud-glifo' aria-hidden='true' data-glifo={reducedMotion ? '–' : paused ? '▶' : '❚❚'} />
               <span className='hud-txt'>{reducedMotion ? 'Movimiento reducido' : paused ? 'Reanudar' : 'Pausar'}</span>
             </button>
           </div>

@@ -7,12 +7,15 @@ export const hud = (page: Page) => page.getByRole('group', { name: 'Controles de
 /**
  * Opens the page, waits until it has hydrated (the HUD sets data-hero-tone) and the four house hotspots are there. `query` is the dev-only
  * `?hora=…&clima=…` override. The arc clock opens and stays open (`hud=abierto`, D-T6) unless the query says `hud=plegado`: its controls
- * would otherwise fold away in the middle of a test.
+ * would otherwise fold away in the middle of a test. Folded is how a visitor gets the page, so `hud=plegado` opens it without the override (a
+ * spec that checks the URL sees the visitor's).
  */
 export async function openHero(page: Page, query = ''): Promise<void> {
   const search = new URLSearchParams(query);
   if (!search.has('hud')) search.set('hud', 'abierto');
-  await page.goto(`/?${search.toString()}`);
+  const folded = search.get('hud') === 'plegado';
+  if (folded) search.delete('hud');
+  await page.goto(search.size ? `/?${search.toString()}` : '/');
   await expect(page.locator('html')).toHaveAttribute('data-hero-tone', /.+/);
   await expect(page.locator('#hero .hotspot')).toHaveCount(4);
   await expect(page.locator('#hero .hotspot').first()).toBeVisible();

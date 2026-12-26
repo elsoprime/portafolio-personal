@@ -150,7 +150,8 @@ test.describe('shooting stars', () => {
         const r = el.getBoundingClientRect();
         if (r.width > 0) copy.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
       }
-      return { art: box(document.querySelector('#escena .art-box')), moon: box(document.querySelector('#escena .moon-disc')), hud: box(document.querySelector('.hud')), copy };
+      // The clock as drawn: open, the panel (the .hud box keeps the medallion size so it never shifts the layout); folded, the medallion.
+      return { art: box(document.querySelector('#escena .art-box')), moon: box(document.querySelector('#escena .moon-disc')), hud: box((document.querySelector<HTMLElement>('.hud')?.dataset.estado === 'expandido' ? document.querySelector('#hud-panel') : document.querySelector('.hud'))), copy };
     });
     const { art, moon, hud: bar, copy } = frame;
     expect(art && moon && bar).toBeTruthy();
