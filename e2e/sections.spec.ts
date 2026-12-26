@@ -1,16 +1,29 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { z } from 'zod';
+import { fallbackProfile } from '../src/lib/fallback-data';
 import { hud, openHero } from './hero-helpers';
+
+/**
+ * The headline the page is serving: the published Strapi profile, or the development fallback when Strapi is unreachable (strapi.ts).
+ * Content is the owner's (it changes in the CMS), so the checks compare the page with it instead of a fixed string.
+ */
+async function servedHeadline(request: APIRequestContext): Promise<string> {
+  const strapi = process.env.STRAPI_URL ?? 'http://localhost:1337';
+  const response = await request.get(`${strapi}/api/profile`).catch(() => null);
+  if (!response?.ok()) return fallbackProfile.headline;
+  return z.object({ data: z.object({ headline: z.string() }) }).parse(await response.json()).data.headline;
+}
 
 /** The navbar links show once the Hero is behind (M6.3 S4: past the solid bar's threshold, the Hero's height − 80 px). */
 const pastHero = (page: Page) =>
   page.evaluate(() => window.scrollTo({ top: (document.querySelector<HTMLElement>('#hero')?.offsetHeight ?? 0) - 60, behavior: 'instant' }));
 
 test.describe('home', () => {
-  test('shows the hero heading and the static hero copy', async ({ page }) => {
+  test('shows the hero heading and the static hero copy', async ({ page, request }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Esteban Leonardo');
-    await expect(page.locator('.hero .headline')).toHaveText('Desarrollador Full Stack');
+    await expect(page.locator('.hero .headline')).toHaveText(await servedHeadline(request));
     await expect(page.getByRole('link', { name: 'Explorar proyectos →' })).toBeVisible();
     await expect(page.locator('.hero a[href="https://github.com/elsoprime"]')).toBeVisible();
     await expect(page.locator('#escena')).toHaveCount(1);
@@ -18,7 +31,8 @@ test.describe('home', () => {
 
   test('the status line left the hero copy: Ancud, its HH:MM and the weather live in the clock, and the credit follows the weather (S8)', async ({ page }) => {
     await openHero(page);
-    await expect(page.locator('.hero-copy')).not.toContainText(/Status|construyendo/i);
+    // The old status line («Status: construyendo desde Ancud…»); the CMS description may use the word «construyendo» on its own.
+    await expect(page.locator('.hero-copy')).not.toContainText(/Status|construyendo desde/i);
     await expect(page.locator('.hero .status, time#clock')).toHaveCount(0);
     const bar = hud(page);
     await expect(bar.locator('.hud-cinta')).toHaveText('Construyendo desde Ancud, Chiloé');
@@ -62,13 +76,13 @@ test.describe('home', () => {
     }
   });
 
-  test('Sobre mí shows the whoami block and three terminal cards', async ({ page }) => {
+  test('Sobre mí shows the whoami block and three terminal cards', async ({ page, request }) => {
     await page.goto('/');
     const about = page.locator('#sobre-mi');
     await expect(about.getByRole('heading', { level: 2, name: 'Sobre mí' })).toBeVisible();
     const summary = about.locator('dl[aria-label="Resumen"]');
     await expect(summary.locator('dt')).toContainText(['rol', 'base', 'enfoque']);
-    await expect(summary).toContainText('desarrollador full stack');
+    await expect(summary).toContainText((await servedHeadline(request)).toLowerCase());
     await expect(summary).toContainText('Ancud, Chiloé');
     await expect(summary).toContainText('código + diseño');
     await expect(about.locator('.solve > li')).toHaveCount(3);

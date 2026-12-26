@@ -66,7 +66,17 @@ export function AboutSection({ profile, photos }: { profile: Profile; photos: Ph
         </div>
 
         {profile.portraitUrl ? (
-          <figure className='about-portrait reveal'>
+          <figure
+            className='about-portrait reveal'
+            style={cssVars({
+              '--portrait-opacity': profile.portraitOpacity,
+              '--portrait-blur': `${profile.portraitBlur}px`,
+              '--portrait-scale': profile.portraitScale,
+              '--portrait-x': `${profile.portraitX}px`,
+              '--portrait-y': `${profile.portraitY}px`,
+              '--mask-stop': `${profile.maskStop}%`,
+            })}
+          >
             <Image
               src={profile.portraitUrl}
               alt={`Retrato de ${profile.displayName}`}
