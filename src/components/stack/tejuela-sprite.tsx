@@ -1,5 +1,5 @@
 /**
- * The shingle art of the Stack wall (T3, C; lámina 03-pagina-escritorio-v2), defined once and drawn by every tejuela with <use>: the
+ * The shingle art of the Stack wall (T3, C; lámina 03-pagina-escritorio-v2, burned marks of v3), defined once and drawn by every tejuela with <use>: the
  * rounded shingle in raw wood, its paint (var(--c), the course colour) worn at the edges, procedural grain, shading, the nails. Wood,
  * outline and nail colours are the madera literals of design/system.md. Decorative.
  */
@@ -40,6 +40,37 @@ function Worn({ id, seed }: { id: string; seed: number }) {
   );
 }
 
+/**
+ * Pyrography (lámina v3): the mark burned into the paint. A rough, charred edge (noise displacement), the ink #2a1608 at .85, a darker
+ * inner rim and a scorch halo around it: dark wood on the light paints (`burn-l`), pale scorched paint on the dark ones (`burn-d`).
+ */
+function Burn({ id, scorch, scorchOpacity }: { id: string; scorch: string; scorchOpacity: number }) {
+  return (
+    <filter id={id} x='-25%' y='-25%' width='150%' height='150%' colorInterpolationFilters='sRGB'>
+      <feTurbulence type='fractalNoise' baseFrequency='1.7' numOctaves={2} seed={7} result='n' />
+      <feDisplacementMap in='SourceAlpha' in2='n' scale={0.9} xChannelSelector='R' yChannelSelector='G' result='rough' />
+      <feGaussianBlur in='rough' stdDeviation={0.16} result='soft' />
+      <feMorphology in='soft' operator='dilate' radius={0.6} result='wide' />
+      <feGaussianBlur in='wide' stdDeviation={0.75} result='halo' />
+      <feFlood floodColor={scorch} floodOpacity={scorchOpacity} />
+      <feComposite in2='halo' operator='in' result='scorch' />
+      <feFlood floodColor='#2a1608' floodOpacity={0.85} />
+      <feComposite in2='soft' operator='in' result='ink' />
+      <feOffset in='soft' dx={0.4} dy={0.5} result='off' />
+      <feComposite in='soft' in2='off' operator='out' result='edge' />
+      <feGaussianBlur in='edge' stdDeviation={0.3} result='edgeb' />
+      <feFlood floodColor='#140805' floodOpacity={0.55} />
+      <feComposite in2='edgeb' operator='in' />
+      <feComposite in2='soft' operator='in' result='inner' />
+      <feMerge>
+        <feMergeNode in='scorch' />
+        <feMergeNode in='ink' />
+        <feMergeNode in='inner' />
+      </feMerge>
+    </filter>
+  );
+}
+
 function Nails({ at }: { at: Array<[number, number]> }) {
   return at.map(([cx, cy]) => (
     <g key={cx}>
@@ -59,10 +90,13 @@ const PAINTED: Array<{ id: string; nails: Array<[number, number]> }> = [
   { id: 'c', nails: [[38, 48], [130, 46]] },
 ];
 
-export function TejuelaSprite() {
+/** `marks`: the brand marks the wall burns (Simple Icons paths, 24 × 24), each defined once and drawn with <use href='#id'>. */
+export function TejuelaSprite({ marks }: { marks: Array<{ id: string; path: string }> }) {
   return (
     <svg className='sprite' aria-hidden='true' focusable='false'>
       <defs>
+        <Burn id='burn-l' scorch='#6b3f23' scorchOpacity={0.32} />
+        <Burn id='burn-d' scorch='#e2c491' scorchOpacity={0.62} />
         <path id='tj-shape' d={SHAPE} />
         <path id='tj-paint-shape' d={PAINT} />
         <clipPath id='tj-clip'>
@@ -105,6 +139,11 @@ export function TejuelaSprite() {
           <path d={RIM} transform='translate(0 -6)' fill='none' stroke='#ffedd3' strokeOpacity='.22' strokeWidth='1.5' clipPath='url(#tj-clip)' />
           <use href='#tj-shape' fill='none' stroke='#3d2110' strokeWidth='1.6' vectorEffect='non-scaling-stroke' />
           <Nails at={nails} />
+        </symbol>
+      ))}
+      {marks.map(({ id, path }) => (
+        <symbol id={id} key={id} viewBox='0 0 24 24'>
+          <path d={path} />
         </symbol>
       ))}
       <symbol id='tj-bare' viewBox='0 0 168 156' preserveAspectRatio='none'>

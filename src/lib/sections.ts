@@ -1,10 +1,11 @@
 // Home page sections, in artboard order. The navbar links to the ones that are rendered.
+// Each keeps its number when another one is hidden; Contacto is «_», the terminal cursor (fix-puerta-retrato L18).
 const SECTION_DEFS = [
-  { id: 'sobre-mi', label: 'Sobre mí' },
-  { id: 'stack', label: 'Stack' },
-  { id: 'proyectos', label: 'Proyectos' },
-  { id: 'trayectoria', label: 'Trayectoria' },
-  { id: 'contacto', label: 'Contacto' },
+  { id: 'sobre-mi', label: 'Sobre mí', num: '01.' },
+  { id: 'stack', label: 'Stack', num: '02.' },
+  { id: 'proyectos', label: 'Proyectos', num: '03.' },
+  { id: 'trayectoria', label: 'Trayectoria', num: '04.' },
+  { id: 'contacto', label: 'Contacto', num: '_' },
 ] as const;
 
 export type SectionId = (typeof SECTION_DEFS)[number]['id'];
@@ -18,12 +19,11 @@ type SectionAvailability = {
   hasGithub: boolean;
 };
 
-/** Sections to render and link, numbered 01., 02. ... in order (Contacto too: «05 Contacto», fix-puerta-retrato L7). */
+/** Sections to render and link, in order, with their fixed numbers (01. to 04., «_» for Contacto). */
 export function visibleSections({ hasExperiences, hasGithub }: SectionAvailability): NavSection[] {
-  const visible = SECTION_DEFS.filter((section) => {
+  return SECTION_DEFS.filter((section) => {
     if (section.id === 'trayectoria') return hasExperiences;
     if (section.id === 'contacto') return hasGithub;
     return true;
-  });
-  return visible.map((section, index) => ({ ...section, num: `${String(index + 1).padStart(2, '0')}.` }));
+  }).map((section) => ({ ...section }));
 }

@@ -17,9 +17,10 @@ html[data-hero-tone='dark'] .hero {
   --accent-text: var(--accent); --primary-text: var(--primary-light);
 }
 /* The hero takes the palette of the sky of the moment (html[data-hero-tone], set by the HUD): dark text on a bright day sky, whatever the page theme.
-   The day and afternoon sections of the home take it too (T3, A). */
+   The light stretches of the walk of the home take it too (T3, A: data-tone from secciones-walk.ts). */
 html[data-hero-tone='light'] .hero,
-#hero ~ #contenido > :is(#sobre-mi, #stack, #proyectos) {
+#hero ~ #contenido > .section[data-tone='light'],
+main:has(> #hero) + footer[data-tone='light'] {
   --bg: #f3f6fb; --surface: #ffffff; --surface-hover: #eef2ff;
   --primary: #5b44d9; --primary-light: #816cf0; --accent: #0f9f7f;
   --text: #0f172a; --text-strong: #020617; --muted: #475569; --border: #c8d4e3;
@@ -422,39 +423,60 @@ img { max-width: 100%; }
 .badge { font: 11px var(--font-mono), ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-text); }
 
 /*
- * ---------- Home sections · Chiloé (fix-puerta-retrato T3, lámina 03-pagina-escritorio-v2 / 04-pagina-celular-v2) ----------
- * A · Day to night while scrolling: one painted gradient chained section to section, CSS only (no scroll listener). Each section paints its
- * stretch with a full-bleed border-image (ink overflow: it never widens the page). Day in Sobre mí and Stack, afternoon in Proyectos, the
- * owner's sunset band with no text on it, night in Trayectoria, Contacto and the footer (the page's own --bg). The text takes the hero's
- * light tone in day and afternoon and the dark one at night, so it switches only across the band. Stops: design/system.md tokens.
+ * ---------- Home sections · Chiloé (fix-puerta-retrato T3, láminas 05-pagina-escritorio-v3 / 06-pagina-celular-v3) ----------
+ * A · The page follows the scene hour (L18): the top is the hour of the Hero and the arc clock (also in Modo explorador) and the footer
+ * about 12 h later. Each section and the footer paint their stretch, --from → --to, with the light or the dark tone (data-tone), both
+ * computed by secciones-walk.ts: on the server for the visit's minute (first paint), then by walk-follower.tsx on a new minute or a move of
+ * the explorer. The tone is that of the middle hour of each stretch, so it changes only between sections. Full-bleed border-image (ink
+ * overflow: it never widens the page). The colours are registered, so they ease over phase.crossfade (0.8 s) instead of jumping; reduced
+ * motion drops every transition (at the end of the file).
  */
-#hero ~ #contenido {
-  --d1: color-mix(in srgb, #55a2f0 6%, #f3f6fb); --d0: #f3f6fb;
-  --t0: color-mix(in srgb, #fff1c2 50%, #f3f6fb); --t1: color-mix(in srgb, #ffdfa2 30%, #f3f6fb);
-  --n0: color-mix(in srgb, #773d2b 30%, #070b18); --n1: #070b18; --n2: #060d1f; --n3: #0a0a0f;
-}
-/* The band and the border-images reach past the content column; the page itself never scrolls sideways. */
+@property --from { syntax: '<color>'; inherits: false; initial-value: #0a0a0f; }
+@property --to { syntax: '<color>'; inherits: false; initial-value: #0a0a0f; }
+@property --above { syntax: '<color>'; inherits: false; initial-value: #0a0a0f; }
+@property --below { syntax: '<color>'; inherits: false; initial-value: #0a0a0f; }
+@property --band-night { syntax: '<number>'; inherits: true; initial-value: 0; }
+/* The bands and the border-images reach past the content column; the page itself never scrolls sideways. */
 main:has(> #hero) { overflow-x: clip; }
 /* The same gradient as the section's own background too: tools that read the background (axe, forced colours) see the painted stop, not the dark page. */
-#hero ~ #contenido > .section { color: var(--text); background: var(--walk); border-image: var(--walk) fill 0 / 0 / 0 100vw; }
-#hero ~ #contenido > #sobre-mi { --walk: linear-gradient(var(--d1), var(--d0)); }
-#hero ~ #contenido > #stack { --walk: linear-gradient(var(--d0), var(--t0)); }
-#hero ~ #contenido > #proyectos { --walk: linear-gradient(var(--t0), var(--t1)); padding-bottom: 0; }
-#hero ~ #contenido > #trayectoria { --walk: linear-gradient(var(--n0), var(--n1) 70%); padding-top: 40px; }
-#hero ~ #contenido > #contacto { --walk: linear-gradient(var(--n1), var(--n2) 70%, var(--n3)); }
-/* Without experiences Contacto comes right after the band: it starts at the band's last colour. */
-#hero ~ #contenido > #proyectos + #contacto { --walk: linear-gradient(var(--n0), var(--n1) 45%, var(--n2) 80%, var(--n3)); padding-top: 40px; }
-/* #0f9f7f reaches only 2.9 : 1 on the warm stops: the light phases ring focus with the AA accent text colour. */
-#hero ~ #contenido > :is(#sobre-mi, #stack, #proyectos) :focus-visible { outline-color: var(--accent-text); }
+#hero ~ #contenido > .section, main:has(> #hero) + footer {
+  --walk: linear-gradient(var(--from), var(--to));
+  color: var(--text); background: var(--walk); border-image: var(--walk) fill 0 / 0 / 0 100vw;
+  transition: --from .8s var(--ease), --to .8s var(--ease);
+}
+/* The footer's stretch also covers its top margin; the border-image hides its top rule, so a line draws it again. */
+main:has(> #hero) + footer { position: relative; border-image-outset: 80px 100vw 0; }
+main:has(> #hero) + footer::before { content: ''; position: absolute; inset: -1px 0 auto; border-top: 1px solid var(--border); }
+/* #0f9f7f reaches only 2.9 : 1 on the warm stops: the light stretches ring focus with the AA accent text colour. */
+#hero ~ #contenido > .section[data-tone='light'] :focus-visible { outline-color: var(--accent-text); }
 /* The terminal cards are darkened for the night page; by day they are the plain surface, as in the artboard. */
 #hero ~ #contenido > #sobre-mi .solve li { background: var(--surface); }
 
-/* The sunset band at the end of Proyectos: full bleed, the painting faded into the afternoon above and the night below. */
-.horizon { position: relative; height: clamp(420px, 42.9vw, 640px); margin: 30px calc(50% - 50vw) 0; overflow: hidden;
-  background: linear-gradient(var(--t1) 0, var(--t1) 12%, #c98e7d 40%, #4a302c 78%, var(--n0) 100%); }
-.horizon picture { display: block; height: 100%; }
-.horizon img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 48%;
+/* The bands (L25): two fixed gaps, after Stack and after Proyectos (walk-band.tsx). The painting of each at the hour of its gap: the night
+   version over the day one at --band-night, only the versions in use drawn (so only they load); faded at the edges into the colours of the
+   sections above and below. Over it the live sky: the sun on its arc by day, the real moon or the stars by night. No text on them. */
+#contenido > .band { position: relative; height: clamp(420px, 42.9vw, 640px); margin: 0 calc(50% - 50vw); overflow: hidden;
+  background: linear-gradient(var(--above) 0 14%, var(--below) 86%);
+  transition: --above .8s var(--ease), --below .8s var(--ease), --band-night .8s var(--ease); }
+.band > picture { position: absolute; inset: 0; display: block; }
+.band > picture img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 48%;
   mask-image: linear-gradient(transparent 0, #000 22%, #000 74%, transparent 100%); -webkit-mask-image: linear-gradient(transparent 0, #000 22%, #000 74%, transparent 100%); }
+.band > .band-noche { opacity: var(--band-night); }
+.band[data-version='dia'] > .band-noche, .band[data-version='noche'] > .band-dia { display: none; }
+.band-cielo { position: absolute; inset: 0; pointer-events: none; }
+.band-cielo > * { display: none; }
+.band[data-astro='sol'] .band-sol, .band[data-astro='luna'] .band-luna, .band[data-astro='estrellas'] .band-estrellas { display: block; }
+.band-sol, .band-luna { position: absolute; left: var(--ax, 50%); top: var(--ay, 30%); translate: -50% -50%; transition: left .8s var(--ease), top .8s var(--ease); }
+.band-sol { width: 64px; height: 64px; border-radius: 50%; opacity: calc(1 - 2 * var(--band-night));
+  background: radial-gradient(circle, #fff8e0 0 24%, #ffdf9a 34%, color-mix(in srgb, #ffdf9a 38%, transparent) 52%, transparent 70%); }
+.band-luna { width: 52px; height: 52px; filter: drop-shadow(0 0 14px rgb(190 212 255 / .5)); }
+.band-luna img { display: block; width: 100%; height: 100%; }
+.band-estrellas { position: absolute; inset: 4% 0 46%; opacity: var(--band-night);
+  background: radial-gradient(1.5px 1.5px at 12% 30%, rgb(190 212 255) 99%, transparent), radial-gradient(1px 1px at 37% 72%, rgb(190 212 255) 99%, transparent),
+    radial-gradient(1.5px 1.5px at 61% 16%, rgb(190 212 255) 99%, transparent), radial-gradient(1px 1px at 83% 54%, rgb(190 212 255) 99%, transparent),
+    radial-gradient(1px 1px at 26% 90%, rgb(190 212 255) 99%, transparent), radial-gradient(1.2px 1.2px at 71% 84%, rgb(190 212 255) 99%, transparent);
+  background-size: 260px 130px; }
+#hero ~ #contenido > .band + .section { padding-top: 40px; }
 
 /* B · The title on a wooden plaque, its number on a tejuela (madera literals of design/system.md). */
 .sec-head { position: relative; z-index: 1; display: grid; justify-items: start; gap: 18px; margin-bottom: 34px; }
@@ -476,7 +498,7 @@ main:has(> #hero) { overflow-x: clip; }
 #stack .tejuela-num { --tj: #f69b4a; --tj-ink: #140805; }
 #proyectos .tejuela-num { --tj: #c0392b; }
 #trayectoria .tejuela-num { --tj: #8a5a35; }
-#contacto .tejuela-num { --tj: #0a7a61; }
+#contacto .tejuela-num { --tj: #0a7a61; padding-bottom: 12px; font-size: 28px; }
 
 /* C · Stack as tejuelas nailed on a palafito wall: one batten per course with its category carved on a label. */
 .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
@@ -518,6 +540,13 @@ main:has(> #hero) { overflow-x: clip; }
 [data-ink='dark'] { --ink: #140805; --weather: 95%; }
 [data-ink='dark'] .front { --ink-halo: 0 0 3px var(--c), 0 1px 0 #ffedd359; }
 [data-ink='light'] { --ink: #f8fafc; --ink-halo: 0 1px 1px #140805a6; --pale: 94%; }
+/* v3 front: the official mark (Simple Icons, CC0) burned into the paint (tejuela-sprite.tsx, burn-l / burn-d); a monogram for a tool without one. */
+.burn { width: 40px; height: 40px; margin-bottom: 6px; overflow: visible; }
+.burn use, .burn text { fill: #2a1608; }
+.burn text { font: 700 14px var(--font-mono), ui-monospace, monospace; letter-spacing: -.8px; }
+[data-ink='dark'] .burn g { filter: url(#burn-l); }
+[data-ink='light'] .burn g { filter: url(#burn-d); }
+.back small { max-width: 15ch; }
 
 /* E · Trayectoria: a rope hanging from a beam, one buoy per experience; the current one glows (and says «actualidad»). */
 .rope-wrap { position: relative; max-width: 1040px; margin: 0 auto; padding: 78px 0 64px; }
@@ -795,8 +824,8 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .plaque.reveal { animation-name: plaqueSwing; animation-range: entry 0% entry 85%; }
   .wall.stagger > .course { animation-name: shingleSettle; animation-range: entry 0% entry 85%; }
   .knots.stagger > .knot { animation-name: buoyDrop; animation-range: entry 0% entry 85%; }
-  .horizon img.reveal { animation-name: bandIn; animation-range: entry 0% entry 85%; }
-  footer.reveal { animation-range: entry 0% entry 85%; }
+  .band img.reveal { animation-name: bandIn; animation-range: entry 0% entry 85%; }
+  footer.stagger > * { animation-range: entry 0% entry 85%; }
 }
 @media (max-width: 900px) {
   #hero ~ #contenido > .section { padding-top: 84px; }
@@ -811,8 +840,12 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .shingles li { width: auto; z-index: calc(10 - var(--j)); }
   .shingles li:nth-child(n + 3) { margin-top: -30px; }
   .tj { height: 146px; }
-  .horizon { height: 320px; }
-  .horizon img { object-position: 50% 50%; }
+  #contenido > .band { height: 320px; }
+  .band > picture img { object-position: 50% 50%; }
+  #hero ~ #contenido > .band + .section { padding-top: 40px; }
+  .band-sol { width: 48px; height: 48px; }
+  .band-luna { width: 40px; height: 40px; }
+  .burn { width: 34px; height: 34px; margin-bottom: 4px; }
   .rope-wrap { padding: 64px 0 56px; }
   .beam { top: 14px; left: 0; width: 72px; margin-left: 0; }
   .rope { left: 29px; }
