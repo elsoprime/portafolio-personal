@@ -298,4 +298,14 @@ describe('v3 background (M6.3)', () => {
     const around = mean(pixels(night, { x0: x - 45, y0: y - 45, x1: x + 45, y1: y + 45 }, { x0: x - 25, y0: y - 25, x1: x + 25, y1: y + 25 }));
     expect(Math.abs(disc - around)).toBeLessThan(6);
   });
+
+  // The sun's wide glow flattens the tarde around its disc, so the sky is read on the same row (day) or above the houses' roofs (tarde), left and right of the halo.
+  for (const [phase, x, y, rowY, near] of [['day', 1255, 135, 135, 60], ['tarde', 1166, 346, 320, 100]] as const) {
+    it(`has no painted sun in ${phase}: the sky where the v3 sheet paints it (${x}, ${y}) is like the sky beside it (the sun is drawn in code, G-2)`, async () => {
+      const image = await published(phase);
+      const disc = mean(pixels(image, { x0: x - 10, y0: y - 10, x1: x + 10, y1: y + 10 }));
+      const sides = [...pixels(image, { x0: x - near - 100, y0: rowY - 10, x1: x - near, y1: rowY + 10 }), ...pixels(image, { x0: x + near, y0: rowY - 10, x1: x + near + 100, y1: rowY + 10 })];
+      expect(Math.abs(disc - mean(sides))).toBeLessThan(6);
+    });
+  }
 });

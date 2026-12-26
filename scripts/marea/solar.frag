@@ -7,6 +7,7 @@
 // Stage M6.3 (odd/tasks/m6-3-hero-volcan.md, S3): the far village and the right-hand palafitos of the v3 picture get lit windows and their
 // reflections at night only (tarde and day unlit). Positions measured on the owner's v3 night sheet, in 1921 x 819 picture pixels: like
 // every coordinate here they are taken from uv, so they hold at any bake size (the 3842 master too).
+// Stage G-2 A (odd/tasks/g2-cielo-sol.md, D1-c): tarde paints no sun either (no disc, narrow halo, wide glow or glint on the water): the sun is drawn in code and one tarde serves dawn and dusk.
 precision highp float;
 uniform sampler2D photo;
 uniform float phase;
@@ -70,21 +71,16 @@ void main(){
  float oldSun=length((p-vec2(.654,.164))*vec2(2.345,1.));
  clouds*=smoothstep(.08,.27,oldSun);
  vec3 sunset=mix(vec3(.30,.35,.59),vec3(1.,.63,.35),smoothstep(-.1,.78,height));
- sunset+=vec3(.35,.30,.08)*(clouds+rays)*1.8+vec3(.27,.31,.12)*exp(-3.6*d);
+ sunset+=vec3(.35,.30,.08)*(clouds+rays)*1.8;
  vec3 dusk=c*vec3(.93,.54,.33)+lum*vec3(.15,.13,.08)+vec3(.058,.023,.043);
- dusk+=vec3(.21,.088,.018)*exp(-3.2*d);
  vec3 moon=mix(vec3(.012,.031,.093),vec3(.15,.28,.42),height);
  moon+=vec3(.2,.33,.47)*(clouds+rays)*.45;
  vec2 cell=p*vec2(210.,90.);
  float star=step(.976,hash(floor(cell)))*(1.-smoothstep(.01,.13,length(fract(cell)-.5)));
  moon+=star*(1.-height)*.84;
  vec3 air=mix(sunset,moon,night);
- air+=vec3(1.,.68,.17)*(.45*exp(-12.*d)+.42*exp(-34.*d))*(1.-night);
- air=mix(air,vec3(1.,1.,.89),(1.-smoothstep(.029,.031,d))*(1.-night));
  vec3 land=mix(dusk,c*vec3(.18,.265,.41)+vec3(.006,.014,.04),night);
  vec3 sea=mix(vec3(.23,.09,.087)+vec3(1.,.62,.34)*pow(lum,1.65),vec3(.006,.029,.075)+vec3(.17,.30,.46)*lum*lum,night);
- float glint=pow(lum,3.)*exp(-abs(pos.x+(noise(p*vec2(30.,340.))-.5)*.09)*13.);
- sea+=glint*vec3(1.,.89,.47)*(1.-night);
  float w=windowLight(851.,426.)+windowLight(908.,426.)+windowLight(1035.,427.)+windowLight(1093.,427.)+windowLight(1237.,425.)+windowLight(1293.,425.)+windowLight(1400.,426.)+windowLight(1454.,426.);
  w+=pane(vec2(853.,492.),vec2(17.,12.))+pane(vec2(1094.,492.),vec2(17.,12.))+pane(vec2(1295.,492.),vec2(17.,12.))+pane(vec2(1455.,492.),vec2(17.,12.));
  vec3 light=vec3(1.,.62,.19);
