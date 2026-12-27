@@ -42,7 +42,9 @@ test.describe('Stack from the CMS skills', () => {
     for (const [index, tile] of tiles.entries()) {
       const front = page.locator('#stack button.tj').nth(index).locator('.front');
       await expect(front.locator('b')).toHaveText(tile.name);
-      await expect(front.locator('.level')).toHaveText(tile.level);
+      // A skill without a level shows no level line (stack-section.tsx renders it only when there is one).
+      if (tile.level) await expect(front.locator('.level')).toHaveText(tile.level);
+      else await expect(front.locator('.level')).toHaveCount(0);
     }
     let course = 0;
     for (const [, group] of courses) {
