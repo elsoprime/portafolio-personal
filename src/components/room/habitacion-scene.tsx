@@ -1,14 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { inFace } from '@/components/kitchen-box';
 import { KitchenRoom } from '@/components/kitchen-room';
+import { Vitrina, VitrinaFicha } from '@/components/room/vitrina';
 import { cssVars } from '@/lib/css-vars';
 import { ROOM_HOUSE, markHouseReturn } from '@/lib/kitchen-entry';
+import { adjacentProject } from '@/lib/project-objects';
 import { ROOM_ARIA_LABEL, ROOM_DOOR, ROOM_LABELS, ROOM_LAMP, ROOM_MUG_STEAM, ROOM_PICTURES } from '@/lib/room-habitacion';
 import type { FaceRect } from '@/lib/room-pictures';
-import { ROOM_ZONES } from '@/lib/room-walls';
+import type { VitrinaTrophy } from '@/lib/room-vitrina';
+import { ROOM_ZONES, type RoomObjectSlug } from '@/lib/room-walls';
 import { computeSceneInputs } from '@/lib/scene-inputs';
 import '@/components/project-kitchen.css';
 import './habitacion.css';
@@ -60,12 +63,40 @@ function liftVeil(): void {
 /**
  * The yellow house's room (T1b): the first-person box of the kitchen with the owner's four walls, the day and night views of the window
  * (`night` from the server, then every minute from the clock of Ancud when `live`), the lamp and the steam on the desk, and the door and
- * «Volver al muelle» back to the pier with the focus on the yellow-house label.
+ * «Volver al muelle» back to the pier with the focus on the yellow-house label. The vitrina of the exit wall shows the projects (T2): each
+ * object opens its ficha, and closing it gives the focus back to the object of the project it was showing.
  */
-export function HabitacionScene({ night: initialNight, sun, live }: { night: number; sun: { sunrise: number; sunset: number }; live: boolean }) {
+export function HabitacionScene({ night: initialNight, sun, live, trophies }: { night: number; sun: { sunrise: number; sunset: number }; live: boolean; trophies: readonly VitrinaTrophy[] }) {
   const [night, setNight] = useState(initialNight);
   const [lit, setLit] = useState(false);
+  const [selectedSlug, setSelectedSlug] = useState<RoomObjectSlug | null>(null);
+  const buttons = useRef(new Map<RoomObjectSlug, HTMLButtonElement>());
   const { sunrise, sunset } = sun;
+  const selected = trophies.find((trophy) => trophy.slug === selectedSlug);
+
+  const close = useCallback(() => setSelectedSlug(null), []);
+  const step = (by: 1 | -1): void => {
+    if (!selectedSlug) return;
+    const next = adjacentProject(trophies.map((trophy) => trophy.slug), selectedSlug, by);
+    const found = trophies.find((trophy) => trophy.slug === next);
+    if (found) setSelectedSlug(found.slug);
+  };
+  const buttonRef = useCallback((slug: RoomObjectSlug, button: HTMLButtonElement | null) => {
+    if (button) buttons.current.set(slug, button);
+    else buttons.current.delete(slug);
+  }, []);
+
+  // Closing the ficha gives the focus back to the object it was showing (after «Anterior / Siguiente», that object).
+  const lastShown = useRef<RoomObjectSlug | null>(null);
+  useEffect(() => {
+    if (selectedSlug) {
+      lastShown.current = selectedSlug;
+      return;
+    }
+    if (!lastShown.current) return;
+    buttons.current.get(lastShown.current)?.focus({ preventScroll: true });
+    lastShown.current = null;
+  }, [selectedSlug]);
 
   useEffect(() => {
     if (!live) return;
@@ -95,7 +126,7 @@ export function HabitacionScene({ night: initialNight, sun, live }: { night: num
 
   return (
     <section className='kitchen-scene room-scene' aria-labelledby='room-title' data-lamp={lit ? 'on' : undefined} style={cssVars({ '--night': night.toFixed(3) })}>
-      <div className='kitchen-world'>
+      <div className='kitchen-world' inert={selected !== undefined}>
         <KitchenRoom
           pictures={ROOM_PICTURES}
           night={night}
@@ -109,7 +140,7 @@ export function HabitacionScene({ night: initialNight, sun, live }: { night: num
             izquierda: <Backing zone='photo' rect={ROOM_ZONES.photo.rect} />,
             derecha: <Backing zone='shelf' rect={ROOM_ZONES.shelf.rect} />,
           }}
-          layers={{ frente: <DeskLife /> }}
+          layers={{ frente: <DeskLife />, salida: <Vitrina trophies={trophies} selected={selectedSlug} onSelect={setSelectedSlug} buttonRef={buttonRef} /> }}
         />
         <div className='kitchen-overlay'>
           <h1 id='room-title'>
@@ -123,6 +154,7 @@ export function HabitacionScene({ night: initialNight, sun, live }: { night: num
           </Link>
         </nav>
       </div>
+      {selected ? <VitrinaFicha trophy={selected} onStep={step} onClose={close} /> : null}
     </section>
   );
 }

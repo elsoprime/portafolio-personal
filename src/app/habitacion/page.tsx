@@ -4,9 +4,11 @@ import { HabitacionScene } from '@/components/room/habitacion-scene';
 import { approximateSunHours, getAncudClock } from '@/lib/ancud-time';
 import { env } from '@/lib/env';
 import { ROOM_PICTURES } from '@/lib/room-habitacion';
+import { vitrinaTrophies } from '@/lib/room-vitrina';
 import { WALL_SIZES, type WindowView } from '@/lib/room-pictures';
 import { computeSceneInputs } from '@/lib/scene-inputs';
 import { parseSceneOverride } from '@/lib/scene-override';
+import { getProjects } from '@/lib/strapi';
 import { fetchAncudWeather } from '@/lib/weather';
 
 export const metadata: Metadata = {
@@ -30,7 +32,8 @@ function preloadFront(view: WindowView): void {
 
 /**
  * The yellow house opens onto the room (T1b). Rendered per visit: the window shows the day or the night of the real hour of Ancud, as the Hero
- * (HERO_SCENE_NOW in dev and tests; the dev-only `?hora=dia|noche` pins it, parsed with Zod and ignored in production).
+ * (HERO_SCENE_NOW in dev and tests; the dev-only `?hora=dia|noche` pins it, parsed with Zod and ignored in production). The vitrina shows
+ * the published projects that have an object (T2).
  */
 export default async function HabitacionPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const now = env.HERO_SCENE_NOW ? new Date(env.HERO_SCENE_NOW) : new Date();
@@ -38,13 +41,13 @@ export default async function HabitacionPage({ searchParams }: { searchParams: P
   const query = await searchParams;
   const search = new URLSearchParams(Object.entries(query).flatMap(([key, value]): [string, string][] => (typeof value === 'string' ? [[key, value]] : [])));
   const override = parseSceneOverride(search.toString(), process.env.NODE_ENV === 'development');
-  const weather = await fetchAncudWeather();
+  const [weather, projects] = await Promise.all([fetchAncudWeather(), getProjects()]);
   const sun = weather ? { sunrise: weather.sunrise, sunset: weather.sunset } : approximateSunHours(getAncudClock(now));
   const night = computeSceneInputs({ now, weather, override }).time.t;
   return (
     <main id='contenido'>
       {/* The window follows the clock only when nothing pins the hour. */}
-      <HabitacionScene night={night} sun={sun} live={override.time === undefined && env.HERO_SCENE_NOW === undefined} />
+      <HabitacionScene night={night} sun={sun} live={override.time === undefined && env.HERO_SCENE_NOW === undefined} trophies={vitrinaTrophies(projects)} />
     </main>
   );
 }
