@@ -41,7 +41,9 @@ Parsed with Zod in `src/lib/env.ts`; an invalid value throws when the module loa
 | `NEXT_PUBLIC_SITE_URL` | Only when `VERCEL_ENV=production` | `http://localhost:3000` | Public origin (`http`/`https`) for `metadataBase`, canonical URLs, Open Graph, `sitemap.xml` and `robots.txt`. |
 
 `VERCEL_ENV` is set by Vercel; a production deploy without `NEXT_PUBLIC_SITE_URL` fails on purpose. The deployed setup
-(Vercel + Railway + Neon, CMS variables and deploy order) is in `portafolio-cms/docs/env-matrix.md`.
+(Vercel + the CMS on the owner's VPS at `https://cms.elsomediadev.cl` + Neon, CMS variables and deploy order) is in
+`portafolio-cms/docs/env-matrix.md`. Vercel deploys `main` to `https://elsomediadev.cl` automatically and builds a preview for
+every pull request; `STRAPI_URL` and `NEXT_PUBLIC_SITE_URL` are set in the Vercel project.
 
 ## Scripts
 
