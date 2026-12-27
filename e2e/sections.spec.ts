@@ -111,6 +111,8 @@ test.describe('home', () => {
 
   test('Stack shows the five groups as courses of tejuelas (fix-puerta-retrato T3, C)', async ({ page }) => {
     await page.goto('/');
+    // The fixed wall is the fallback for a profile without skills; with skills the wall comes from the CMS (e2e/stack-desde-cms.spec.ts).
+    test.skip((await page.locator('#g-skills-0').count()) > 0, 'the profile has skills: the Stack comes from the CMS');
     await expect(page.locator('#stack .course')).toHaveCount(5);
     await expect(page.locator('#stack .course h3')).toHaveText(['Frontend', 'Backend', 'Contenido', 'Escritorio', 'Este sitio']);
     await expect(page.locator('#stack button.tj').first()).toContainText('Next.js');

@@ -2,8 +2,10 @@ import { Section } from '@/components/section';
 import { Tejuela } from '@/components/stack/tejuela';
 import { TejuelaSprite } from '@/components/stack/tejuela-sprite';
 import { cssVars } from '@/lib/css-vars';
-import { projectCount, projectCountLabel, projectNames, STACK_GROUPS, type StackGroup, type StackGroupId, type StackTile } from '@/lib/stack-data';
+import { projectCountLabel, type StackGroupId } from '@/lib/stack-data';
+import { buildStackWall, type WallGroup, type WallTile } from '@/lib/stack-from-profile';
 import { getTechBrand } from '@/lib/tech-brands';
+import type { ProfileSkill, Project } from '@/types/content';
 
 /**
  * Paint of each course, sampled from the owner's painted tejuelas (design/hud-reloj-arco/medallon.png, lámina 03 v2). Light paints carry
@@ -28,13 +30,13 @@ const CUTS = [
 ] as const;
 
 /** The Simple Icons mark of a tile (CC0, lámina v3): a sprite id and its path, or null for a tool with a monogram. Server-side only. */
-function markOf(tile: StackTile): { id: string; path: string } | null {
+function markOf(tile: WallTile): { id: string; path: string } | null {
   const brand = tile.glyph ? null : getTechBrand(tile.name);
   return brand ? { id: `si-${brand.title.toLowerCase().replace(/[^a-z0-9]/g, '')}`, path: brand.path } : null;
 }
 
 /** The two faces of a tejuela: the mark burned into the paint with the name, and the raw-wood back with the count and the projects. */
-function Faces({ tile, variant }: { tile: StackTile; variant: string }) {
+function Faces({ tile, variant }: { tile: WallTile; variant: string }) {
   const mark = markOf(tile);
   return (
     <>
@@ -55,6 +57,7 @@ function Faces({ tile, variant }: { tile: StackTile; variant: string }) {
           </g>
         </svg>
         <b>{tile.name}</b>
+        {tile.level ? <small className='level'>{tile.level}</small> : null}
         <span className='turn' aria-hidden='true'>
           ↻
         </span>
@@ -63,15 +66,24 @@ function Faces({ tile, variant }: { tile: StackTile; variant: string }) {
         <svg className='wood' aria-hidden='true' focusable='false'>
           <use href='#tj-bare' />
         </svg>
-        <b>{projectCountLabel(projectCount(tile))}</b>
-        <small>{projectNames(tile)}</small>
+        {tile.projects.length > 0 ? (
+          <>
+            <b>{projectCountLabel(tile.projects.length)}</b>
+            <small>{tile.projects.join(', ')}</small>
+          </>
+        ) : (
+          <>
+            <b>Sin proyectos</b>
+            <small>Aún no figura en un proyecto publicado</small>
+          </>
+        )}
       </span>
     </>
   );
 }
 
-function Course({ group, index }: { group: StackGroup; index: number }) {
-  const { paint, ink } = PAINTS[group.id];
+function Course({ group, index }: { group: WallGroup; index: number }) {
+  const { paint, ink } = PAINTS[group.paintId];
   return (
     <div className='course' role='group' aria-labelledby={`g-${group.id}`} style={cssVars({ '--i': index })}>
       <div className='course-label'>
@@ -84,7 +96,7 @@ function Course({ group, index }: { group: StackGroup; index: number }) {
         {group.tiles.map((tile, position) => {
           const cut = CUTS[(index * 2 + position) % CUTS.length] ?? CUTS[0];
           return (
-            <li key={`${group.id}-${tile.name}`} className={`v-${cut.variant}`} style={cssVars({ '--j': position, '--w': `${cut.w}px`, '--r': `${cut.r}deg` })}>
+            <li key={`${group.id}-${position}`} className={`v-${cut.variant}`} style={cssVars({ '--j': position, '--w': `${cut.w}px`, '--r': `${cut.r}deg` })}>
               <Tejuela>
                 <Faces tile={tile} variant={cut.variant} />
               </Tejuela>
@@ -96,8 +108,10 @@ function Course({ group, index }: { group: StackGroup; index: number }) {
   );
 }
 
-export function StackSection() {
-  const marks = [...new Map(STACK_GROUPS.flatMap((group) => group.tiles.flatMap((tile) => markOf(tile) ?? [])).map((mark) => [mark.id, mark])).values()];
+/** The wall comes from the profile's skills (Strapi), or today's fixed wall when it has none (stack-from-profile.ts). */
+export function StackSection({ skills, projects }: { skills: readonly ProfileSkill[]; projects: readonly Pick<Project, 'title' | 'tech'>[] }) {
+  const wall = buildStackWall(skills, projects);
+  const marks = [...new Map(wall.flatMap((group) => group.tiles.flatMap((tile) => markOf(tile) ?? [])).map((mark) => [mark.id, mark])).values()];
   return (
     <Section id='stack' kicker='cat package.json' title='Stack'>
       <p className='lead reveal'>Herramientas con las que construyo hoy, cada una ligada al proyecto donde la uso.</p>
@@ -106,7 +120,7 @@ export function StackSection() {
       </p>
       <TejuelaSprite marks={marks} />
       <div className='wall stagger' aria-describedby='stack-hint'>
-        {STACK_GROUPS.map((group, index) => (
+        {wall.map((group, index) => (
           <Course key={group.id} group={group} index={index} />
         ))}
       </div>
