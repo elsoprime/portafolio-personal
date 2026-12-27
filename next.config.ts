@@ -30,6 +30,11 @@ const nextConfig: NextConfig = {
         source: "/interior/cocina/:file(.+\\.[0-9a-f]{8}\\.(?:avif|webp))",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
+      // And the room's (scripts/room-assets.mjs).
+      {
+        source: "/interior/habitacion/:file(.+\\.[0-9a-f]{8}\\.(?:avif|webp))",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
   images: {
