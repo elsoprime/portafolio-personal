@@ -3,12 +3,15 @@ import { preload } from 'react-dom';
 import { HabitacionScene } from '@/components/room/habitacion-scene';
 import { approximateSunHours, getAncudClock } from '@/lib/ancud-time';
 import { env } from '@/lib/env';
+import { buildHousePanels } from '@/lib/house-panels';
+import { shelfBooks } from '@/lib/room-books';
 import { ROOM_PICTURES } from '@/lib/room-habitacion';
 import { vitrinaTrophies } from '@/lib/room-vitrina';
 import { WALL_SIZES, type WindowView } from '@/lib/room-pictures';
 import { computeSceneInputs } from '@/lib/scene-inputs';
 import { parseSceneOverride } from '@/lib/scene-override';
-import { getProjects } from '@/lib/strapi';
+import { getSiteContext } from '@/lib/site';
+import { getMyths, getPhotos, getProjects } from '@/lib/strapi';
 import { fetchAncudWeather } from '@/lib/weather';
 
 export const metadata: Metadata = {
@@ -33,7 +36,8 @@ function preloadFront(view: WindowView): void {
 /**
  * The yellow house opens onto the room (T1b). Rendered per visit: the window shows the day or the night of the real hour of Ancud, as the Hero
  * (HERO_SCENE_NOW in dev and tests; the dev-only `?hora=dia|noche` pins it, parsed with Zod and ignored in production). The vitrina shows
- * the published projects that have an object (T2).
+ * the published projects that have an object (T2); the shelf the Trayectoria and the photo the portrait (T3). The console gets the pier's
+ * own data (the same panels as `/`), so its commands answer the same here.
  */
 export default async function HabitacionPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const now = env.HERO_SCENE_NOW ? new Date(env.HERO_SCENE_NOW) : new Date();
@@ -41,13 +45,23 @@ export default async function HabitacionPage({ searchParams }: { searchParams: P
   const query = await searchParams;
   const search = new URLSearchParams(Object.entries(query).flatMap(([key, value]): [string, string][] => (typeof value === 'string' ? [[key, value]] : [])));
   const override = parseSceneOverride(search.toString(), process.env.NODE_ENV === 'development');
-  const [weather, projects] = await Promise.all([fetchAncudWeather(), getProjects()]);
+  const [weather, projects, { profile, experiences, sections }, myths, photos] = await Promise.all([fetchAncudWeather(), getProjects(), getSiteContext(), getMyths(), getPhotos()]);
+  const panels = buildHousePanels({ profile, projects, myths, photos, experiences, sectionIds: sections.map((section) => section.id) });
+  const { displayName, headline, about, hobbies, portraitUrl } = profile;
   const sun = weather ? { sunrise: weather.sunrise, sunset: weather.sunset } : approximateSunHours(getAncudClock(now));
   const night = computeSceneInputs({ now, weather, override }).time.t;
   return (
     <main id='contenido'>
       {/* The window follows the clock only when nothing pins the hour. */}
-      <HabitacionScene night={night} sun={sun} live={override.time === undefined && env.HERO_SCENE_NOW === undefined} trophies={vitrinaTrophies(projects)} />
+      <HabitacionScene
+        night={night}
+        sun={sun}
+        live={override.time === undefined && env.HERO_SCENE_NOW === undefined}
+        trophies={vitrinaTrophies(projects)}
+        books={shelfBooks(experiences, profile.education)}
+        profile={{ displayName, headline, about, hobbies, portraitUrl }}
+        panels={panels}
+      />
     </main>
   );
 }

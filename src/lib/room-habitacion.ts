@@ -32,3 +32,6 @@ export const ROOM_LAMP = { x: 13, y: 24, w: 24, h: 44 } as const satisfies FaceR
 
 /** The steam of the mug on the desk rises from its rim. */
 export const ROOM_MUG_STEAM = { x: 66.9, y: 52.5, w: 4, h: 9.5 } as const satisfies FaceRect;
+
+/** The screen of the PC on the right wall's desk, inside its white bezel: x 3640-4586, y 1148-1612 of `03 - Derecha.png` (5376 x 3024). */
+export const ROOM_PC_SCREEN = { x: 67.708, y: 37.963, w: 17.597, h: 15.344 } as const satisfies FaceRect;

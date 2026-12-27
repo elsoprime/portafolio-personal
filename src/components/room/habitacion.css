@@ -1,8 +1,10 @@
 /* The yellow house's room (T1b, direction A · estudio de noche): what the room adds to the kitchen's box (kitchen-room.css). */
 
-/* Behind the keyed zones of the walls: the notebook asleep, the empty photo frame and the back of the empty shelf (T2/T3 fill them). */
+/* Behind the keyed zones of the walls: the notebook's screen with its prompt, the back of the photo frame and of the books' shelf. */
 .room-backing { position: absolute; pointer-events: none; }
-.room-backing[data-zone='screen'] { background: radial-gradient(ellipse at 50% 38%, #24364a 0%, #111b28 58%, #0a0f17 100%); box-shadow: inset 0 0 18px #000a; }
+.room-backing[data-zone='screen'] { background: radial-gradient(ellipse at 30% 30%, #1d3a34 0%, #12202a 50%, #0a0f17 100%); box-shadow: inset 0 0 18px #000a; }
+/* The site's console asleep on the notebook (D-c): a quiet green prompt, glowing a little. */
+.room-terminal { position: absolute; left: 9%; top: 12%; font: 600 26px/1 ui-monospace, monospace; color: #8dffc4b3; text-shadow: 0 0 6px #4dffa880, 0 0 16px #4dffa840; }
 .room-backing[data-zone='photo'] { background: radial-gradient(ellipse at 50% 45%, #4a321e 0%, #2a1a0f 70%, #1d1209 100%); }
 .room-backing[data-zone='shelf'] { background: linear-gradient(#120903 0%, #2c180b 22%, #3a2210 60%, #2a170a 100%); box-shadow: inset 0 10px 14px -6px #000c; }
 
@@ -37,17 +39,68 @@
   transform: translateX(0) skewX(-16deg); opacity: 0; transition: opacity .35s ease, transform 0s linear .35s; }
 .room-trophy:hover ~ .room-vitrina-shine::before, .room-trophy:focus-visible ~ .room-vitrina-shine::before { transform: translateX(470%) skewX(-16deg); opacity: 1; transition: opacity .3s ease, transform 1.6s cubic-bezier(.35, .1, .25, 1); }
 
+/* The notebook's screen and the PC's open the console: a soft light over the screen on hover and focus. */
+.kitchen-hotspot.room-console-spot { border-radius: 4px; transition: background .25s ease, box-shadow .25s ease; }
+.kitchen-hotspot.room-console-spot:hover, .kitchen-hotspot.room-console-spot:focus-visible { background: #ffe2a014; box-shadow: inset 0 0 24px #ffd27f66, 0 0 14px #ffb05066; }
+.kitchen-hotspot.room-console-spot:focus-visible { outline-offset: 2px; border-radius: 4px; }
+
+/* The Trayectoria on the central shelf (T3, D8): leather spines standing together against the right side of the bookcase (in view on a
+   phone too), oldest on the left; they grow narrower only when the shelf is full. Gilt bands and the year engraved in gold; the carvings' warm glow, and the book lifts a little. */
+.room-shelf { position: absolute; display: flex; justify-content: flex-end; align-items: flex-end; gap: .25%; padding: 0 2%; container-type: size; }
+.kitchen-hotspot.room-book { position: relative; flex: 0 1 2.8%; min-width: 0; height: var(--spine-h); display: grid; place-items: center; overflow: hidden; border-radius: 2px 2px 1px 1px;
+  background:
+    linear-gradient(transparent 7%, #e2b86a 7% 8.5%, transparent 8.5% 11%, #e2b86a 11% 12%, transparent 12% 88%, #e2b86a 88% 89%, transparent 89% 91.5%, #e2b86a 91.5% 93%, transparent 93%),
+    linear-gradient(90deg, #00000059, #ffffff2e 28%, #ffffff0d 55%, #00000066),
+    var(--leather);
+  box-shadow: inset 0 0 0 1px #00000040, 2px 0 3px #0000008c;
+  transition: filter .25s ease, translate .25s ease; }
+.kitchen-hotspot.room-book:hover, .kitchen-hotspot.room-book:focus-visible, .kitchen-hotspot.room-book.is-selected { translate: 0 -4%; }
+.kitchen-hotspot.room-book:focus-visible { outline-offset: 2px; border-radius: 3px; }
+.room-book-year { writing-mode: vertical-rl; rotate: 180deg; font: 600 9cqh/1 Georgia, serif; letter-spacing: .08em; color: #e9c57e; text-shadow: 0 -1px 0 #00000099, 0 1px 0 #ffffff26; pointer-events: none; }
+
+/* The portrait in the frame of the night table: laid on the opening in perspective (matrix3d from the component), cover-fit. */
+.kitchen-hotspot.room-photo { left: 0; top: 0; transform-origin: 0 0; overflow: hidden; background: #2a1a0f; }
+.room-photo img { object-fit: cover; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.kitchen-hotspot.room-photo:focus-visible { outline-offset: 2px; border-radius: 2px; }
+
+/* «Anterior / Siguiente» under the content of a ficha. */
+.room-ficha-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #92603866; }
+
+/* The ficha of a book (04-fichas): the book open in its leather with the ribbon, where and when, its place on the shelf. */
+.book-open { position: relative; align-self: center; width: 220px; height: 156px; margin: 22px 0 14px; transform: perspective(900px) rotateX(18deg); }
+.book-open-cover { position: absolute; inset: -8px -10px; border-radius: 8px; background: linear-gradient(90deg, #00000040, transparent 45%, #00000055 50%, transparent 55%), var(--leather); box-shadow: 0 14px 24px #000a; }
+.book-open-page { position: absolute; top: 0; width: 50%; height: 100%; background: linear-gradient(90deg, #f1e4c8, #e6d4ae); box-shadow: inset 0 0 0 1px #8b7a5a; }
+.book-open-page::after { content: ''; position: absolute; inset: 20px 14px; background: repeating-linear-gradient(180deg, #8b7a5a66 0 1px, transparent 1px 12px); }
+.book-open-page[data-side='left'] { left: 0; border-radius: 6px 0 0 6px; transform: skewY(4deg); }
+.book-open-page[data-side='right'] { right: 0; border-radius: 0 6px 6px 0; transform: skewY(-4deg); }
+.book-open-ribbon { position: absolute; left: 66%; top: -4px; width: 8px; height: 186px; background: #06d6a0; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 92%, 0 100%); }
+.book-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font: 13px/1.5 ui-monospace, monospace; }
+.book-facts dt { color: #ffdfa2; }
+.book-facts dd { margin: 0; color: #ffedd3; }
+.book-where { margin: 0; font: 12px ui-monospace, monospace; color: #decab5; }
+.book-ficha .tech-list { margin-bottom: 4px; }
+
+/* «Sobre mí»: the portrait beside the name, the headline in the serif of the titles. */
+.about-ficha-portrait { display: grid; place-items: center; }
+.about-ficha-portrait img { display: block; width: min(260px, 100%); height: auto; max-height: 52vh; object-fit: cover; border-radius: 10px; border: 1px solid #926038; box-shadow: 0 14px 24px #000a; }
+.ficha-body .about-ficha-headline { margin: 0 0 14px; font: italic 18px/1.5 Georgia, serif; color: #ffdfa2; }
+.about-ficha .hl { color: #ffdfa2; font-weight: 600; }
+.about-ficha-label { margin: 0 0 6px; font: 600 11px ui-monospace, monospace; letter-spacing: .16em; color: #ffdfa2; text-transform: uppercase; }
+
 /* The ficha of an object: the object large on the left, the project on the right; «Anterior / Siguiente» under it. */
-.vitrina-ficha-object { display: grid; place-items: center; }
+.vitrina-ficha-object { display: grid; place-items: center; flex: 1; }
 .vitrina-ficha-object picture { display: grid; place-items: center; width: 100%; }
 .vitrina-ficha-object img { display: block; width: min(300px, 100%); height: auto; max-height: 52vh; object-fit: contain; filter: drop-shadow(0 14px 18px #000a); }
-.vitrina-ficha-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #92603866; }
 @media (max-width: 700px) {
   .vitrina-ficha-object img { width: auto; max-width: min(150px, 100%); max-height: 24vh; }
+  .book-open { width: 132px; height: 94px; margin: 12px 0 8px; }
+  .book-open-ribbon { height: 112px; }
+  .book-open-page::after { inset: 12px 8px; background-size: 100% 8px; }
+  .about-ficha-portrait img { width: auto; max-width: min(130px, 100%); max-height: 22vh; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .room-lamp-glow { transition: none; }
+  .room-lamp-glow, .kitchen-hotspot.room-book, .kitchen-hotspot.room-console-spot { transition: none; }
   /* Quiet: the shine shows still on the glass, it does not cross it. */
   .room-vitrina-shine::before, .room-trophy:hover ~ .room-vitrina-shine::before, .room-trophy:focus-visible ~ .room-vitrina-shine::before { transition: none; transform: translateX(240%) skewX(-16deg); }
   /* Quiet: one still, faint wisp. */

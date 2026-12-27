@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { closeConsole, isConsoleOpen, useConsoleOpen } from '@/components/console-store';
 import { enterHouse, exitHouse } from '@/components/house-store';
@@ -54,6 +55,9 @@ export function ConsoleOverlay({ panels }: { panels: readonly HousePanel[] }) {
   const cursor = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  // Away from the pier (the room, habitación T3) there are no houses to open in place: the commands go to their page.
+  const onPier = usePathname() === '/';
 
   const base = useMemo(
     () => ({
@@ -81,6 +85,12 @@ export function ConsoleOverlay({ panels }: { panels: readonly HousePanel[] }) {
   };
 
   const apply = (effect: ConsoleEffect): void => {
+    if (!onPier && effect.kind !== 'clear') {
+      closeConsole(false);
+      if (effect.kind === 'enter-house') router.push(houseEntry(effect.index, null)?.path ?? `/?casa=${effect.index + 1}`);
+      else router.push(effect.kind === 'open-project' ? '/proyectos' : '/');
+      return;
+    }
     switch (effect.kind) {
       case 'enter-house':
       case 'open-project': {
