@@ -1,6 +1,15 @@
 /* La cocina sureña: scene frame, title and exit; the room itself is kitchen-room.css. */
 .kitchen-scene { position: relative; height: 100svh; width: 100%; overflow: hidden; background: #110e10; color: #ffedd3; animation: kitchen-in .5s ease both; }
 .kitchen-world { position: absolute; inset: 0; }
+/* Fit the 16:9 face without scaling the controls or replacing the camera's inline rotation.
+   The projected width is twice focalLength() (76° horizontal, height / 1.08 minimum). */
+@media (orientation: landscape) {
+  .kitchen-scene .kroom-camera {
+    --front-width: min(100vw, 100svh * 16 / 9);
+    --projected-width: max(100vw / tan(38deg), 200svh / 1.08);
+    scale: tan(atan2(var(--front-width), var(--projected-width)));
+  }
+}
 /* Starts at .01, not 0: Chrome does not count content painted fully transparent, and the compositor-run fade never repaints, so the page had no FCP. */
 @keyframes kitchen-in { from { opacity: .01; } to { opacity: 1; } }
 /* Soft shade under the title and over the floor, as in the lab. */
@@ -9,6 +18,13 @@
 @media (prefers-reduced-motion: reduce) {
   .kitchen-scene { animation: none; }
 }
+
+/* Keep the measured hotspot and its background contract; paint the sprite on a pivoted child. */
+.kitchen-scene .kitchen-hotspot, .kitchen-scene .kitchen-carving { background-size: 0 0; }
+.carving-contact { position: absolute; bottom: -1%; left: 13%; width: 74%; height: 8%; border-radius: 50%; background: #100a08a8; filter: blur(3px); pointer-events: none; }
+.carving-figure { position: absolute; inset: 0; background-image: inherit; background-size: 100% 100%; background-repeat: no-repeat; transform-origin: 50% 100%; transform: rotate(var(--carving-angle, 0deg)); transition: transform .22s ease; pointer-events: none; }
+.carving-shine { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255,237,196,.27) var(--carving-light, 50%), transparent 80%); mask-size: 100% 100%; mask-repeat: no-repeat; opacity: .55; }
+@media (prefers-reduced-motion: reduce) { .carving-figure { transform: none; transition: none; } }
 
 /* The title overlay and the exit. */
 .kitchen-overlay { position: absolute; z-index: 2; inset: clamp(16px, 3vh, 36px) 3vw auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 22px; text-shadow: 0 2px 6px #140805; pointer-events: none; }

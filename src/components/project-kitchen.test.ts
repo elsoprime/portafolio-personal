@@ -27,6 +27,16 @@ describe('la repisa de mitos', () => {
     expect(html.indexOf('data-carving="camahueto"')).toBeLessThan(html.indexOf('data-carving="trauco"'));
   });
 
+  it('mantiene una capa móvil y una sombra fija para cada talla, publicada o decorativa', () => {
+    const html = renderToStaticMarkup(createElement(ProjectKitchen, { myths: [mito('trauco')] }));
+    expect((html.match(/class="carving-figure"/g) ?? [])).toHaveLength(3);
+    expect((html.match(/class="carving-contact"/g) ?? [])).toHaveLength(3);
+    expect((html.match(/class="carving-shine"/g) ?? [])).toHaveLength(3);
+    for (const figura of ['pincoya', 'camahueto', 'trauco']) {
+      expect(html).toContain(`background-image:url(/interior/${figura}.webp)`);
+    }
+  });
+
   it('renders the selected myth text and artwork without project content', () => {
     const myth = { ...mito('camahueto'), origen: 'Primero\n\nSegundo', impacto: 'Cultura viva' };
     const html = renderToStaticMarkup(createElement(ProjectFicha, { myth, onClose: () => undefined }));

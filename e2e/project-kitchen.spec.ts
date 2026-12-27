@@ -553,6 +553,12 @@ test.describe('the first-person room', () => {
     await room(page).focus();
     await expect(room(page)).toBeFocused();
     await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Fogón de la cocina' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    if (await page.getByRole('button', { name: 'Farol de la cocina' }).count()) {
+      await expect(page.getByRole('button', { name: 'Farol de la cocina' })).toBeFocused();
+      await page.keyboard.press('Tab');
+    }
     await expect(hotspots(page).first()).toBeFocused();
     await expect.poll(() => yawOf(page)).toBe(-90);
     for (let index = 1; index < count; index++) {
