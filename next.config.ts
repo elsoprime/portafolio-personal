@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 type RemotePattern = NonNullable<NonNullable<NextConfig["images"]>["remotePatterns"]>[number];
 
-// Allow images served by the Strapi instance configured in STRAPI_URL (for example Railway).
+// Allow images served by the Strapi instance configured in STRAPI_URL (https://cms.elsomediadev.cl in production).
 function strapiImagePattern(): RemotePattern[] {
   if (!process.env.STRAPI_URL) return [];
   const url = new URL(process.env.STRAPI_URL);
