@@ -31,13 +31,14 @@ test.describe('house hotspots', () => {
   });
 
   for (const name of ['Mitos de Chiloé', 'Sobre mí', 'Galería', 'Contacto'] as const) {
-    test(`activating ${name} enters its house: the dialog opens with that heading`, async ({ page }) => {
+    test(`activating ${name} enters its house: its interior route or the dialog with that heading`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       // S3/D-T7: the clock starts folded; open, it is a transient overlay over the scene, so this scene check opens it folded.
       await openHero(page, '?hud=plegado');
       await page.locator('#hero .labels').getByRole('button', { name: new RegExp(name) }).click();
-      // The red house's interior is the kitchen route (project-kitchen.spec.ts); the others open their panel.
+      // The red house's interior is the kitchen route (project-kitchen.spec.ts), the yellow one's the room (habitacion.spec.ts, D-a); the others open their panel.
       if (name === 'Mitos de Chiloé') await expect(page).toHaveURL(/\/cocina$/, { timeout: 30_000 });
+      else if (name === 'Sobre mí') await expect(page).toHaveURL(/\/habitacion$/, { timeout: 30_000 });
       else await expect(page.getByRole('dialog', { name })).toBeVisible();
     });
   }

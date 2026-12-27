@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { KitchenBox, inFace } from '@/components/kitchen-box';
+import { KitchenBox, inFace, type WallLayers } from '@/components/kitchen-box';
 import {
   CAMERA_START,
   destinationsFor,
@@ -16,19 +16,20 @@ import {
   turnDistance,
   zoneLabel,
   zoneOf,
+  ZONE_OF_WALL,
   type Camera,
+  type CameraLabels,
   type KitchenZone,
 } from '@/lib/kitchen-camera';
-import { CARVING_ORDER, carvingBox, doorBox, faceFallback } from '@/lib/kitchen-pictures';
-import type { Carving, Mito } from '@/types/content';
+import type { FaceRect, WallPictures } from '@/lib/room-pictures';
 import './kitchen-room.css';
 
 /**
- * The first-person kitchen (M7, definitive walls): a CSS 3D box of four painted walls around a fixed point of view. The visitor turns
- * the view with the buttons, by dragging, or with the arrow keys; the left wall holds the bookcase with the carvings (each a real
- * button that opens its ficha) and the framed prints and photos, the window faces the front and the door of the exit wall leads
- * back to the pier. The camera is a transform written straight to the DOM on every frame (no React render per frame); React only
- * re-renders when the view changes zone (the caption and the turn buttons).
+ * A first-person room (M7 the kitchen, T1b the yellow room): a CSS 3D box of four painted walls around a fixed point of view. The visitor turns
+ * the view with the buttons, by dragging, or with the arrow keys; each room brings its walls (`pictures`), its layers per wall (the kitchen's
+ * carvings, each a real button that opens its ficha, and its framed prints and photos), its words, and the door of its exit wall, which leads
+ * back to the pier. Reaching anything on a wall with the keyboard brings the view to that wall. The camera is a transform written straight to
+ * the DOM on every frame (no React render per frame); React only re-renders when the view changes zone (the caption and the turn buttons).
  *
  * The room is shown once the front wall (and the view of the window behind it) has decoded; until then the blurred front stands in.
  * With reduced motion the turns are instant; `touch-action: pan-y` leaves the vertical gesture to the page.
@@ -37,26 +38,30 @@ import './kitchen-room.css';
 /** Gives up waiting for the front to decode (a broken image must not keep the room hidden). */
 const READY_FAILSAFE_MS = 10_000;
 
-function CarvingSprite({ myth, carving, selected, onSelect, onFocus }: { myth: Mito | undefined; carving: Carving; selected: boolean; onSelect: (myth: Mito, opener: HTMLButtonElement) => void; onFocus: () => void }) {
-  const style = { ...inFace(carvingBox(carving)), backgroundImage: `url(/interior/${carving}.webp)` };
-  if (!myth) return <span className='kitchen-carving' style={style} data-carving={carving} aria-hidden='true' />;
-  return (
-    <button
-      className={`kitchen-hotspot${selected ? ' is-selected' : ''}`}
-      type='button'
-      style={style}
-      data-carving={carving}
-      onClick={(event) => onSelect(myth, event.currentTarget)}
-      onFocus={onFocus}
-      aria-haspopup='dialog'
-      aria-expanded={selected}
-    >
-      <span className='sr-only'>{myth.nombre}</span>
-    </button>
-  );
-}
-
-export function KitchenRoom({ myths, selectedFigure, onSelect, onLeave }: { myths: readonly Mito[]; selectedFigure: Carving | null; onSelect: (myth: Mito, opener: HTMLButtonElement) => void; onLeave: () => void }) {
+export function KitchenRoom({
+  pictures,
+  layers = {},
+  under,
+  night,
+  ariaLabel,
+  labels,
+  door,
+  onLeave,
+  onReady,
+}: {
+  pictures: WallPictures;
+  layers?: WallLayers;
+  under?: WallLayers;
+  /** 0 day … 1 night (a room with a night view of its window). */
+  night?: number;
+  ariaLabel: string;
+  labels: CameraLabels;
+  /** The click target of the door of the exit wall, in % of the face. */
+  door: FaceRect;
+  onLeave: () => void;
+  /** Once, when the room is shown (decoded, or the failsafe). */
+  onReady?: () => void;
+}) {
   const roomRef = useRef<HTMLDivElement>(null);
   const eyeRef = useRef<HTMLDivElement>(null);
   const cameraRef = useRef<HTMLDivElement>(null);
@@ -70,7 +75,7 @@ export function KitchenRoom({ myths, selectedFigure, onSelect, onLeave }: { myth
   const windowImage = useRef<HTMLImageElement>(null);
   const [ready, setReady] = useState(false);
   const [zone, setZone] = useState<KitchenZone>('center');
-  const [where, setWhere] = useState(() => directionLabel(CAMERA_START.yaw));
+  const [where, setWhere] = useState(() => directionLabel(CAMERA_START.yaw, labels));
 
   // Writes the camera into the DOM; React hears about it only when the zone (and so the turn buttons) changes.
   const paint = useCallback(() => {
@@ -85,8 +90,8 @@ export function KitchenRoom({ myths, selectedFigure, onSelect, onLeave }: { myth
       zoneRef.current = next;
       setZone(next);
     }
-    setWhere(directionLabel(yaw));
-  }, []);
+    setWhere(directionLabel(yaw, labels));
+  }, [labels]);
 
   const halt = useCallback(() => {
     if (flight.current) cancelAnimationFrame(flight.current);
@@ -155,6 +160,10 @@ export function KitchenRoom({ myths, selectedFigure, onSelect, onLeave }: { myth
   }, []);
 
   useEffect(() => {
+    if (ready) onReady?.();
+  }, [ready, onReady]);
+
+  useEffect(() => {
     if (!ready) return;
     const others = Array.from(roomRef.current?.querySelectorAll<HTMLImageElement>('.kwall:not([data-wall="frente"]) > .kwall-flat > picture > img') ?? []);
     const run = (): void => {
@@ -215,9 +224,15 @@ export function KitchenRoom({ myths, selectedFigure, onSelect, onLeave }: { myth
         className='kroom'
         tabIndex={0}
         role='region'
-        aria-label='Cocina: arrastra para girar o usa las flechas del teclado. Inicio vuelve al frente.'
+        aria-label={ariaLabel}
         data-ready={ready ? 'true' : undefined}
-        style={{ backgroundImage: `url("${faceFallback('frente').blur}")` }}
+        style={{ backgroundImage: `url("${pictures.faceFallback('frente').blur}")` }}
+        onFocus={(event) => {
+          // Reaching a layer of a wall with the keyboard (a carving, the door) brings the view to that wall.
+          const wall = event.target instanceof Element ? event.target.closest<HTMLElement>('.kwall')?.dataset.wall : undefined;
+          const to = wall === 'frente' || wall === 'izquierda' || wall === 'derecha' || wall === 'salida' ? ZONE_OF_WALL[wall] : undefined;
+          if (to && zoneRef.current !== to) glide(to);
+        }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={(event) => {
@@ -245,34 +260,20 @@ export function KitchenRoom({ myths, selectedFigure, onSelect, onLeave }: { myth
         <div ref={eyeRef} className='kroom-eye'>
           <div ref={cameraRef} className='kroom-camera'>
             <KitchenBox
+              pictures={pictures}
+              night={night}
               frontImage={frontImage}
               windowImage={windowImage}
-              left={CARVING_ORDER.map((carving) => (
-                <CarvingSprite
-                  key={carving}
-                  myth={myths.find((myth) => myth.figura === carving)}
-                  carving={carving}
-                  selected={selectedFigure === carving}
-                  onSelect={onSelect}
-                  onFocus={() => {
-                    // Reaching a carving with the keyboard brings the view to the bookcase.
-                    if (zoneRef.current !== 'left') glide('left');
-                  }}
-                />
-              ))}
-              exit={
-                <Link
-                  className='kitchen-door'
-                  href='/'
-                  style={inFace(doorBox())}
-                  aria-label='Puerta: salir al muelle'
-                  onClick={onLeave}
-                  onFocus={() => {
-                    // Reaching the door with the keyboard brings the view to the exit wall.
-                    if (zoneRef.current !== 'exit') glide('exit');
-                  }}
-                />
-              }
+              under={under}
+              layers={{
+                ...layers,
+                salida: (
+                  <>
+                    {layers.salida}
+                    <Link className='kitchen-door' href='/' style={inFace(door)} aria-label='Puerta: salir al muelle' onClick={onLeave} />
+                  </>
+                ),
+              }}
             />
           </div>
         </div>
@@ -281,10 +282,10 @@ export function KitchenRoom({ myths, selectedFigure, onSelect, onLeave }: { myth
       <nav className='kroom-turns' aria-label='Mirar hacia otra zona'>
         <button className='kroom-turn' id='kroom-turn-left' type='button' data-to={toLeft} onClick={() => glide(toLeft)}>
           <b aria-hidden='true'>←</b>
-          <span>{zoneLabel(toLeft)}</span>
+          <span>{zoneLabel(toLeft, labels)}</span>
         </button>
         <button className='kroom-turn' id='kroom-turn-right' type='button' data-to={toRight} onClick={() => glide(toRight)}>
-          <span>{zoneLabel(toRight)}</span>
+          <span>{zoneLabel(toRight, labels)}</span>
           <b aria-hidden='true'>→</b>
         </button>
       </nav>

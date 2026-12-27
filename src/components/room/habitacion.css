@@ -1,0 +1,34 @@
+/* The yellow house's room (T1b, direction A · estudio de noche): what the room adds to the kitchen's box (kitchen-room.css). */
+
+/* Behind the keyed zones of the walls: the notebook asleep, the empty photo frame and the back of the empty shelf (T2/T3 fill them). */
+.room-backing { position: absolute; pointer-events: none; }
+.room-backing[data-zone='screen'] { background: radial-gradient(ellipse at 50% 38%, #24364a 0%, #111b28 58%, #0a0f17 100%); box-shadow: inset 0 0 18px #000a; }
+.room-backing[data-zone='photo'] { background: radial-gradient(ellipse at 50% 45%, #4a321e 0%, #2a1a0f 70%, #1d1209 100%); }
+.room-backing[data-zone='shelf'] { background: linear-gradient(#120903 0%, #2c180b 22%, #3a2210 60%, #2a170a 100%); box-shadow: inset 0 10px 14px -6px #000c; }
+
+/* The desk lamp «turns on» when the room arrives (D-a): a warm glow over its shade rises in brightness, stronger at night (--night from the hour of Ancud). */
+.room-lamp-glow { position: absolute; pointer-events: none; border-radius: 50%; mix-blend-mode: screen;
+  background: radial-gradient(closest-side, #ffd98c 0%, #ffb85466 35%, #ff9a3022 62%, transparent 100%);
+  opacity: 0; filter: brightness(.6); transition: opacity .7s cubic-bezier(.3, .6, .3, 1) .08s, filter .9s ease-out .08s; }
+.room-scene[data-lamp='on'] .room-lamp-glow { opacity: calc(.5 + .45 * var(--night, 0)); filter: brightness(1); }
+
+/* The steam of the mug: three soft wisps that rise, sway and fade, one after the other. */
+.room-steam { position: absolute; pointer-events: none; }
+.room-steam i { position: absolute; left: 30%; bottom: 0; width: 40%; height: 70%; border-radius: 50%; filter: blur(3px);
+  background: radial-gradient(ellipse at 50% 60%, #fff6e8b0 0%, #fff6e840 45%, transparent 72%);
+  opacity: 0; animation: room-steam 4.8s ease-in-out infinite; }
+.room-steam i:nth-child(2) { left: 12%; animation-delay: 1.6s; }
+.room-steam i:nth-child(3) { left: 46%; animation-delay: 3.2s; }
+@keyframes room-steam {
+  0% { opacity: 0; transform: translateY(0) scale(.55, .6); }
+  18% { opacity: .5; }
+  60% { opacity: .3; transform: translate(10%, -45%) scale(.9, 1); }
+  100% { opacity: 0; transform: translate(-8%, -85%) scale(1.15, 1.2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-lamp-glow { transition: none; }
+  /* Quiet: one still, faint wisp. */
+  .room-steam i { animation: none; opacity: 0; }
+  .room-steam i:first-child { opacity: .22; transform: translateY(-20%) scale(.8, .9); }
+}

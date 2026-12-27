@@ -6,7 +6,7 @@ test.setTimeout(120_000);
 
 /**
  * La cocina sureña (S1–S4, L6): the red house of the pier zooms and navigates to the /cocina route, where each carved
- * figure stands on the shelf whether its myth is published or not. Houses 2-4 keep their panel.
+ * figure stands on the shelf whether its myth is published or not. House 2 enters its room (habitacion.spec.ts); houses 3-4 keep their panel.
  */
 
 /** Reads the same published collection as the server; the test environment must provide all three. */
@@ -151,8 +151,8 @@ test.describe('entering the kitchen from the red house', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('#hero')).not.toHaveAttribute('data-house', /.*/);
     await expect(page.locator('html')).not.toHaveAttribute('data-kitchen-leaving', /.*/);
-    await page.locator('#hero .labels').getByRole('button', { name: /Sobre mí/ }).click();
-    const dialog = page.getByRole('dialog', { name: 'Sobre mí' });
+    await page.locator('#hero .labels').getByRole('button', { name: /Galería/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Galería' });
     await expect(dialog).toBeVisible({ timeout: 30_000 });
     // Past the 6 s failsafe of the abandoned kitchen trip.
     await page.waitForTimeout(7_000);
@@ -190,21 +190,24 @@ test.describe('entering the kitchen from the red house', () => {
     await expect(page).toHaveURL(/\/cocina$/, { timeout: 30_000 });
   });
 
-  test('?casa=1 goes to /cocina; ?casa=2 still opens its panel', async ({ page }) => {
+  test('?casa=1 goes to /cocina; ?casa=2 to /habitacion; ?casa=3 still opens its panel', async ({ page }) => {
     await page.goto('/?casa=1');
     await expect(page).toHaveURL(/\/cocina$/, { timeout: 30_000 });
     await expect(page.getByRole('heading', { level: 1, name: /La cocina/ })).toBeVisible();
     await page.goto('/?casa=2');
-    await expect(page.getByRole('dialog', { name: 'Sobre mí' })).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/habitacion$/, { timeout: 30_000 });
+    await expect(page.getByRole('heading', { level: 1, name: /La habitación/ })).toBeVisible();
+    await page.goto('/?casa=3');
+    await expect(page.getByRole('dialog', { name: 'Galería' })).toBeVisible({ timeout: 30_000 });
   });
 
-  test('house 2 still opens its panel and does not navigate', async ({ page }) => {
+  test('house 3 still opens its panel and does not navigate', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     // S3/D-T7: the clock starts folded; open, it is a transient overlay over the scene, so this scene check opens it folded.
     await openHero(page, '?hud=plegado');
-    await page.locator('#hero .labels').getByRole('button', { name: /Sobre mí/ }).click();
+    await page.locator('#hero .labels').getByRole('button', { name: /Galería/ }).click();
     // Generous: in the dev server the lazy panel chunk may still be compiling the first time.
-    await expect(page.getByRole('dialog', { name: 'Sobre mí' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('dialog', { name: 'Galería' })).toBeVisible({ timeout: 30_000 });
     await expect(page).toHaveURL(/\/$/);
   });
 

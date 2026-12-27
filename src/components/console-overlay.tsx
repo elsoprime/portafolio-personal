@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { closeConsole, isConsoleOpen, useConsoleOpen } from '@/components/console-store';
 import { enterHouse, exitHouse } from '@/components/house-store';
-import { opensKitchen } from '@/lib/kitchen-entry';
+import { houseEntry } from '@/lib/kitchen-entry';
 import {
   WELCOME,
   completeInput,
@@ -85,9 +85,9 @@ export function ConsoleOverlay({ panels }: { panels: readonly HousePanel[] }) {
       case 'enter-house':
       case 'open-project': {
         // The house takes the screen (and the focus): the console drops away without taking the focus back.
-        // `cd proyectos` takes the red house's interior: the kitchen route (a fresh entry, even from inside another house).
+        // `cd proyectos` and `cd sobre-mi` take the house's interior route, the kitchen or the room (a fresh entry, even from inside another house).
         if (effect.kind === 'enter-house') {
-          if (opensKitchen(effect.index, null)) exitHouse();
+          if (houseEntry(effect.index, null)) exitHouse();
           enterHouse(effect.index);
         }
         else enterHouse(0, { project: effect.slug });

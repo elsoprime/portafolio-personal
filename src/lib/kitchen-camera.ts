@@ -44,29 +44,29 @@ export function zoneOf(yaw: number): KitchenZone {
   return 'center';
 }
 
+/** The words of a room: what each wall shows (the caption), the corners between them and the turn button that goes to each wall. */
+export type CameraLabels = { readonly direction: Readonly<Record<KitchenZone, string>>; readonly corner: string; readonly turn: Readonly<Record<KitchenZone, string>> };
+
+export const KITCHEN_LABELS: CameraLabels = {
+  direction: { center: 'Frente · ventana', left: 'Pared izquierda · tallas', right: 'Pared derecha · telar', exit: 'Salida · puerta' },
+  corner: 'Esquina',
+  turn: { left: 'Ver las tallas', center: 'Volver a la ventana', right: 'Ver el telar', exit: 'Ver la puerta' },
+};
+
+/** Which zone faces each wall of the box: reaching something on a wall with the keyboard brings the view to it. */
+export const ZONE_OF_WALL: Readonly<Record<'frente' | 'izquierda' | 'derecha' | 'salida', KitchenZone>> = { frente: 'center', izquierda: 'left', derecha: 'right', salida: 'exit' };
+
 /** Where the visitor is looking, in words (the small caption over the room). */
-export function directionLabel(yaw: number): string {
+export function directionLabel(yaw: number, labels: CameraLabels = KITCHEN_LABELS): string {
   const at = normalizeYaw(yaw);
   const wall = (center: number): boolean => Math.abs(normalizeYaw(at - center)) < 32;
-  if (wall(VIEW_AT.center)) return 'Frente · ventana';
-  if (wall(VIEW_AT.left)) return 'Pared izquierda · tallas';
-  if (wall(VIEW_AT.right)) return 'Pared derecha · telar';
-  if (wall(VIEW_AT.exit)) return 'Salida · puerta';
-  return 'Esquina';
+  for (const zone of ['center', 'left', 'right', 'exit'] as const) if (wall(VIEW_AT[zone])) return labels.direction[zone];
+  return labels.corner;
 }
 
 /** The text of the turn button that goes to this view. */
-export function zoneLabel(zone: KitchenZone): string {
-  switch (zone) {
-    case 'left':
-      return 'Ver las tallas';
-    case 'center':
-      return 'Volver a la ventana';
-    case 'right':
-      return 'Ver el telar';
-    case 'exit':
-      return 'Ver la puerta';
-  }
+export function zoneLabel(zone: KitchenZone, labels: CameraLabels = KITCHEN_LABELS): string {
+  return labels.turn[zone];
 }
 
 /** The destinations of the left and the right turn button (turning left lowers the yaw): the room is a ring, so both always exist. */
