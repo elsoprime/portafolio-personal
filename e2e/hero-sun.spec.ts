@@ -86,6 +86,39 @@ const pixelAt = async (page: Page, left: number, top: number): Promise<number[]>
 };
 const distance = (a: number[], b: number[]): number => Math.max(...a.map((v, i) => Math.abs(v - (b[i] ?? 0))));
 
+/**
+ * Waits until the scene has stopped changing under the pixels: the backgrounds that are on have loaded and decoded (the others than the first load on
+ * demand), their cross-fade and the night dimmer (`.phase`, `.sun-dim`: opacity .8 s after the HUD writes `--o-tarde`, `--o-night`, `--sun-dim`) have
+ * reached the value those variables ask for, and nothing animates. Two samples of the screen taken before that compare two different backgrounds, not
+ * the sun against its absence.
+ */
+const sceneSettled = (page: Page): Promise<void> =>
+  expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const hero = document.querySelector('.hero');
+        if (!hero) return 'no hero';
+        const running = document.getAnimations().map((a) => `${(a.effect as KeyframeEffect | null)?.target?.className ?? '?'}`);
+        if (running.length > 0) return `animating: ${running.join(', ')}`;
+        const pairs: [string, string][] = [['.phase[data-phase="tarde"]', '--o-tarde'], ['.phase[data-phase="night"]', '--o-night'], ['.sun-dim', '--sun-dim']];
+        for (const [selector, name] of pairs) {
+          const element = document.querySelector(selector);
+          const target = parseFloat(getComputedStyle(hero).getPropertyValue(name) || '0');
+          if (target > 0) {
+            const img = element?.querySelector('img');
+            if (img) {
+              if (!img.complete || img.naturalWidth === 0) return `${selector} image is not loaded`;
+              await img.decode();
+            }
+          }
+          const now = element ? parseFloat(getComputedStyle(element).opacity) : 0; // a phase that is not loaded yet shows nothing
+          if (!(Math.abs(now - target) < 0.001)) return `${selector} opacity ${now} is not ${name} ${target}`;
+        }
+        return 'settled';
+      }),
+    )
+    .toBe('settled');
+
 test.describe('position (criterion 4)', () => {
   test.skip(mobile, 'a phone compresses the arc (D5): its own test below');
   for (const { date, rise, transit, set } of DAYS) {
@@ -122,8 +155,10 @@ test('on a phone the arc keeps its horizon and climbs to 55 % of its height (D5)
 test.describe('behind the relief (criterion 5)', () => {
   test.skip(mobile, 'the pixel checks run on the desktop picture');
 
-  for (const [label, pick] of [['rise', (day: (typeof DAYS)[number]) => day.rise], ['set', (day: (typeof DAYS)[number]) => day.set]] as const) {
-    test(`at the ${label} the centre is hidden: the screen is the background without the sun, and the halo shows above the skyline`, async ({ page }) => {
+  // The halo is dimmed by the copy (S8): at the rise, far from it, it shows above the skyline; the set is always under the kicker (x 0.205) and its halo
+  // is out there (`sunSky`, halo 0), so the screen above the skyline must be the background without the sun too.
+  for (const [label, pick, haloShows] of [['rise', (day: (typeof DAYS)[number]) => day.rise, true], ['set', (day: (typeof DAYS)[number]) => day.set, false]] as const) {
+    test(`at the ${label} the centre is hidden: the screen is the background without the sun, and the halo ${haloShows ? 'shows above the skyline' : 'is out under the copy'}`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await withoutWebgl2(page);
       const day = DAYS[3];
@@ -133,6 +168,10 @@ test.describe('behind the relief (criterion 5)', () => {
       await openAt(page, instant);
       const point = skyPoint('sun', instant);
       const c = await expectSunAt(page, point.x, point.y);
+      await sceneSettled(page);
+      // The copy as drawn decides the halo (hero-sun.tsx measures the same boxes): expected from the pure function, not from the screen.
+      const sky = sunSky(instant, { weather: 'despejado', boxes: await copyBoxes(page) });
+      expect(sky && sky.halo > 0).toBe(haloShows);
       // A point of the sky just above the skyline, under the halo.
       const above = { left: c.left, top: c.top - (point.y - reliefY(point.x) + 0.012) * c.h };
       const haloWith = await pixelAt(page, above.left, above.top);
@@ -141,7 +180,8 @@ test.describe('behind the relief (criterion 5)', () => {
       const discWithout = await pixelAt(page, c.left, c.top);
       const haloWithout = await pixelAt(page, above.left, above.top);
       expect(distance(discWith, discWithout)).toBeLessThanOrEqual(6);
-      expect(distance(haloWith, haloWithout)).toBeGreaterThan(10);
+      if (haloShows) expect(distance(haloWith, haloWithout)).toBeGreaterThan(10);
+      else expect(distance(haloWith, haloWithout)).toBeLessThanOrEqual(6);
     });
   }
 
