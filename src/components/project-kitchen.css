@@ -1,6 +1,15 @@
 /* La cocina sureña: scene frame, title and exit; the room itself is kitchen-room.css. */
 .kitchen-scene { position: relative; height: 100svh; width: 100%; overflow: hidden; background: #110e10; color: #ffedd3; animation: kitchen-in .5s ease both; }
 .kitchen-world { position: absolute; inset: 0; }
+/* Fit the 16:9 face without scaling the controls or replacing the camera's inline rotation.
+   The projected width is twice focalLength() (76° horizontal, height / 1.08 minimum). */
+@media (orientation: landscape) {
+  .kitchen-scene .kroom-camera {
+    --front-width: min(100vw, 100svh * 16 / 9);
+    --projected-width: max(100vw / tan(38deg), 200svh / 1.08);
+    scale: tan(atan2(var(--front-width), var(--projected-width)));
+  }
+}
 /* Starts at .01, not 0: Chrome does not count content painted fully transparent, and the compositor-run fade never repaints, so the page had no FCP. */
 @keyframes kitchen-in { from { opacity: .01; } to { opacity: 1; } }
 /* Soft shade under the title and over the floor, as in the lab. */
