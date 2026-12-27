@@ -38,7 +38,7 @@ export default async function Home() {
             case 'sobre-mi':
               return <AboutSection key={section.id} profile={profile} photos={photos} />;
             case 'stack':
-              return <StackSection key={section.id} />;
+              return <StackSection key={section.id} skills={profile.skills} projects={projects} />;
             case 'proyectos':
               return <ProjectsSection key={section.id} projects={projects} />;
             case 'trayectoria':

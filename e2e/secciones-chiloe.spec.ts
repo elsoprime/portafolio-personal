@@ -144,6 +144,8 @@ test.describe('B · carved titles', () => {
 test.describe('C · stack in tejuelas', () => {
   test('each technology is a tejuela button that turns to the project count and names on tap and keeps aria-pressed', async ({ page }) => {
     await page.goto('/');
+    // The fixed wall is the fallback for a profile without skills; with skills the wall comes from the CMS (e2e/stack-desde-cms.spec.ts).
+    test.skip((await page.locator('#g-skills-0').count()) > 0, 'the profile has skills: the Stack comes from the CMS');
     await expect(page.locator('#stack .course')).toHaveCount(5);
     const tejuelas = page.locator('#stack button.tj');
     await expect(tejuelas).toHaveCount(14);
@@ -168,6 +170,8 @@ test.describe('C · stack in tejuelas', () => {
 
   test('the front carries the official mark burned into the paint (a monogram for Swing and the AI illustration) and the name', async ({ page }) => {
     await page.goto('/');
+    // The fixed wall is the fallback for a profile without skills; with skills the wall comes from the CMS (e2e/stack-desde-cms.spec.ts).
+    test.skip((await page.locator('#g-skills-0').count()) > 0, 'the profile has skills: the Stack comes from the CMS');
     const fronts = page.locator('#stack button.tj .front');
     await expect(fronts).toHaveCount(14);
     const marks = await fronts.evaluateAll((list) =>

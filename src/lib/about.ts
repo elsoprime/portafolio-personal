@@ -70,15 +70,20 @@ export const ABOUT_CARDS: AboutCard[] = [
   },
 ];
 
+const SLUG_MAX = 24;
+
 function slugify(value: string): string {
-  const slug = value
+  const full = value
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 24)
-    .replace(/-+$/g, '');
+    .replace(/^-+|-+$/g, '');
+  if (full.length <= SLUG_MAX) return full || 'nota';
+  // Cut at the last whole word that fits; a single over-long word keeps the hard cut.
+  const cut = full.slice(0, SLUG_MAX + 1);
+  const lastDash = cut.lastIndexOf('-');
+  const slug = lastDash > 0 ? cut.slice(0, lastDash) : full.slice(0, SLUG_MAX);
   return slug || 'nota';
 }
 
