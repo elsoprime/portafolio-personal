@@ -64,6 +64,13 @@ describe('aboutCards', () => {
   it('shows at most three cards', () => {
     expect(aboutCards(['a', 'b', 'c', 'd'])).toHaveLength(3);
   });
+
+  it('cuts a long file name at a whole word, never mid-word', () => {
+    const [card] = aboutCards(['Contenido sin tocar código: sitios conectados a un CMS headless']);
+    expect(card).toMatchObject({ file: 'contenido-sin-tocar.md', command: 'cat contenido-sin-tocar.md' });
+    // A single word longer than the limit has no boundary to cut at: it keeps the hard 24-character cut.
+    expect(aboutCards(['Supercalifragilisticoespialidoso'])[0]?.file).toBe('supercalifragilisticoesp.md');
+  });
 });
 
 describe('the scene is an AI illustration edited by the owner (D13), not a Blender render', () => {
