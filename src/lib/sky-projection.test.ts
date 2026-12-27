@@ -264,17 +264,22 @@ describe('sky projection (G-1)', () => {
       expect(imports.sort()).toEqual(['./ancud-time', './astro', './sky-relief']);
     });
 
-    it('is imported only by the sun (G-2 draws it; the moon keeps its own arc until G-3)', () => {
-      const offenders: string[] = [];
+    it('is shared only by the Hero sun and the kitchen environment and their tests', () => {
+      const consumers: string[] = [];
       const walk = (dir: string): void => {
         for (const name of readdirSync(dir)) {
           const full = join(dir, name);
           if (statSync(full).isDirectory()) walk(full);
-          else if (/\.(ts|tsx)$/.test(name) && !/^(sky-(projection|relief)|sun-sky)/.test(name) && /sky-projection/.test(readFileSync(full, 'utf8'))) offenders.push(full);
+          else if (/\.tsx?$/.test(name) && full !== join(__dirname, 'sky-projection.test.ts') && /sky-projection/.test(readFileSync(full, 'utf8'))) consumers.push(full);
         }
       };
       walk(join(__dirname, '..'));
-      expect(offenders).toEqual([]);
+      expect(consumers.sort()).toEqual([
+        join(__dirname, 'kitchen-environment.test.ts'),
+        join(__dirname, 'kitchen-environment.ts'),
+        join(__dirname, 'sun-sky.test.ts'),
+        join(__dirname, 'sun-sky.ts'),
+      ]);
     });
   });
 });
