@@ -36,6 +36,7 @@ test('the home head has the title, description, canonical, Open Graph and Twitte
   await expect(meta('name', 'description')).toHaveAttribute('content', /^Esteban Leonardo, desarrollador full stack en Ancud, Chiloé\./);
   // Next writes the root canonical without a trailing slash (metadataBase + '/').
   await expect(canonical).toHaveAttribute('href', SITE);
+  await expect(meta('property', 'og:url')).toHaveAttribute('content', SITE);
   await expect(meta('property', 'og:title')).toHaveAttribute('content', 'Esteban Leonardo · Desarrollador Full Stack');
   await expect(meta('property', 'og:type')).toHaveAttribute('content', 'website');
   await expect(meta('property', 'og:locale')).toHaveAttribute('content', 'es_CL');
@@ -67,6 +68,19 @@ for (const [path, title] of [
     await expect(page).toHaveTitle(title);
     await expect(meta('name', 'description')).toHaveAttribute('content', /\S/);
     await expect(canonical).toHaveAttribute('href', `${SITE}${path}`);
+  });
+}
+
+for (const path of ['/proyectos', '/cocina', '/habitacion'] as const) {
+  test(`${path} declares og:url equal to its canonical and keeps the shared Open Graph fields`, async ({ page }) => {
+    await page.goto(`${path}?category=website`);
+    const { meta, canonical } = head(page);
+    await expect(canonical).toHaveAttribute('href', `${SITE}${path}`);
+    await expect(meta('property', 'og:url')).toHaveAttribute('content', `${SITE}${path}`);
+    await expect(meta('property', 'og:type')).toHaveAttribute('content', 'website');
+    await expect(meta('property', 'og:locale')).toHaveAttribute('content', 'es_CL');
+    await expect(meta('property', 'og:site_name')).toHaveAttribute('content', 'Esteban Leonardo');
+    await expect(meta('property', 'og:image')).toHaveAttribute('content', /\/opengraph-image\.jpg/);
   });
 }
 

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, ResolvingMetadata } from 'next';
 import { preload } from 'react-dom';
 import { HabitacionScene } from '@/components/room/habitacion-scene';
 import { approximateSunHours, getAncudClock } from '@/lib/ancud-time';
@@ -14,11 +14,15 @@ import { getSiteContext } from '@/lib/site';
 import { getMyths, getPhotos, getProjects } from '@/lib/strapi';
 import { fetchAncudWeather } from '@/lib/weather';
 
-export const metadata: Metadata = {
-  title: 'La habitación',
-  description: 'La habitación del palafito amarillo: el escritorio, la cama, los libros y la ventana al golfo de Ancud.',
-  alternates: { canonical: '/habitacion' },
-};
+export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
+  const { openGraph } = await parent;
+  return {
+    title: 'La habitación',
+    description: 'La habitación del palafito amarillo: el escritorio, la cama, los libros y la ventana al golfo de Ancud.',
+    alternates: { canonical: '/habitacion' },
+    openGraph: { ...openGraph, url: '/habitacion' },
+  };
+}
 
 /**
  * Asks for the front wall and the view of the window that shows at this hour, as `/cocina` does (AVIF only, with the srcset and sizes of

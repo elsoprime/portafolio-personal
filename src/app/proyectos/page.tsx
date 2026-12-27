@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, ResolvingMetadata } from 'next';
 import Link from 'next/link';
 import { SiteFrame } from '@/components/layout/site-frame';
 import { ProjectCard } from '@/components/projects/project-card';
@@ -11,11 +11,15 @@ import { getProjects } from '@/lib/strapi';
 const LEAD = 'Implementaciones reales enfocadas en rendimiento, UX y arquitectura mantenible.';
 
 // One canonical for every ?category= filter: they are views of this page, not separate pages.
-export const metadata: Metadata = {
-  title: 'Proyectos',
-  description: `Proyectos de ${SITE_NAME}. ${LEAD}`,
-  alternates: { canonical: '/proyectos' },
-};
+export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
+  const { openGraph } = await parent;
+  return {
+    title: 'Proyectos',
+    description: `Proyectos de ${SITE_NAME}. ${LEAD}`,
+    alternates: { canonical: '/proyectos' },
+    openGraph: { ...openGraph, url: '/proyectos' },
+  };
+}
 
 export default async function ProyectosPage({
   searchParams,
