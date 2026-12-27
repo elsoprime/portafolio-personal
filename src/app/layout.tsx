@@ -29,13 +29,15 @@ const fontMono = JetBrains_Mono({
 const DEFAULT_TITLE = `${SITE_NAME} · ${SITE_ROLE}`;
 
 // The share image is app/opengraph-image.jpg (D21); Twitter falls back to it, so there is no twitter-image file.
+// A page's own `openGraph` object replaces this one (type, locale, site name and the share image included), so pages that set their
+// `og:url` build it from the parent's with generateMetadata.
 // Open Graph and Twitter titles and descriptions are left out: Next fills them from each page's own title and description.
 export const metadata: Metadata = {
   metadataBase: new URL(env.NEXT_PUBLIC_SITE_URL),
   title: { default: DEFAULT_TITLE, template: `%s · ${SITE_NAME}` },
   description: SITE_DESCRIPTION,
   alternates: { canonical: '/' },
-  openGraph: { type: 'website', locale: 'es_CL', siteName: SITE_NAME },
+  openGraph: { type: 'website', locale: 'es_CL', siteName: SITE_NAME, url: '/' },
   twitter: { card: 'summary_large_image' },
 };
 
