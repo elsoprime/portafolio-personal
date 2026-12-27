@@ -2,7 +2,7 @@ import Image from 'next/image';
 import { ProjectObjectArt } from '@/components/project-object-art';
 import type { ProjectObject } from '@/types/house';
 
-/** The project content shared by the house panel and the kitchen ficha: one markup, never duplicated (S1, S3). */
+/** The project content shown by the house panel when opened from the console. */
 
 export function ProjectLinks({ project }: { project: ProjectObject }) {
   if (!project.github && !project.live) return null;
@@ -22,7 +22,7 @@ export function ProjectLinks({ project }: { project: ProjectObject }) {
   );
 }
 
-/** The project opened inside its object: the real screenshot when there is one (D2), else the illustrative layout, labelled. `onBack` adds the panel's "back to the objects" button. */
+/** The project detail uses a real screenshot when available, otherwise a labelled illustration. `onBack` returns to the myths panel. */
 export function ProjectDetail({ project, onBack }: { project: ProjectObject; onBack?: () => void }) {
   return (
     <>
@@ -54,7 +54,7 @@ export function ProjectDetail({ project, onBack }: { project: ProjectObject; onB
       {onBack ? (
         <p className='hp-links'>
           <button className='pill' type='button' onClick={onBack}>
-            ← Volver a los objetos
+            ← Volver a Mitos de Chiloé
           </button>
         </p>
       ) : null}

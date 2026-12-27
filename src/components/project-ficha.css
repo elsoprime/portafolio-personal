@@ -10,7 +10,8 @@
 .ficha-grid { display: grid; grid-template-columns: minmax(220px, 38%) 1fr; gap: 8px 22px; min-height: 0; padding: 0 22px 22px; flex: 1; }
 .ficha-body { min-height: 0; overflow: auto; padding-right: 6px; }
 .ficha-body:focus-visible { outline: 3px solid #fff4ae; outline-offset: 2px; border-radius: 8px; }
-.ficha-body p { color: #decab5; line-height: 1.6; }
+.ficha-body p { color: #decab5; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ficha-body .ficha-myth + .ficha-myth { margin-top: 20px; }
 
 /* S6–S7 — the figure side: the carving and its mythological description, set apart from the project beside it. */
 .ficha-carving { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: auto; padding-right: 18px; border-right: 1px solid #92603866; }

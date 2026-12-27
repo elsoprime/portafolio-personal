@@ -19,7 +19,9 @@ test.describe('the kitchen does not freeze the page (production)', () => {
         observer.disconnect();
       }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-ready'] });
     });
-    await page.goto('/cocina');
+    // Use the live Strapi server, not the intentionally disconnected error-page server.
+    const livePort = Number(process.env.E2E_PROD_PORT ?? '3300') + 1;
+    await page.goto(`http://127.0.0.1:${livePort}/cocina`);
     await expect(page.getByRole('heading', { level: 1, name: /La cocina/ })).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('.kroom[data-ready]')).toBeAttached({ timeout: 60_000 });
     await page.waitForTimeout(2500);

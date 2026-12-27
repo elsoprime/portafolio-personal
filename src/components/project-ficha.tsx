@@ -1,13 +1,10 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { ProjectDetail } from '@/components/project-ficha-detail';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { REST_RELIEF, nextTapPose, reliefFromPointer, type Relief } from '@/lib/kitchen-relief';
 import { CARVING_ILLUSTRATIONS, ILLUSTRATION_RATIO } from '@/lib/carving-illustrations';
-import { CARVING_MYTHS, CARVING_NAMES } from '@/lib/carving-myths';
-import type { Carving } from '@/types/content';
-import type { ProjectObject } from '@/types/house';
+import type { Carving, Mito } from '@/types/content';
 import './project-ficha.css';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -63,29 +60,26 @@ function CarvingRelief({ carving, title }: { carving: Carving; title: string }) 
 
   return (
     <div className='ficha-stage' ref={stageRef} data-reduced={reduced ? 'true' : 'false'}>
-      <button className='ficha-figure' type='button' onPointerMove={follow} onPointerLeave={rest} onClick={tilt} aria-label={`Inclinar la ilustración de ${CARVING_NAMES[carving]}: ${title}`} aria-describedby={MYTH_ID}>
+      <button className='ficha-figure' type='button' onPointerMove={follow} onPointerLeave={rest} onClick={tilt} aria-label={`Inclinar la ilustración de ${title}`} aria-describedby={MYTH_ID}>
         {/* The shadow uses the same image as the figure, darkened on its own layer. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className='ficha-shadow' src={CARVING_ILLUSTRATIONS[carving]} alt='' width={ILLUSTRATION_RATIO.width} height={ILLUSTRATION_RATIO.height} draggable={false} aria-hidden='true' />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className='ficha-sprite' src={CARVING_ILLUSTRATIONS[carving]} alt={`Ilustración de ${CARVING_NAMES[carving]}`} width={ILLUSTRATION_RATIO.width} height={ILLUSTRATION_RATIO.height} draggable={false} />
+        <img className='ficha-sprite' src={CARVING_ILLUSTRATIONS[carving]} alt={`Ilustración de ${title}`} width={ILLUSTRATION_RATIO.width} height={ILLUSTRATION_RATIO.height} draggable={false} />
       </button>
     </div>
   );
 }
 
-/**
- * The ficha of a talla: a modal dialog (labelled by the project title, focus on it at open, Esc closes, Tab trapped,
- * `onClose` returns the focus to the talla that opened it) with the carving in relief and its mythological description
- * (S6–S7) on one side, and the project's own content (`ProjectDetail`, the same markup as the house panel) on the other.
- */
-export function ProjectFicha({ project, carving, onClose }: { project: ProjectObject; carving: Carving; onClose: () => void }) {
+/** A named myth dialog with its figure in relief and the published text. */
+export function ProjectFicha({ myth, onClose }: { myth: Mito; onClose: () => void }) {
+  const carving = myth.figura;
   const rootRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
-  }, [project.slug]);
+  }, [myth.figura]);
 
   // Esc closes the ficha wherever the focus is, also when it has left the dialog.
   useEffect(() => {
@@ -126,12 +120,12 @@ export function ProjectFicha({ project, carving, onClose }: { project: ProjectOb
 
   return (
     <div className='ficha-backdrop' onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <aside className='ficha' ref={rootRef} role='dialog' aria-modal='true' aria-labelledby='ficha-title' data-project={project.slug} data-carving={carving} onKeyDown={onKeyDown}>
+      <aside className='ficha' ref={rootRef} role='dialog' aria-modal='true' aria-labelledby='ficha-title' data-carving={carving} onKeyDown={onKeyDown}>
         <div className='ficha-head'>
           <div>
-            <p className='eyebrow'>{`Cocina · ${CARVING_NAMES[carving]}`}</p>
+            <p className='eyebrow'>Cocina · Mitos de Chiloé</p>
             <h2 id='ficha-title' tabIndex={-1} ref={headingRef}>
-              {project.title}
+              {myth.nombre}
             </h2>
           </div>
           <button className='pill' type='button' onClick={onClose}>
@@ -140,14 +134,17 @@ export function ProjectFicha({ project, carving, onClose }: { project: ProjectOb
         </div>
         <div className='ficha-grid'>
           <div className='ficha-carving'>
-            <CarvingRelief carving={carving} title={project.title} />
-            <section className='ficha-myth' aria-labelledby='ficha-myth-title'>
-              <h3 id='ficha-myth-title'>{`Figura mitológica · ${CARVING_NAMES[carving]}`}</h3>
-              <p id={MYTH_ID}>{CARVING_MYTHS[carving]}</p>
-            </section>
+            <CarvingRelief carving={carving} title={myth.nombre} />
           </div>
-          <div className='ficha-body' tabIndex={0} role='region' aria-label={`Contenido de ${project.title}`}>
-            <ProjectDetail project={project} />
+          <div className='ficha-body' tabIndex={0} role='region' aria-label={`Contenido de ${myth.nombre}`}>
+            <section className='ficha-myth' aria-labelledby='ficha-origin-title'>
+              <h3 id='ficha-origin-title'>Origen</h3>
+              <p id={MYTH_ID}>{myth.origen}</p>
+            </section>
+            <section className='ficha-myth' aria-labelledby='ficha-impact-title'>
+              <h3 id='ficha-impact-title'>Impacto en la cultura chilota</h3>
+              <p>{myth.impacto}</p>
+            </section>
           </div>
         </div>
       </aside>

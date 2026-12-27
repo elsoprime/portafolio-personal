@@ -10,7 +10,7 @@ test.setTimeout(120_000);
  * covers the Hero's house labels.
  */
 
-const redHouse = (page: Page) => page.locator('#hero .labels').getByRole('button', { name: /Proyectos/ });
+const redHouse = (page: Page) => page.locator('#hero .labels').getByRole('button', { name: /Mitos de Chiloé/ });
 const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 
 /** The page stays at the top: smooth scrolling toward the footer (the S1 fault) would move it within this window. */

@@ -15,8 +15,6 @@ const make = (patch: Partial<Project> & { id: number }): Project => ({
   featured: false,
   order: 0,
   artifact: null,
-  carving: null,
-  onShelf: false,
   description: undefined,
   github: undefined,
   live: undefined,
@@ -75,12 +73,10 @@ describe('projectObjects', () => {
     expect(input).toEqual(copy);
   });
 
-  it('carries the optional carving and the shelf flag through, defaulting to no carving and off the shelf', () => {
-    const objects = projectObjects([make({ id: 1, carving: 'trauco', onShelf: true }), make({ id: 2 })]);
-    expect(objects.map((object) => [object.carving, object.onShelf])).toEqual([
-      ['trauco', true],
-      [null, false],
-    ]);
+  it('does not attach kitchen shelf assignments to project objects', () => {
+    const [object] = projectObjects([make({ id: 1 })]);
+    expect(object).not.toHaveProperty('carving');
+    expect(object).not.toHaveProperty('onShelf');
   });
 
   it('keeps the real screenshot when there is one (D2) and the description for the detail', () => {

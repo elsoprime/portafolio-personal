@@ -1,5 +1,4 @@
 import type { HouseIndex } from '@/types/hero';
-import type { Carving } from './content';
 
 /** View models of the house panel and the console, built on the server from the Strapi content (`src/lib/house-panels.ts`). Plain data, safe to send to the client. */
 
@@ -23,10 +22,6 @@ export type ProjectObject = {
   previewUrl: string | undefined;
   kind: ObjectKind;
   objectName: string;
-  /** Optional mythological carving of the cocina repisa (S3): Strapi's `carving`, null when not assigned; separate from `kind`. */
-  carving: Carving | null;
-  /** Editorial exhibition on the cocina shelf (S3): Strapi's `onShelf`, false by default; separate from `kind` and `featured`. */
-  onShelf: boolean;
 };
 
 export type PanelPhoto = { id: number; title: string; place?: string; alt: string; imageUrl: string };
@@ -47,7 +42,7 @@ type PanelBase = {
 };
 
 export type HousePanel =
-  | (PanelBase & { kind: 'projects'; projects: ProjectObject[]; empty: string })
+  | (PanelBase & { kind: 'projects'; projects: ProjectObject[]; myths: string[] })
   | (PanelBase & { kind: 'about'; about: string | undefined; trajectory: TrajectoryItem[]; hobbies: string[] })
   | (PanelBase & { kind: 'gallery'; photos: PanelPhoto[]; empty: string })
   | (PanelBase & { kind: 'contact'; github: { label: string; href: string } | undefined });

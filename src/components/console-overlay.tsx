@@ -18,7 +18,7 @@ import type { HousePanel } from '@/types/house';
 type LogLine = { id: number; text: string; tone: LineTone | 'cmd' };
 
 const PROMPT = 'esteban@ancud:~$';
-const CHIPS = ['help', 'cd proyectos', 'clima', 'ubicacion', 'mitos'] as const;
+const CHIPS = ['help', 'cd cocina', 'clima', 'ubicacion', 'mitos'] as const;
 const MAX_LINES = 300;
 
 type LiveState = Pick<ConsoleContext, 'weather' | 'night' | 'ancudClock' | 'visitorTime'>;

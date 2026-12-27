@@ -39,7 +39,9 @@
 .kcaleuche-shadow { position: absolute; left: -3%; right: -3%; bottom: -4%; height: 13%; background: radial-gradient(ellipse at 50% 50%, #1a0c05d0 0%, #1a0c0580 45%, transparent 72%); }
 
 /* A carving of the bookcase: a real button laid on the left wall, in % of the face; the sprite is its background. */
-.kitchen-hotspot { position: absolute; translate: 0 0; pointer-events: auto; padding: 0; border: 0; background-color: transparent; background-repeat: no-repeat; background-size: 100% 100%; cursor: pointer; filter: drop-shadow(2px 3px 2px #1b100a99); transition: filter .25s ease; }
+.kitchen-hotspot, .kitchen-carving { position: absolute; translate: 0 0; padding: 0; border: 0; background-color: transparent; background-repeat: no-repeat; background-size: 100% 100%; filter: drop-shadow(2px 3px 2px #1b100a99); }
+.kitchen-hotspot { pointer-events: auto; cursor: pointer; transition: filter .25s ease; }
+.kitchen-carving { pointer-events: none; }
 .kitchen-hotspot:hover, .kitchen-hotspot:focus-visible, .kitchen-hotspot.is-selected { filter: drop-shadow(0 0 7px #ffb050b3) brightness(1.1); }
 .kitchen-hotspot:focus-visible { outline: 3px solid #fff4ae; outline-offset: 4px; border-radius: 12px; }
 

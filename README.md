@@ -54,7 +54,7 @@ Parsed with Zod in `src/lib/env.ts`; an invalid value throws when the module loa
 | `npm run typecheck` | `tsc --noEmit` | — |
 | `npm test` | Vitest unit tests (`src/**/*.test.ts`) | — |
 | `npm run test:e2e` | Playwright + axe, desktop 1440 px and mobile 390 px | Edge; Strapi with published content for the content tests |
-| `npm run test:e2e:prod` | Builds, then serves the build (`next start` on http://127.0.0.1:3300) with `STRAPI_URL` pointing at a closed port and checks the error page on `/proyectos` (`e2e/error-page.spec.ts`) and that the kitchen has no long task once it appears (`e2e/kitchen-long-task.spec.ts`); both are left out of `test:e2e` and the CI. `E2E_PROD_PORT` moves the port | Edge; Strapi running for the build; port 3300 free |
+| `npm run test:e2e:prod` | Builds, then serves the build (`next start` on http://127.0.0.1:3300) with `STRAPI_URL` pointing at a closed port to check the error page on `/proyectos`. A second server on the next port uses live Strapi to check the kitchen for long tasks and the home page clock. `E2E_PROD_PORT` moves the port pair | Edge; Strapi running for build and tests; ports 3300 and 3301 free |
 | `npm run kitchen:assets` | Rebuilds the kitchen walls, window view, frame photos and Caleuche in `public/interior/cocina/` and the manifest `src/lib/kitchen-walls.ts` from the masters in `portafolio-recursos/Imagenes/cocina/` (`paredes/`, `marcos/`, `caleuche/`) | The masters folder: first argument, `KITCHEN_SOURCE_DIR`, or the default in the script |
 | `npm run hero:assets` | Rebuilds the hero images in `public/hero/marea/` and the manifest `src/lib/hero-assets.ts` from `scripts/marea/source/` | Edge (bakes tarde/night with WebGL2; `MAREA_BROWSER` picks another Playwright channel) |
 
@@ -79,9 +79,11 @@ e2e/            Playwright specs
 ## Content notes
 
 - Strapi responses are cached for 60 s (`revalidate: 60` in `src/lib/strapi.ts`); the Open-Meteo weather for 15 min.
-- Kitchen shelf (`/cocina`): set `carving` and `onShelf` on a project in Strapi. The shelf has three places, Trauco,
-  Pincoya and Camahueto (left to right); a carving claimed twice stays with the first project. `onShelf: false` keeps
-  the assignment without showing it.
+- Kitchen shelf (`/cocina`): publish a `Mito` in Strapi with `figura` (`pincoya`, `camahueto` or `trauco`), `nombre`,
+  `origen` and `impacto`. The frontend reads `GET /api/mitos`. The three figures stay on shelves 2–4 in that order;
+  only published entries open a dialog. Projects remain on the home page and `/proyectos`.
+- The red house is «Mitos de Chiloé». In the console, `cd cocina` and its alias `cd proyectos` enter the kitchen;
+  `abrir <proyecto>` still opens a project.
 - The hero illustration is credited in the site as generated with AI and edited by Esteban Leonardo; the weather
   credits Open-Meteo (CC BY 4.0).
 

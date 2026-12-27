@@ -7,7 +7,7 @@ test.setTimeout(120_000);
 // On a phone the open clock would lie over the houses (D-T7, a transient overlay): `sceneQuery` opens the hero with it folded there.
 
 const HOUSES = [
-  { index: 0, title: 'Proyectos', anchor: 'proyectos' },
+  { index: 0, title: 'Mitos de Chiloé', anchor: 'proyectos' },
   { index: 1, title: 'Sobre mí', anchor: 'sobre-mi' },
   { index: 2, title: 'Galería', anchor: /^(fotos|sobre-mi)$/ },
   { index: 3, title: 'Contacto', anchor: 'contacto' },
@@ -17,11 +17,11 @@ const label = (page: Page, title: string) => page.locator('#hero .labels').getBy
 
 /**
  * Click the label and wait for the dialog (the zoom runs first, then the panel opens). The red house's label no longer
- * opens a panel (it navigates to /cocina, see project-kitchen.spec.ts): its Proyectos panel, which keeps the whole
- * catalogue, is reached from the next house with "Casa anterior".
+ * opens a panel (it navigates to /cocina, see project-kitchen.spec.ts): its myths panel is reached from the next
+ * house with "Casa anterior".
  */
 async function enter(page: Page, title: string) {
-  const via = title === 'Proyectos' ? 'Sobre mí' : title;
+  const via = title === 'Mitos de Chiloé' ? 'Sobre mí' : title;
   await label(page, via).click();
   // Generous: in the dev server the lazy panel chunk may still be compiling the first time.
   await expect(page.getByRole('dialog', { name: via })).toBeVisible({ timeout: 30_000 });
@@ -67,7 +67,7 @@ test.describe('house panel', () => {
 
   test('previous and next house move around the four houses', async ({ page }) => {
     await openHero(page, sceneQuery(page));
-    const dialog = await enter(page, 'Proyectos');
+    const dialog = await enter(page, 'Mitos de Chiloé');
     await expect(page.locator('#hero')).toHaveAttribute('data-house', '0');
     await dialog.getByRole('button', { name: /Casa siguiente/ }).click();
     await expect(page.getByRole('dialog', { name: 'Sobre mí' })).toBeVisible();
@@ -77,10 +77,18 @@ test.describe('house panel', () => {
     await page.getByRole('button', { name: /Casa anterior/ }).click();
     await expect(page.getByRole('dialog', { name: 'Contacto' })).toBeVisible();
     await page.getByRole('button', { name: /Casa siguiente/ }).click();
-    await expect(page.getByRole('dialog', { name: 'Proyectos' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Mitos de Chiloé' })).toBeVisible();
     // Back out: the focus goes back to the label that first opened the house.
     await page.keyboard.press('Escape');
     await expect(label(page, 'Sobre mí')).toBeFocused();
+  });
+
+  test('the myths panel enters the kitchen from house navigation', async ({ page }) => {
+    await openHero(page, sceneQuery(page));
+    const dialog = await enter(page, 'Mitos de Chiloé');
+    await expect(dialog.locator('.object-card')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Entrar a la cocina' }).click();
+    await expect(page).toHaveURL(/\/cocina$/, { timeout: 30_000 });
   });
 
   test('?casa=3 opens Galería on load; an invalid value is ignored', async ({ page }) => {
@@ -93,13 +101,23 @@ test.describe('house panel', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('the content is the published content: projects, about, photos or the empty state, GitHub only', async ({ page }) => {
+  test('the content is the published content: myths, about, photos or the empty state, GitHub only', async ({ page }) => {
+    const response = await page.request.get(`${process.env.STRAPI_URL ?? 'http://localhost:1337'}/api/mitos`);
+    expect(response.ok()).toBe(true);
+    const payload: unknown = await response.json();
+    if (!payload || typeof payload !== 'object' || !('data' in payload) || !Array.isArray(payload.data)) throw new Error('Invalid myth collection');
+    const names = payload.data.map((row: unknown) => {
+      if (!row || typeof row !== 'object' || !('nombre' in row) || typeof row.nombre !== 'string') throw new Error('Invalid myth row');
+      return row.nombre;
+    });
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('data-hero-tone', /.+/);
     const photos = await page.locator('#fotos .shot').count();
 
-    const projects = await enter(page, 'Proyectos');
-    await expect(projects.locator('.object-card').first()).toContainText(/\S/);
+    const projects = await enter(page, 'Mitos de Chiloé');
+    await expect(projects.locator('.object-card')).toHaveCount(0);
+    await expect(projects.locator('ul[aria-label="Mitos publicados"] li')).toHaveText(names);
+    await expect(projects.getByRole('button', { name: 'Entrar a la cocina' })).toBeVisible();
     await projects.getByRole('button', { name: /Salir/ }).click();
 
     const about = await enter(page, 'Sobre mí');
@@ -120,11 +138,11 @@ test.describe('house panel', () => {
   test('"Ver sección completa" leaves the house and scrolls to the section', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHero(page, sceneQuery(page));
-    const dialog = await enter(page, 'Proyectos');
+    const dialog = await enter(page, 'Sobre mí');
     await dialog.getByRole('link', { name: /Ver sección completa/ }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page).toHaveURL(/#proyectos$/);
-    await expect.poll(async () => (await page.locator('#proyectos').boundingBox())?.y ?? 9999).toBeLessThan(400);
+    await expect(page).toHaveURL(/#sobre-mi$/);
+    await expect.poll(async () => (await page.locator('#sobre-mi').boundingBox())?.y ?? 9999).toBeLessThan(400);
   });
 
   test('a navbar link still scrolls to its section and closes the panel', async ({ page }) => {
@@ -194,7 +212,7 @@ test.describe('house panel', () => {
   test('on a phone the panel is a bottom sheet and the HUD is hidden', async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile');
     await openHero(page, sceneQuery(page));
-    const dialog = await enter(page, 'Proyectos');
+    const dialog = await enter(page, 'Mitos de Chiloé');
     await expect(hud(page)).toBeHidden();
     const view = page.viewportSize();
     if (!view) return;

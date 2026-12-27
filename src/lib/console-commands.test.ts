@@ -3,7 +3,7 @@ import { COMMAND_NAMES, WELCOME, completeInput, findProjects, runCommand, type C
 
 const CONTEXT: ConsoleContext = {
   houses: [
-    { index: 0, id: 'proyectos', title: 'Proyectos', casa: 'casa roja', summary: ['• Prototipo SaaS multi-tenant [Prototipo] · libro de registros', '• Este portafolio [En construcción] · muelle en una botella'] },
+    { index: 0, id: 'proyectos', title: 'Mitos de Chiloé', casa: 'casa roja', summary: ['• Trauco', '• Pincoya'] },
     { index: 1, id: 'sobre-mi', title: 'Sobre mí', casa: 'casa amarilla', summary: ['Soy Esteban Leonardo, desarrollador full stack.', 'Hobbies: fotografía · videojuegos'] },
     { index: 2, id: 'galeria', title: 'Galería', casa: 'casa turquesa', summary: ['Aún no hay fotos publicadas.'] },
     { index: 3, id: 'contacto', title: 'Contacto', casa: 'casa verde', summary: ['GitHub: github.com/elsoprime'] },
@@ -23,6 +23,15 @@ const texts = (input: string, context: ConsoleContext = CONTEXT) => runCommand(i
 const effects = (input: string, context: ConsoleContext = CONTEXT) => runCommand(input, context).effects;
 
 describe('runCommand', () => {
+  it('offers cocina and keeps proyectos as an alias for the red house', () => {
+    expect(texts('help').join('\n')).toContain('cd cocina');
+    expect(texts('ls').join('\n')).toContain('cocina');
+    expect(effects('cd cocina')).toEqual([{ kind: 'enter-house', index: 0 }]);
+    expect(effects('cd proyectos')).toEqual([{ kind: 'enter-house', index: 0 }]);
+    expect(effects('cd 1')).toEqual([{ kind: 'enter-house', index: 0 }]);
+    expect(effects('abrir saas')).toEqual([{ kind: 'open-project', slug: 'prototipo-saas-multi-tenant' }]);
+  });
+
   it('prints nothing for an empty line', () => {
     expect(runCommand('   ', CONTEXT)).toEqual({ lines: [], effects: [] });
   });
@@ -38,7 +47,7 @@ describe('runCommand', () => {
 
   it('ls lists the four houses, numbered, with their colour', () => {
     expect(texts('ls')).toEqual([
-      'drwxr-xr-x  01-proyectos/'.padEnd(32) + 'casa roja',
+      'drwxr-xr-x  01-cocina/'.padEnd(32) + 'casa roja',
       'drwxr-xr-x  02-sobre-mi/'.padEnd(32) + 'casa amarilla',
       'drwxr-xr-x  03-galeria/'.padEnd(32) + 'casa turquesa',
       'drwxr-xr-x  04-contacto/'.padEnd(32) + 'casa verde',
@@ -174,6 +183,11 @@ describe('findProjects', () => {
 });
 
 describe('completeInput (Tab)', () => {
+  it('suggests cocina while keeping the proyectos alias', () => {
+    expect(completeInput('cd coc', CONTEXT)).toEqual({ value: 'cd cocina', suggestions: [] });
+    expect(completeInput('cd pro', CONTEXT)).toEqual({ value: 'cd proyectos', suggestions: [] });
+  });
+
   it('completes a command with one match', () => {
     expect(completeInput('he', CONTEXT)).toEqual({ value: 'help ', suggestions: [] });
     expect(completeInput('ub', CONTEXT)).toEqual({ value: 'ubicacion ', suggestions: [] });
@@ -191,7 +205,7 @@ describe('completeInput (Tab)', () => {
     expect(completeInput('abrir sa', CONTEXT)).toEqual({ value: 'abrir prototipo-saas-multi-tenant', suggestions: [] });
   });
   it('lists the options when the argument is ambiguous or empty', () => {
-    expect(completeInput('cd ', CONTEXT).suggestions).toEqual(['proyectos', 'sobre-mi', 'galeria', 'contacto', '..']);
+    expect(completeInput('cd ', CONTEXT).suggestions).toEqual(['cocina', 'proyectos', 'sobre-mi', 'galeria', 'contacto', '..']);
     expect(completeInput('abrir e', CONTEXT).suggestions).toEqual(['selgesur-sitio-web-empresarial', 'este-portafolio']);
     expect(completeInput('cd ..', CONTEXT)).toEqual({ value: 'cd ..', suggestions: [] });
   });

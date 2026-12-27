@@ -49,6 +49,7 @@ const done = (lines: ConsoleLine[], effects: ConsoleEffect[] = []): ConsoleResul
 function findHouse(argument: string, houses: readonly ConsoleHouse[]): ConsoleHouse | undefined {
   const wanted = normalize(argument).replace(/\s+/g, '-');
   if (!wanted) return undefined;
+  if (wanted === 'cocina') return houses.find((house) => house.index === 0);
   const number = Number(wanted);
   if (Number.isInteger(number) && number >= 1 && number <= houses.length) return houses[number - 1];
   return houses.find((house) => house.id.startsWith(wanted) || normalize(house.title).replace(/\s+/g, '-').startsWith(wanted));
@@ -76,7 +77,7 @@ function help(context: ConsoleContext): ConsoleResult {
       line('Comandos:'),
       line('  help                  muestra esta ayuda', 'dim'),
       line('  ls                    lista las casas del muelle', 'dim'),
-      line(`  cd <casa>             entra a una casa (${context.houses.map((house) => house.id).join(', ')}); cd .. sale`, 'dim'),
+      line(`  cd <casa>             entra a una casa (${context.houses.map((house) => house.id).join(', ')}); cd cocina entra a la cocina; cd .. sale`, 'dim'),
       line(`  abrir <proyecto>      abre su objeto${slugs ? ` (${slugs})` : ''}`, 'dim'),
       line('  cat <casa>            muestra su contenido aquí', 'dim'),
       line('  clima                 clima real de Ancud y el de la escena', 'dim'),
@@ -88,7 +89,7 @@ function help(context: ConsoleContext): ConsoleResult {
 }
 
 function ls(context: ConsoleContext): ConsoleResult {
-  return done(context.houses.map((house) => line(`drwxr-xr-x  ${String(house.index + 1).padStart(2, '0')}-${house.id}/`.padEnd(32) + house.casa, 'dim')));
+  return done(context.houses.map((house) => line(`drwxr-xr-x  ${String(house.index + 1).padStart(2, '0')}-${house.index === 0 ? 'cocina' : house.id}/`.padEnd(32) + house.casa, 'dim')));
 }
 
 function cd(argument: string, context: ConsoleContext): ConsoleResult {
@@ -171,7 +172,7 @@ function optionsFor(command: string, context: ConsoleContext, prefix: string): s
   const wanted = normalize(prefix);
   switch (command) {
     case 'cd':
-      return [...context.houses.map((house) => house.id), '..'].filter((option) => option.startsWith(wanted));
+      return ['cocina', ...context.houses.map((house) => house.id), '..'].filter((option) => option.startsWith(wanted));
     case 'cat':
       return context.houses.map((house) => house.id).filter((option) => option.startsWith(wanted));
     case 'abrir':

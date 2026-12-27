@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { KitchenBox, inFace } from '@/components/kitchen-box';
-import { CARVING_NAMES } from '@/lib/carving-myths';
 import {
   CAMERA_START,
   destinationsFor,
@@ -21,8 +20,7 @@ import {
   type KitchenZone,
 } from '@/lib/kitchen-camera';
 import { CARVING_ORDER, carvingBox, doorBox, faceFallback } from '@/lib/kitchen-pictures';
-import type { Carving } from '@/types/content';
-import type { ProjectObject } from '@/types/house';
+import type { Carving, Mito } from '@/types/content';
 import './kitchen-room.css';
 
 /**
@@ -39,25 +37,26 @@ import './kitchen-room.css';
 /** Gives up waiting for the front to decode (a broken image must not keep the room hidden). */
 const READY_FAILSAFE_MS = 10_000;
 
-function CarvingButton({ project, carving, selected, onSelect, onFocus }: { project: ProjectObject; carving: Carving; selected: boolean; onSelect: (project: ProjectObject, opener: HTMLButtonElement) => void; onFocus: () => void }) {
+function CarvingSprite({ myth, carving, selected, onSelect, onFocus }: { myth: Mito | undefined; carving: Carving; selected: boolean; onSelect: (myth: Mito, opener: HTMLButtonElement) => void; onFocus: () => void }) {
+  const style = { ...inFace(carvingBox(carving)), backgroundImage: `url(/interior/${carving}.webp)` };
+  if (!myth) return <span className='kitchen-carving' style={style} data-carving={carving} aria-hidden='true' />;
   return (
     <button
       className={`kitchen-hotspot${selected ? ' is-selected' : ''}`}
       type='button'
-      style={{ ...inFace(carvingBox(carving)), backgroundImage: `url(/interior/${carving}.webp)` }}
+      style={style}
       data-carving={carving}
-      data-slug={project.slug}
-      onClick={(event) => onSelect(project, event.currentTarget)}
+      onClick={(event) => onSelect(myth, event.currentTarget)}
       onFocus={onFocus}
       aria-haspopup='dialog'
       aria-expanded={selected}
     >
-      <span className='sr-only'>{`${CARVING_NAMES[carving]}: ${project.title}`}</span>
+      <span className='sr-only'>{myth.nombre}</span>
     </button>
   );
 }
 
-export function KitchenRoom({ shelf, selectedSlug, onSelect, onLeave }: { shelf: readonly ProjectObject[]; selectedSlug: string | null; onSelect: (project: ProjectObject, opener: HTMLButtonElement) => void; onLeave: () => void }) {
+export function KitchenRoom({ myths, selectedFigure, onSelect, onLeave }: { myths: readonly Mito[]; selectedFigure: Carving | null; onSelect: (myth: Mito, opener: HTMLButtonElement) => void; onLeave: () => void }) {
   const roomRef = useRef<HTMLDivElement>(null);
   const eyeRef = useRef<HTMLDivElement>(null);
   const cameraRef = useRef<HTMLDivElement>(null);
@@ -65,7 +64,8 @@ export function KitchenRoom({ shelf, selectedSlug, onSelect, onLeave }: { shelf:
   const focal = useRef(700);
   const flight = useRef(0);
   const zoneRef = useRef<KitchenZone>('center');
-  const drag = useRef<{ x: number; y: number; id: number } | null>(null);
+  const drag = useRef<{ x: number; y: number; id: number; carving: boolean; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
   const frontImage = useRef<HTMLImageElement>(null);
   const windowImage = useRef<HTMLImageElement>(null);
   const [ready, setReady] = useState(false);
@@ -169,17 +169,29 @@ export function KitchenRoom({ shelf, selectedSlug, onSelect, onLeave }: { shelf:
   }, [ready]);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>): void => {
-    if (event.target instanceof Element && event.target.closest('button, a')) return;
+    suppressClick.current = false;
+    const target = event.target instanceof Element ? event.target : null;
+    const carving = target?.closest('.kitchen-hotspot') !== null && target !== null;
+    if (!carving && target?.closest('button, a')) return;
     halt();
-    event.currentTarget.focus({ preventScroll: true });
-    event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    if (!carving) {
+      event.currentTarget.focus({ preventScroll: true });
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    drag.current = { x: event.clientX, y: event.clientY, id: event.pointerId, carving, moved: false };
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>): void => {
     const start = drag.current;
     if (!start || start.id !== event.pointerId) return;
-    const [yaw, pitch] = dragTurn(event.clientX - start.x, event.clientY - start.y, event.currentTarget.clientWidth);
-    drag.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (start.carving && !start.moved) {
+      if (Math.hypot(dx, dy) < 6) return;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      suppressClick.current = true;
+    }
+    const [yaw, pitch] = dragTurn(dx, dy, event.currentTarget.clientWidth);
+    drag.current = { ...start, x: event.clientX, y: event.clientY, moved: true };
     turn(yaw, pitch);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
@@ -195,8 +207,6 @@ export function KitchenRoom({ shelf, selectedSlug, onSelect, onLeave }: { shelf:
   };
 
   const [toLeft, toRight] = destinationsFor(zone);
-  // The carvings in the order they stand on the bookcase, top to bottom: the focus walks them that way.
-  const carvings = shelf.flatMap((project) => (project.carving === null ? [] : [{ project, carving: project.carving }])).sort((a, b) => CARVING_ORDER.indexOf(a.carving) - CARVING_ORDER.indexOf(b.carving));
 
   return (
     <div className='kroom-stage' onKeyDown={onKeyDown} onKeyDownCapture={(event) => (event.key === 'Escape' ? halt() : undefined)}>
@@ -210,6 +220,13 @@ export function KitchenRoom({ shelf, selectedSlug, onSelect, onLeave }: { shelf:
         style={{ backgroundImage: `url("${faceFallback('frente').blur}")` }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
+        onPointerUp={() => { drag.current = null; }}
+        onClickCapture={(event) => {
+          if (!suppressClick.current) return;
+          suppressClick.current = false;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
         onLostPointerCapture={() => {
           drag.current = null;
         }}
@@ -219,12 +236,12 @@ export function KitchenRoom({ shelf, selectedSlug, onSelect, onLeave }: { shelf:
             <KitchenBox
               frontImage={frontImage}
               windowImage={windowImage}
-              left={carvings.map(({ project, carving }) => (
-                <CarvingButton
-                  key={project.slug}
-                  project={project}
+              left={CARVING_ORDER.map((carving) => (
+                <CarvingSprite
+                  key={carving}
+                  myth={myths.find((myth) => myth.figura === carving)}
                   carving={carving}
-                  selected={selectedSlug === project.slug}
+                  selected={selectedFigure === carving}
                   onSelect={onSelect}
                   onFocus={() => {
                     // Reaching a carving with the keyboard brings the view to the bookcase.
