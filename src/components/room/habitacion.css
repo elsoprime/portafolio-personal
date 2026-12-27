@@ -26,8 +26,30 @@
   100% { opacity: 0; transform: translate(-8%, -85%) scale(1.15, 1.2); }
 }
 
+/* The vitrina de triunfos (T2): the glass of the two doors, and each object a button standing on its shelf (the carvings' glow and focus ring
+   come from .kitchen-hotspot). A soft shadow sits it on the glass. */
+.room-trophy { filter: drop-shadow(1px 4px 3px #1b0a0599); }
+.room-trophy picture, .room-trophy img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+/* Hovering or focusing an object, a quiet shine crosses the glass once (direction A); on leaving it fades, then goes back. Over the objects: they are behind the glass. */
+.room-vitrina-shine { position: absolute; overflow: hidden; pointer-events: none; }
+.room-vitrina-shine::before { content: ''; position: absolute; top: -10%; bottom: -10%; left: -45%; width: 32%;
+  background: linear-gradient(90deg, transparent, #fff7e21f 35%, #fff7e238 50%, #fff7e21f 65%, transparent);
+  transform: translateX(0) skewX(-16deg); opacity: 0; transition: opacity .35s ease, transform 0s linear .35s; }
+.room-trophy:hover ~ .room-vitrina-shine::before, .room-trophy:focus-visible ~ .room-vitrina-shine::before { transform: translateX(470%) skewX(-16deg); opacity: 1; transition: opacity .3s ease, transform 1.6s cubic-bezier(.35, .1, .25, 1); }
+
+/* The ficha of an object: the object large on the left, the project on the right; «Anterior / Siguiente» under it. */
+.vitrina-ficha-object { display: grid; place-items: center; }
+.vitrina-ficha-object picture { display: grid; place-items: center; width: 100%; }
+.vitrina-ficha-object img { display: block; width: min(300px, 100%); height: auto; max-height: 52vh; object-fit: contain; filter: drop-shadow(0 14px 18px #000a); }
+.vitrina-ficha-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #92603866; }
+@media (max-width: 700px) {
+  .vitrina-ficha-object img { width: auto; max-width: min(150px, 100%); max-height: 24vh; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .room-lamp-glow { transition: none; }
+  /* Quiet: the shine shows still on the glass, it does not cross it. */
+  .room-vitrina-shine::before, .room-trophy:hover ~ .room-vitrina-shine::before, .room-trophy:focus-visible ~ .room-vitrina-shine::before { transition: none; transform: translateX(240%) skewX(-16deg); }
   /* Quiet: one still, faint wisp. */
   .room-steam i { animation: none; opacity: 0; }
   .room-steam i:first-child { opacity: .22; transform: translateY(-20%) scale(.8, .9); }
