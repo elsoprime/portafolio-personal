@@ -339,11 +339,14 @@ test.describe('A · the page follows the scene hour (lámina v3, L25)', () => {
   }
 
   // L31 (owner): «Quita la luna no se ve real deja solo el sol», on both bands.
-  test('at 22:00 neither band shows a moon or stars, even with ?luna=llena, and the band sky code is never loaded', async ({ page }) => {
+  // 18:00, not 22:00: each band takes the hour of its slot in the walk (secciones-walk.ts), and the number of sections depends on the CMS
+  // (Trayectoria only with experiences). At 18:00 both bands fall at night with or without Trayectoria; at 22:00 banda2 is already morning
+  // without it (odd/tasks/bandas-noche-prueba.md).
+  test('at night neither band shows a moon or stars, even with ?luna=llena, and the band sky code is never loaded', async ({ page }) => {
     const requests: string[] = [];
     page.on('request', (request) => requests.push(request.url()));
-    await openHero(page, '?hora=22:00&clima=despejado&luna=llena');
-    await expect(centreTime(page)).toHaveText('22:00');
+    await openHero(page, '?hora=18:00&clima=despejado&luna=llena');
+    await expect(centreTime(page)).toHaveText('18:00');
     for (const id of ['banda1', 'banda2']) {
       const band = page.locator(`[data-banda="${id}"]`);
       await expect(band).toHaveAttribute('data-version', 'noche');
