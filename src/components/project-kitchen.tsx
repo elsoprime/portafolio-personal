@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Caleuche, Frames, inFace } from '@/components/kitchen-box';
 import { KitchenRoom } from '@/components/kitchen-room';
+import { KitchenLive } from './kitchen-live';
+import { useKitchenEnvironment } from './kitchen-environment';
 import { ProjectFicha } from '@/components/project-ficha';
 import { KITCHEN_LABELS } from '@/lib/kitchen-camera';
 import { KITCHEN_HOUSE, markHouseReturn } from '@/lib/kitchen-entry';
@@ -59,6 +61,7 @@ export function ProjectKitchen({ myths }: { myths: readonly Mito[] }) {
     delete document.documentElement.dataset.kitchenLeaving;
   }, []);
 
+  const environment = useKitchenEnvironment();
   const selected = myths.find((myth) => myth.figura === selectedFigure);
   const open = (myth: Mito, button: HTMLButtonElement): void => {
     opener.current = button;
@@ -86,7 +89,7 @@ export function ProjectKitchen({ myths }: { myths: readonly Mito[] }) {
   };
 
   return (
-    <section className='kitchen-scene' aria-labelledby='kitchen-title'>
+    <section className='kitchen-scene' aria-labelledby='kitchen-title' style={{ '--kitchen-shadow': 1 - (environment?.ambient ?? 1) } as React.CSSProperties}>
       <div className='kitchen-world' inert={selected !== undefined}>
         <KitchenRoom
           pictures={KITCHEN_PICTURES}
@@ -95,6 +98,7 @@ export function ProjectKitchen({ myths }: { myths: readonly Mito[] }) {
           door={doorBox()}
           onLeave={returnToPier}
           layers={{
+            frente: <KitchenLive environment={environment} />,
             izquierda: (
               <>
                 <Frames />
