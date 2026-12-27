@@ -19,6 +19,8 @@
 .kwall-flat::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #1a0d0670, transparent 5%, transparent 95%, #1a0d0670); }
 .kwindow { position: absolute; transform-style: flat; backface-visibility: hidden; }
 .kwindow picture, .kwindow img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* A room with a night view (the yellow room): it lies over the day one, at the opacity of the hour of Ancud (--night, set by the room), and fades as the hour turns. */
+.kwindow-night { opacity: var(--night, 0); transition: opacity 1.2s ease; }
 /* The wooden posts of the vertical edges: CSS only, a strip of grain with a lit and a shaded side. */
 .kpost { position: absolute; top: 0; height: 100%; backface-visibility: hidden; pointer-events: none;
   background: linear-gradient(90deg, #00000066, transparent 18%, #ffffff1a 45%, transparent 70%, #00000080),
@@ -75,5 +77,5 @@
   .kroom-turn { top: 54%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .kroom-turn, .kitchen-hotspot, .kitchen-door, .kroom-eye { transition: none; }
+  .kroom-turn, .kitchen-hotspot, .kitchen-door, .kroom-eye, .kwindow-night { transition: none; }
 }

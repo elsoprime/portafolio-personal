@@ -16,16 +16,17 @@ const HOUSES = [
 const label = (page: Page, title: string) => page.locator('#hero .labels').getByRole('button', { name: new RegExp(title) });
 
 /**
- * Click the label and wait for the dialog (the zoom runs first, then the panel opens). The red house's label no longer
- * opens a panel (it navigates to /cocina, see project-kitchen.spec.ts): its myths panel is reached from the next
- * house with "Casa anterior".
+ * Click the label and wait for the dialog (the zoom runs first, then the panel opens). The red and the yellow houses' labels no
+ * longer open a panel (they navigate to /cocina and /habitacion, see project-kitchen.spec.ts and habitacion.spec.ts): their panels
+ * are reached from Galería with "Casa anterior" (once for Sobre mí, twice for the myths).
  */
 async function enter(page: Page, title: string) {
-  const via = title === 'Mitos de Chiloé' ? 'Sobre mí' : title;
+  const back = title === 'Mitos de Chiloé' ? 2 : title === 'Sobre mí' ? 1 : 0;
+  const via = back > 0 ? 'Galería' : title;
   await label(page, via).click();
   // Generous: in the dev server the lazy panel chunk may still be compiling the first time.
   await expect(page.getByRole('dialog', { name: via })).toBeVisible({ timeout: 30_000 });
-  if (via !== title) await page.getByRole('button', { name: /Casa anterior/ }).click();
+  for (let step = 0; step < back; step++) await page.getByRole('button', { name: /Casa anterior/ }).click();
   const dialog = page.getByRole('dialog', { name: title });
   await expect(dialog).toBeVisible({ timeout: 30_000 });
   return dialog;
@@ -47,11 +48,11 @@ test.describe('house panel', () => {
 
   test('Esc closes the panel and the focus returns to the label that opened it', async ({ page }) => {
     await openHero(page, sceneQuery(page));
-    await enter(page, 'Sobre mí');
+    await enter(page, 'Galería');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.locator('#hero')).not.toHaveAttribute('data-house', /.*/);
-    await expect(label(page, 'Sobre mí')).toBeFocused();
+    await expect(label(page, 'Galería')).toBeFocused();
   });
 
   test('"Salir" closes it too, and the page scrolls again', async ({ page }) => {
@@ -80,7 +81,7 @@ test.describe('house panel', () => {
     await expect(page.getByRole('dialog', { name: 'Mitos de Chiloé' })).toBeVisible();
     // Back out: the focus goes back to the label that first opened the house.
     await page.keyboard.press('Escape');
-    await expect(label(page, 'Sobre mí')).toBeFocused();
+    await expect(label(page, 'Galería')).toBeFocused();
   });
 
   test('the myths panel enters the kitchen from house navigation', async ({ page }) => {
@@ -159,9 +160,9 @@ test.describe('house panel', () => {
     await page.keyboard.press('`');
     const input = page.getByRole('textbox', { name: /esteban@ancud/ });
     await expect(input).toBeFocused({ timeout: 30_000 });
-    await input.fill('cd sobre-mi');
+    await input.fill('cd galeria');
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Sobre mí' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('dialog', { name: 'Galería' })).toBeVisible({ timeout: 30_000 });
     await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: /Proyectos/ }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page).toHaveURL(/#proyectos$/);

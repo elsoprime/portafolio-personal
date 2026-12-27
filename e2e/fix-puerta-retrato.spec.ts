@@ -102,8 +102,9 @@ test.describe('T2 · the portrait never covers the house labels (mobile, reduced
       expect(hit, `label ${index} is the element under its own centre`).toBe(true);
       await labels.nth(index).click({ trial: true, timeout: 5_000 });
     }
+    // The yellow house now enters its room (habitación T1b, D-a): the click reaching the label is what this guards.
     await page.locator('#hero .labels').getByRole('button', { name: /Sobre mí/ }).click({ timeout: 5_000 });
-    await expect(page.getByRole('dialog', { name: 'Sobre mí' })).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/habitacion$/, { timeout: 30_000 });
   });
 });
 

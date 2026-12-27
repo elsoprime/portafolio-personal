@@ -20,11 +20,11 @@ test('robots.txt allows everything but the API and points at the sitemap', async
   expect(body).toMatch(new RegExp(`^Sitemap: ${SITE}/sitemap\\.xml$`, 'm'));
 });
 
-test('sitemap.xml lists the three public pages with absolute URLs', async ({ request }) => {
+test('sitemap.xml lists the four public pages with absolute URLs', async ({ request }) => {
   const response = await request.get('/sitemap.xml');
   expect(response.status()).toBe(200);
   const locs = [...(await response.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
-  expect(locs).toEqual([`${SITE}/`, `${SITE}/proyectos`, `${SITE}/cocina`]);
+  expect(locs).toEqual([`${SITE}/`, `${SITE}/proyectos`, `${SITE}/cocina`, `${SITE}/habitacion`]);
 });
 
 test('the home head has the title, description, canonical, Open Graph and Twitter card', async ({ page, baseURL }) => {
@@ -59,6 +59,7 @@ test('the share image is served as a 1200x630 JPEG', async ({ page, request }) =
 for (const [path, title] of [
   ['/proyectos', 'Proyectos · Esteban Leonardo'],
   ['/cocina', 'La cocina · Esteban Leonardo'],
+  ['/habitacion', 'La habitación · Esteban Leonardo'],
 ] as const) {
   test(`${path} has its own title, a description and a canonical without query`, async ({ page }) => {
     await page.goto(`${path}?category=website`);

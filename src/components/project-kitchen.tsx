@@ -2,11 +2,35 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { Caleuche, Frames, inFace } from '@/components/kitchen-box';
 import { KitchenRoom } from '@/components/kitchen-room';
 import { ProjectFicha } from '@/components/project-ficha';
-import { markKitchenReturn } from '@/lib/kitchen-entry';
-import type { Mito } from '@/types/content';
+import { KITCHEN_LABELS } from '@/lib/kitchen-camera';
+import { KITCHEN_HOUSE, markHouseReturn } from '@/lib/kitchen-entry';
+import { CARVING_ORDER, KITCHEN_PICTURES, carvingBox, doorBox } from '@/lib/kitchen-pictures';
+import type { Carving, Mito } from '@/types/content';
 import './project-kitchen.css';
+
+const KITCHEN_ARIA_LABEL = 'Cocina: arrastra para girar o usa las flechas del teclado. Inicio vuelve al frente.';
+
+/** A carving of the bookcase: a real button over the left wall when its myth is published (reaching it with the keyboard turns the view to the wall), decoration otherwise. */
+function CarvingSprite({ myth, carving, selected, onSelect }: { myth: Mito | undefined; carving: Carving; selected: boolean; onSelect: (myth: Mito, opener: HTMLButtonElement) => void }) {
+  const style = { ...inFace(carvingBox(carving)), backgroundImage: `url(/interior/${carving}.webp)` };
+  if (!myth) return <span className='kitchen-carving' style={style} data-carving={carving} aria-hidden='true' />;
+  return (
+    <button
+      className={`kitchen-hotspot${selected ? ' is-selected' : ''}`}
+      type='button'
+      style={style}
+      data-carving={carving}
+      onClick={(event) => onSelect(myth, event.currentTarget)}
+      aria-haspopup='dialog'
+      aria-expanded={selected}
+    >
+      <span className='sr-only'>{myth.nombre}</span>
+    </button>
+  );
+}
 
 /** The room always displays its carvings; only published myths open a ficha. */
 export function ProjectKitchen({ myths }: { myths: readonly Mito[] }) {
@@ -37,7 +61,7 @@ export function ProjectKitchen({ myths }: { myths: readonly Mito[] }) {
 
   const returnToPier = (): void => {
     try {
-      markKitchenReturn(window.sessionStorage);
+      markHouseReturn(window.sessionStorage, KITCHEN_HOUSE);
     } catch {
       // Storage blocked: the link still goes back, only the focus mark is lost.
     }
@@ -46,7 +70,24 @@ export function ProjectKitchen({ myths }: { myths: readonly Mito[] }) {
   return (
     <section className='kitchen-scene' aria-labelledby='kitchen-title'>
       <div className='kitchen-world' inert={selected !== undefined}>
-        <KitchenRoom myths={myths} selectedFigure={selected?.figura ?? null} onSelect={open} onLeave={returnToPier} />
+        <KitchenRoom
+          pictures={KITCHEN_PICTURES}
+          ariaLabel={KITCHEN_ARIA_LABEL}
+          labels={KITCHEN_LABELS}
+          door={doorBox()}
+          onLeave={returnToPier}
+          layers={{
+            izquierda: (
+              <>
+                <Frames />
+                <Caleuche />
+                {CARVING_ORDER.map((carving) => (
+                  <CarvingSprite key={carving} myth={myths.find((myth) => myth.figura === carving)} carving={carving} selected={selected?.figura === carving} onSelect={open} />
+                ))}
+              </>
+            ),
+          }}
+        />
         <div className='kitchen-overlay'>
           <h1 id='kitchen-title'>
             <small>MAREA / PALAFITO ROJO</small>

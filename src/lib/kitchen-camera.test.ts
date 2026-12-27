@@ -4,6 +4,7 @@ import {
   PITCH_MAX,
   PITCH_MIN,
   VIEW_AT,
+  ZONE_OF_WALL,
   clampCamera,
   destinationsFor,
   directionLabel,
@@ -180,5 +181,31 @@ describe('focalLength', () => {
   it('fits a 76° horizontal view in a wide room and the full height in a tall one', () => {
     expect(focalLength(1440, 900)).toBeCloseTo(1440 / (2 * Math.tan((38 * Math.PI) / 180)));
     expect(focalLength(390, 844)).toBeCloseTo(844 / 1.08);
+  });
+});
+
+describe('the words of another room (labels)', () => {
+  const labels = {
+    direction: { center: 'Frente · escritorio', left: 'Izquierda · cama', right: 'Derecha · libros', exit: 'Salida · vitrina' },
+    corner: 'Rincón',
+    turn: { left: 'Ver la cama', center: 'Volver al escritorio', right: 'Ver los libros', exit: 'Ver la vitrina' },
+  } as const;
+
+  it('names the walls and the corners with the room’s own words, at the same angles as the kitchen', () => {
+    expect(directionLabel(0, labels)).toBe('Frente · escritorio');
+    expect(directionLabel(-90, labels)).toBe('Izquierda · cama');
+    expect(directionLabel(90, labels)).toBe('Derecha · libros');
+    expect(directionLabel(-178, labels)).toBe('Salida · vitrina');
+    expect(directionLabel(45, labels)).toBe('Rincón');
+  });
+
+  it('labels the turn buttons with them; without labels the kitchen’s words stay', () => {
+    expect(zoneLabel('right', labels)).toBe('Ver los libros');
+    expect(zoneLabel('exit', labels)).toBe('Ver la vitrina');
+    expect(zoneLabel('exit')).toBe('Ver la puerta');
+  });
+
+  it('maps each wall of the box to the zone that faces it', () => {
+    expect(ZONE_OF_WALL).toEqual({ frente: 'center', izquierda: 'left', derecha: 'right', salida: 'exit' });
   });
 });

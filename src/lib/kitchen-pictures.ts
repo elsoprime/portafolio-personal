@@ -1,3 +1,4 @@
+import { WALL_SIZES, wallPictures, type PictureFormat } from '@/lib/room-pictures';
 import type { Carving } from '@/types/content';
 import {
   KITCHEN_BASE_PATH,
@@ -11,7 +12,6 @@ import {
   KITCHEN_FRAMES,
   KITCHEN_SHELVES,
   KITCHEN_WINDOW,
-  type KitchenFaceName,
   type KitchenRect,
   type KitchenVariant,
 } from '@/lib/kitchen-walls';
@@ -22,56 +22,30 @@ import {
  * the door), all in % of the face. Pure, so the paths and the placements are unit-tested; the components only render them.
  */
 
-export type PictureFormat = 'avif' | 'webp';
+export type { PictureFormat, TileFill } from '@/lib/room-pictures';
 
 /** Every wall is 16:9 (the masters are 5376 x 3024). */
 export const FACE_ASPECT = 16 / 9;
 
+/** The width a wall takes on the screen (see `WALL_SIZES`): the kitchen's box and camera are those of every room. */
+export const KITCHEN_SIZES = WALL_SIZES;
+
 /**
- * The width a wall takes on the screen, for the browser to pick a file. The room's focal length is the larger of width / 1.5626 and
- * height / 1.08 (`focalLength`), and a wall at the distance of half its width fills 2 × the focal length: 1.28 × the viewport width
- * in a wide room, 1.85 × its height in a tall one (a phone shows a quarter of the wall at a time). A bit above the viewport, as the
- * perspective magnifies the edges.
+ * The kitchen's walls, window view and tiles as pictures. The ceiling is the 2 x 2 mirrored plank gap, native 800 px wide in a 1600 px
+ * picture (sharp on a 2x screen); the floor, the boards of the walls' floor strip, two repeats across the room.
  */
-export const KITCHEN_SIZES = 'max(128vw, 185vh)';
+export const KITCHEN_PICTURES = wallPictures({
+  basePath: KITCHEN_BASE_PATH,
+  faces: KITCHEN_FACES,
+  window: { rect: KITCHEN_WINDOW.rect, day: KITCHEN_WINDOW.variants },
+  ceiling: KITCHEN_CEILING,
+  floor: { tileWidth: 840, variants: KITCHEN_FLOOR.variants },
+});
 
 const urlOf = (file: string): string => `${KITCHEN_BASE_PATH}${file}`;
 const setOf = (variants: readonly KitchenVariant[], format: PictureFormat): string => variants.map((variant) => `${urlOf(variant[format])} ${variant.width}w`).join(', ');
 
-export const faceSrcSet = (name: KitchenFaceName, format: PictureFormat): string => setOf(KITCHEN_FACES[name].variants, format);
-
-/** The `<img>` of a wall: the 1600 px WebP (browsers without `<picture>` support still get a wall), its intrinsic size and the blur painted until it decodes. */
-export function faceFallback(name: KitchenFaceName): { src: string; width: number; height: number; blur: string } {
-  const face = KITCHEN_FACES[name];
-  const variant = face.variants.find((candidate) => candidate.width === 1600) ?? face.variants[0];
-  if (!variant) throw new Error(`the manifest has no picture of the ${name} wall`);
-  return { src: urlOf(variant.webp), width: variant.width, height: variant.height, blur: face.blur };
-}
-
-export const windowSrcSet = (format: PictureFormat): string => setOf(KITCHEN_WINDOW.variants, format);
-/** The window view takes its share of the front wall. */
-export const windowSizes = (): string => `calc(${Number((KITCHEN_WINDOW.rect.w / 100).toFixed(3))} * ${KITCHEN_SIZES})`;
-export function windowFallback(): { src: string; width: number; height: number } {
-  const variant = KITCHEN_WINDOW.variants.find((candidate) => candidate.faceWidth === 1600) ?? KITCHEN_WINDOW.variants[0];
-  if (!variant) throw new Error('the manifest has no window view');
-  return { src: urlOf(variant.webp), width: variant.width, height: variant.height };
-}
-
-export type TileFill = { avif: string; webp: string; /** CSS width (room units) of one repeat of the tile. */ tileWidth: number };
-
-/** The ceiling: the 2 x 2 mirrored plank gap, native 800 px wide in a 1600 px picture (sharp on a 2x screen). */
-export function ceilingFill(): TileFill {
-  const variant = KITCHEN_CEILING.variants[0];
-  if (!variant) throw new Error('the manifest has no ceiling tile');
-  return { avif: urlOf(variant.avif), webp: urlOf(variant.webp), tileWidth: KITCHEN_CEILING.nativeWidth };
-}
-
-/** The floor: the boards of the walls' floor strip, two repeats across the room. */
-export function floorFill(): TileFill {
-  const variant = KITCHEN_FLOOR.variants[0];
-  if (!variant) throw new Error('the manifest has no floor tile');
-  return { avif: urlOf(variant.avif), webp: urlOf(variant.webp), tileWidth: 840 };
-}
+export const { faceSrcSet, faceFallback, windowSrcSet, windowSizes, windowFallback, ceilingFill, floorFill } = KITCHEN_PICTURES;
 
 /* ---- Layers on the walls (all in % of the face) ---- */
 

@@ -870,6 +870,13 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
 /* The red house's interior is the /cocina route: once the zoom has run, a dark curtain fades over the picture and the kitchen lifts it (cross-fade). */
 html::after { content: ''; position: fixed; inset: 0; z-index: 400; pointer-events: none; background: #110e10; opacity: 0; transition: opacity .3s ease; }
 html[data-kitchen-leaving]::after { opacity: 1; }
+/* The yellow house's interior is the /habitacion route (D-a, its own transition): instead of darkening, a warm amber veil opens from the lit window of
+   the house (--veil-x/--veil-y, set by HouseLayer where the zoom puts that window); the room then fades in from that glow ('habitacion-llegada') while
+   its desk lamp turns on. The same attribute as the kitchen's curtain, so whatever lifts one (the routes, the error page) lifts both. */
+html[data-kitchen-leaving^='habitacion']::after { background: radial-gradient(circle at var(--veil-x, 50%) var(--veil-y, 50%), #fff3d1 0%, #ffd58a 7%, #eea04a 24%, #b4632a 52%, #4a2410 100%); }
+html[data-kitchen-leaving='habitacion']::after { transition: none; animation: veil-open .32s cubic-bezier(.25, .7, .3, 1) both; }
+html[data-kitchen-leaving='habitacion-llegada']::after { opacity: 0; transition: opacity .45s ease-out; }
+@keyframes veil-open { from { clip-path: circle(0 at var(--veil-x, 50%) var(--veil-y, 50%)); opacity: .7; } to { clip-path: circle(150vmax at var(--veil-x, 50%) var(--veil-y, 50%)); opacity: 1; } }
 /* The page behind an open panel stays put (the gutter is kept so the picture does not shift). */
 html[data-house-open] { overflow: hidden; scrollbar-gutter: stable; }
 
