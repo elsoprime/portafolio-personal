@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { env } from './env';
 import {
   getExperiences,
+  getMyths,
   getPhotos,
   getProfile,
   getProjects,
@@ -75,6 +76,32 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+});
+
+describe('getMyths', () => {
+  const mito = { id: 1, documentId: 'doc', figura: 'trauco', nombre: 'Trauco', origen: 'Origen', impacto: 'Impacto', publishedAt: '2026-12-26T00:00:00.000Z' };
+
+  it('reads published myths and retains the 60-second revalidation', async () => {
+    asProduction();
+    respondWith({ data: [mito], meta: {} });
+    await expect(getMyths()).resolves.toEqual([mito]);
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(`${env.STRAPI_URL}/api/mitos`, expect.objectContaining({ next: { revalidate: 60 } }));
+  });
+
+  it('returns an empty collection without treating it as an error', async () => {
+    asProduction();
+    respondWith({ data: [], meta: {} });
+    await expect(getMyths()).resolves.toEqual([]);
+  });
+
+  it('throws on errors in production and returns empty in development', async () => {
+    respondWithStatus(500);
+    asProduction();
+    await expect(getMyths()).rejects.toThrow('Strapi responded 500 for /api/mitos');
+    asDevelopment();
+    await expect(getMyths()).resolves.toEqual([]);
+    expect(console.warn).toHaveBeenCalled();
+  });
 });
 
 describe('getProjects', () => {
@@ -166,29 +193,14 @@ describe('getProjects', () => {
     expect(console.warn).toHaveBeenCalled();
   });
 
-  it('normalizes carving and onShelf, defaulting to no carving and not on the shelf', async () => {
+  it('ignores retired shelf fields without changing the project', async () => {
     asProduction();
     const [row] = projectsFixture.data;
-    respondWith({
-      data: [
-        { ...row, carving: 'trauco', onShelf: true },
-        { ...row, id: 9, slug: 'otro', carving: null, onShelf: null },
-      ],
-    });
-    const projects = await getProjects();
-    expect(projects.map((p) => [p.slug, p.carving, p.onShelf])).toEqual([
-      ['prototipo-saas-multi-tenant', 'trauco', true],
-      ['otro', null, false],
-    ]);
-  });
-
-  it('rejects an unknown carving value, naming the path but not the data', async () => {
-    asProduction();
-    const [row] = projectsFixture.data;
-    respondWith({ data: [{ ...row, carving: 'caleuche' }] });
-    const failure = getProjects();
-    await expect(failure).rejects.toThrow('data.0.carving');
-    await expect(failure).rejects.not.toThrow('caleuche');
+    respondWith({ data: [{ ...row, carving: 'caleuche', onShelf: 'legacy' }] });
+    const [project] = await getProjects();
+    expect(project?.slug).toBe('prototipo-saas-multi-tenant');
+    expect(project).not.toHaveProperty('carving');
+    expect(project).not.toHaveProperty('onShelf');
   });
 
   it('throws in production on a schema mismatch, naming the path and the field but not the data', async () => {

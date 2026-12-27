@@ -85,6 +85,22 @@ test.describe('console', () => {
     await expect(input(page)).toHaveValue('');
   });
 
+  for (const command of ['cd cocina', 'cd proyectos', 'cd 1'] as const) {
+    test(`${command} enters the kitchen`, async ({ page }) => {
+      await openHero(page);
+      await openFromButton(page);
+      await type(page, command);
+      await expect(page).toHaveURL(/\/cocina$/, { timeout: 30_000 });
+    });
+  }
+
+  test('the cocina chip enters the kitchen', async ({ page }) => {
+    await openHero(page);
+    await openFromButton(page);
+    await consoleDialog(page).getByRole('button', { name: 'cd cocina' }).click();
+    await expect(page).toHaveURL(/\/cocina$/, { timeout: 30_000 });
+  });
+
   test('cd galeria opens the Galería house panel', async ({ page }) => {
     await openHero(page);
     await openFromButton(page);
@@ -115,7 +131,7 @@ test.describe('console', () => {
     await expect(page.locator('.console-log')).toContainText('De vuelta en el muelle.');
   });
 
-  test('abrir saas opens the SaaS object inside the Proyectos house', async ({ page }) => {
+  test('abrir saas opens the SaaS project detail from the console', async ({ page }) => {
     await openHero(page);
     await openFromButton(page);
     await type(page, 'abrir saas');
@@ -132,6 +148,9 @@ test.describe('console', () => {
     await page.keyboard.press('Tab');
     await expect(input(page)).toHaveValue('help ');
     await expect(input(page)).toBeFocused();
+    await input(page).fill('cd coc');
+    await page.keyboard.press('Tab');
+    await expect(input(page)).toHaveValue('cd cocina');
     await input(page).fill('cd gal');
     await page.keyboard.press('Tab');
     await expect(input(page)).toHaveValue('cd galeria');
@@ -164,7 +183,7 @@ test.describe('console', () => {
     await openFromButton(page);
     const log = page.locator('.console-log');
     await type(page, 'ls');
-    await expect(log).toContainText('01-proyectos/');
+    await expect(log).toContainText('01-cocina/');
     await expect(log).toContainText('04-contacto/');
     await type(page, 'cat contacto');
     await expect(log).toContainText('GitHub: github.com/elsoprime');

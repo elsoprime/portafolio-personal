@@ -2,9 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { HOUSE_TAGS, resolveTarget } from './house-tags';
 
 describe('HOUSE_TAGS', () => {
+  it('labels the red house as myths without changing its internal identifier or projects anchor', () => {
+    expect(HOUSE_TAGS[0].title).toBe('Mitos de Chiloé');
+    expect(HOUSE_TAGS[0].id).toBe('proyectos');
+    expect(HOUSE_TAGS[0].targets).toContain('proyectos');
+  });
+
   it('lists the four houses in order with the artboard numbers and titles', () => {
     expect(HOUSE_TAGS.map((tag) => [tag.index, tag.number, tag.title])).toEqual([
-      [0, '01', 'Proyectos'],
+      [0, '01', 'Mitos de Chiloé'],
       [1, '02', 'Sobre mí'],
       [2, '03', 'Galería'],
       [3, '04', 'Contacto'],

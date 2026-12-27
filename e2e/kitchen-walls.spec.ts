@@ -9,7 +9,7 @@ test.setTimeout(120_000);
  * the door) and how they load. Everything is read through the page: roles and names, hrefs, navigation, focus, request URLs and headers.
  */
 
-const label = (page: Page) => page.locator('#hero .labels').getByRole('button', { name: /Proyectos/ });
+const label = (page: Page) => page.locator('#hero .labels').getByRole('button', { name: /Mitos de Chiloé/ });
 const room = (page: Page) => page.locator('.kroom');
 const yawOf = async (page: Page): Promise<number> => Number(await room(page).getAttribute('data-yaw'));
 const turnButton = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -65,7 +65,7 @@ test.describe('the door of the exit wall (S4)', () => {
 test.describe('the layers on the walls', () => {
   test('the Caleuche stands on the top shelf of the bookcase: an image with its text, not a button, above the carvings', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await openKitchen(page, '?repisa=demo');
+    await openKitchen(page);
     await turnButton(page, 'Ver las tallas').click();
     await expect.poll(() => yawOf(page)).toBe(-90);
     const caleuche = page.getByRole('img', { name: 'El Caleuche, barco dentro de una botella sobre un soporte de alerce' });
@@ -77,9 +77,8 @@ test.describe('the layers on the walls', () => {
     // Standing on the top shelf: above every carving, which stand on the shelves below.
     const bottle = await caleuche.boundingBox();
     if (!bottle) throw new Error('no bottle box');
-    const carvings = page.locator('.kitchen-hotspot');
-    const count = await carvings.count();
-    test.skip(count < 1, 'the CMS holds no project to put on the shelf');
+    const carvings = page.locator('[data-carving]');
+    await expect(carvings).toHaveCount(3);
     for (const box of await carvings.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top))) expect(bottle.y + bottle.height).toBeLessThanOrEqual(box + 2);
     // The top shelf is the first of four: its plank is the first quarter of the bookcase's height.
     expect(KITCHEN_SHELVES[0]?.purpose).toBe('caleuche');
@@ -147,7 +146,7 @@ test.describe('how the walls load', () => {
       const body = await response.body().catch(() => Buffer.alloc(0));
       seen.set(url.pathname, { status: response.status(), cache: response.headers()['cache-control'] ?? '', bytes: body.length });
     });
-    await openKitchen(page, '?repisa=demo');
+    await openKitchen(page);
     // Let the low-priority walls and layers finish.
     await expect.poll(() => [...seen.keys()].filter((name) => /\/(izquierda|derecha|salida)-\d+\./.test(name)).length, { timeout: 30_000 }).toBe(3);
     await page.waitForTimeout(1500);

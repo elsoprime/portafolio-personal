@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import { env } from './env';
 import {
   ExperienceSchema,
+  MitoSchema,
   PhotoSchema,
   ProfileSchema,
   ProjectSchema,
@@ -10,7 +11,7 @@ import {
   pagedList,
   singleOf,
 } from './strapi-schemas';
-import type { Experience, Photo, Profile, Project, Skill } from '@/types/content';
+import type { Experience, Mito, Photo, Profile, Project, Skill } from '@/types/content';
 
 function getHeaders(): HeadersInit {
   return {
@@ -84,6 +85,11 @@ export async function getProfile(): Promise<Profile | null> {
     throw new Error('The profile is not published in Strapi');
   }
   return profile;
+}
+
+export async function getMyths(): Promise<Mito[]> {
+  const payload = await fetchFromStrapi('/api/mitos', listOf(MitoSchema));
+  return payload?.data ?? [];
 }
 
 export async function getPhotos(): Promise<Photo[]> {

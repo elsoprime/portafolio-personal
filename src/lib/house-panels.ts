@@ -1,7 +1,7 @@
 import { chronological, formatPeriod } from '@/lib/experience-view';
 import { HOUSE_TAGS, resolveTarget } from '@/lib/house-tags';
 import { projectObjects } from '@/lib/project-objects';
-import type { Experience, Photo, Profile, Project } from '@/types/content';
+import type { Experience, Mito, Photo, Profile, Project } from '@/types/content';
 import type { HousePanel, PanelPhoto, TrajectoryItem } from '@/types/house';
 
 /**
@@ -12,6 +12,7 @@ import type { HousePanel, PanelPhoto, TrajectoryItem } from '@/types/house';
 type Input = {
   profile: Pick<Profile, 'about' | 'hobbies' | 'githubUrl' | 'displayName'>;
   projects: readonly Project[];
+  myths: readonly Mito[];
   photos: readonly Photo[];
   experiences: readonly Experience[];
   /** Ids of the home sections that are rendered (see `visibleSections`). */
@@ -19,13 +20,13 @@ type Input = {
 };
 
 const INTROS = {
-  projects: 'Cada objeto de esta casa guarda un proyecto. Elige uno para abrirlo:',
+  projects: 'Conoce los mitos de Chiloé en la cocina.',
   about: 'Quién construye este muelle.',
   gallery: 'Mi hobby es la fotografía. Estas fotos son mías.',
   contact: 'Mi trabajo público y lo que voy construyendo está en GitHub.',
 } as const;
 
-const NO_PROJECTS = 'Aún no hay proyectos publicados.';
+const NO_MYTHS = 'Aún no hay mitos publicados.';
 const NO_PHOTOS = 'Aún no hay fotos publicadas.';
 const NO_MORE_ABOUT = 'Aún no hay más información publicada.';
 const NO_LINKS = 'Aún no hay enlaces publicados.';
@@ -36,7 +37,7 @@ const trajectoryOf = (experiences: readonly Experience[]): TrajectoryItem[] =>
 const photosOf = (photos: readonly Photo[]): PanelPhoto[] =>
   photos.map((photo) => ({ id: photo.id, title: photo.title, ...(photo.place ? { place: photo.place } : {}), alt: photo.alt, imageUrl: photo.imageUrl }));
 
-export function buildHousePanels({ profile, projects, photos, experiences, sectionIds }: Input): [HousePanel, HousePanel, HousePanel, HousePanel] {
+export function buildHousePanels({ profile, projects, myths, photos, experiences, sectionIds }: Input): [HousePanel, HousePanel, HousePanel, HousePanel] {
   const available = new Set<string>(sectionIds);
   if (photos.length > 0) available.add('fotos');
   const anchorOf = (index: 0 | 1 | 2 | 3): string | null => resolveTarget(HOUSE_TAGS[index].targets, (id) => available.has(id));
@@ -56,9 +57,9 @@ export function buildHousePanels({ profile, projects, photos, experiences, secti
   return [
     {
       kind: 'projects',
-      ...base(proyectos, INTROS.projects, anchorOf(0), panelProjects.length > 0 ? panelProjects.map((project) => `• ${project.title} [${project.status}] · ${project.objectName.toLowerCase()}`) : [NO_PROJECTS]),
+      ...base(proyectos, INTROS.projects, anchorOf(0), myths.length > 0 ? myths.map((myth) => `• ${myth.nombre}`) : [NO_MYTHS]),
       projects: panelProjects,
-      empty: NO_PROJECTS,
+      myths: myths.map((myth) => myth.nombre),
     },
     {
       kind: 'about',

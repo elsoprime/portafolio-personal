@@ -8,7 +8,7 @@ import { contrast, overlap, rect, settled, type Box } from './pala-dalca-helpers
 
 test.setTimeout(120_000);
 
-const NAMES = ['01 Proyectos', '02 Sobre mí', '03 Galería', '04 Contacto'] as const;
+const NAMES = ['01 Mitos de Chiloé', '02 Sobre mí', '03 Galería', '04 Contacto'] as const;
 const FRAME = 'rgb(138, 90, 53)';
 const FRAME_LIT = 'rgb(185, 139, 87)';
 const RING = 'rgb(255, 223, 162)';

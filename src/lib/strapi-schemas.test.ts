@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { ProfileSchema, ProjectSchema } from './strapi-schemas';
+import { MitoSchema, ProfileSchema, ProjectSchema } from './strapi-schemas';
+
+describe('MitoSchema', () => {
+  const mito = { id: 1, documentId: 'doc', figura: 'trauco', nombre: 'Trauco', origen: 'Origen\n\nSegundo párrafo', impacto: 'Impacto', publishedAt: '2026-12-26T00:00:00.000Z' };
+
+  it('preserves published myth content and rejects unknown figures and missing text', () => {
+    expect(MitoSchema.parse(mito)).toEqual(mito);
+    expect(MitoSchema.safeParse({ ...mito, figura: 'otro' }).success).toBe(false);
+    expect(MitoSchema.safeParse({ ...mito, origen: null }).success).toBe(false);
+  });
+});
 
 /** Explicit test row (S4): never used as a real or seed assignment. */
 const row = {
@@ -10,17 +20,12 @@ const row = {
   category: 'website',
 };
 
-describe('ProjectSchema carving (S6)', () => {
-  it('accepts the three carvings of the CMS: trauco, pincoya and camahueto', () => {
-    for (const carving of ['trauco', 'pincoya', 'camahueto'] as const) {
-      expect(ProjectSchema.parse({ ...row, carving, onShelf: true })).toMatchObject({ carving, onShelf: true });
-    }
-  });
-
-  it('still rejects a carving the CMS does not define', () => {
-    const result = ProjectSchema.safeParse({ ...row, carving: 'caleuche' });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0]?.path).toEqual(['carving']);
+describe('ProjectSchema retired shelf fields', () => {
+  it('ignores carving and onShelf even when the CMS returns invalid legacy values', () => {
+    const project = ProjectSchema.parse({ ...row, carving: 'caleuche', onShelf: 'legacy' });
+    expect(project).not.toHaveProperty('carving');
+    expect(project).not.toHaveProperty('onShelf');
+    expect(project.title).toBe(row.title);
   });
 });
 

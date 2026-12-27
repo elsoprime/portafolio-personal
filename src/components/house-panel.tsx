@@ -3,9 +3,8 @@
 import Image from 'next/image';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { ProjectObjectArt } from '@/components/project-object-art';
-import { ProjectDetail, ProjectLinks } from '@/components/project-ficha-detail';
-import { enterHouse, selectProject } from '@/components/house-store';
+import { ProjectDetail } from '@/components/project-ficha-detail';
+import { enterHouse, exitHouse, selectProject } from '@/components/house-store';
 import { adjacentProject } from '@/lib/project-objects';
 import type { HousePanel } from '@/types/house';
 
@@ -25,27 +24,14 @@ function PanelBody({ panel }: { panel: HousePanel }) {
       return (
         <>
           <p>{panel.intro}</p>
-          {panel.projects.length > 0 ? (
-            <ul className='object-list' aria-label='Objetos de la casa'>
-              {panel.projects.map((project) => (
-                <li className='object-card' key={project.slug} data-kind={project.kind}>
-                  <button className='object-open' type='button' onClick={() => selectProject(project.slug)}>
-                    <ProjectObjectArt kind={project.kind} />
-                    <span className='object-text'>
-                      <span className='badge'>{project.objectName}</span>
-                      <b>{project.title}</b>
-                      <span className='object-status'>{project.status}</span>
-                      <span className='object-excerpt'>{project.excerpt}</span>
-                      {project.tech.length > 0 ? <span className='object-tech'>{project.tech.join(' · ')}</span> : null}
-                    </span>
-                  </button>
-                  <ProjectLinks project={project} />
-                </li>
-              ))}
+          {panel.myths.length > 0 ? (
+            <ul aria-label='Mitos publicados'>
+              {panel.myths.map((name, index) => <li key={`${index}-${name}`}>{name}</li>)}
             </ul>
-          ) : (
-            <p className='hp-note'>{panel.empty}</p>
-          )}
+          ) : null}
+          <button className='pill' type='button' onClick={() => { exitHouse(); enterHouse(0); }}>
+            Entrar a la cocina
+          </button>
         </>
       );
     case 'about':
@@ -176,7 +162,7 @@ export function HousePanelView({ panels, panel, project, onLeave }: Props) {
         <button className='pill' type='button' onClick={() => go(1)}>
           {selected ? 'Proyecto siguiente →' : 'Casa siguiente →'}
         </button>
-        {panel.anchor ? (
+        {panel.anchor && (panel.kind !== 'projects' || selected) ? (
           <a
             className='pill'
             href={`#${panel.anchor}`}

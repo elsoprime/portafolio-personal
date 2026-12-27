@@ -48,6 +48,16 @@ const StringList = z
   .nullish()
   .transform((value) => value ?? []);
 
+export const MitoSchema = z.object({
+  id: z.number(),
+  documentId: z.string(),
+  figura: z.enum(['trauco', 'pincoya', 'camahueto']),
+  nombre: z.string(),
+  origen: z.string(),
+  impacto: z.string(),
+  publishedAt: z.string(),
+});
+
 export const ProjectSchema = z
   .object({
     id: z.number(),
@@ -64,8 +74,6 @@ export const ProjectSchema = z
     order: z.number().nullish(),
     artifact: z.enum(['libro', 'diario', 'botella']).nullish(),
     objectName: z.string().nullish(),
-    carving: z.enum(['trauco', 'pincoya', 'camahueto']).nullish(),
-    onShelf: z.boolean().nullish(),
     thumbnail: MediaSchema.nullish(),
     preview: MediaSchema.nullish(),
   })
@@ -84,8 +92,6 @@ export const ProjectSchema = z
     order: row.order ?? 0,
     artifact: row.artifact ?? null,
     objectName: row.objectName || undefined,
-    carving: row.carving ?? null,
-    onShelf: row.onShelf ?? false,
     thumbnailUrl: mediaUrl(row.thumbnail, THUMBNAIL_FORMATS),
     previewUrl: mediaUrl(row.preview, ORIGINAL_ONLY),
   }));

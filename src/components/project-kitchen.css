@@ -1,6 +1,4 @@
-/* La cocina sureña (S1–S4): the scene the /cocina route mounts full-size. Same palette, fonts and pills as globals.css.
-   The room itself (a CSS 3D box, first person, M7) is kitchen-room.css; this file is the frame around it: the title,
-   the honest empty state and the exits. */
+/* La cocina sureña: scene frame, title and exit; the room itself is kitchen-room.css. */
 .kitchen-scene { position: relative; height: 100svh; width: 100%; overflow: hidden; background: #110e10; color: #ffedd3; animation: kitchen-in .5s ease both; }
 .kitchen-world { position: absolute; inset: 0; }
 /* Starts at .01, not 0: Chrome does not count content painted fully transparent, and the compositor-run fade never repaints, so the page had no FCP. */
@@ -12,15 +10,13 @@
   .kitchen-scene { animation: none; }
 }
 
-/* The overlay: title, honest empty state (no CMS/admin wording — what belongs here and where everything is) and the
-   always-visible catalogue link (S3). */
+/* The title overlay and the exit. */
 .kitchen-overlay { position: absolute; z-index: 2; inset: clamp(16px, 3vh, 36px) 3vw auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 22px; text-shadow: 0 2px 6px #140805; pointer-events: none; }
 .kitchen-overlay p { pointer-events: auto; }
 .kitchen-overlay h1 { margin: 0; flex-basis: 100%; font: clamp(30px, 3vw, 52px) Georgia, serif; }
 .kitchen-overlay h1 small { display: block; font: 600 11px ui-monospace, monospace; letter-spacing: .16em; color: #ffdfa2; margin-bottom: 5px; }
-.kitchen-empty, .kitchen-demo-note { margin: 0; font: 600 11px ui-monospace, monospace; letter-spacing: .1em; color: #ffdfa2; }
 .kitchen-nav { position: absolute; z-index: 2; top: clamp(16px, 3vh, 36px); right: 3vw; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
-.kitchen-catalogue, .kitchen-back { flex: none; }
+.kitchen-back { flex: none; }
 
 @media (max-width: 600px) {
   .kitchen-overlay { inset: 22px 18px auto; gap: 8px 14px; }

@@ -6,7 +6,7 @@ test.setTimeout(120_000);
 test.describe('house hotspots', () => {
   test('four buttons in house order, each label centred on its house box and inside the viewport', async ({ page }) => {
     await openHero(page);
-    const names = [/Proyectos/, /Sobre mí/, /Galería/, /Contacto/];
+    const names = [/Mitos de Chiloé/, /Sobre mí/, /Galería/, /Contacto/];
     const view = page.viewportSize();
     const centres: number[] = [];
     for (const [index, name] of names.entries()) {
@@ -30,14 +30,14 @@ test.describe('house hotspots', () => {
     expect(centres).toEqual([...centres].sort((a, b) => a - b));
   });
 
-  for (const name of ['Proyectos', 'Sobre mí', 'Galería', 'Contacto'] as const) {
+  for (const name of ['Mitos de Chiloé', 'Sobre mí', 'Galería', 'Contacto'] as const) {
     test(`activating ${name} enters its house: the dialog opens with that heading`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       // S3/D-T7: the clock starts folded; open, it is a transient overlay over the scene, so this scene check opens it folded.
       await openHero(page, '?hud=plegado');
       await page.locator('#hero .labels').getByRole('button', { name: new RegExp(name) }).click();
       // The red house's interior is the kitchen route (project-kitchen.spec.ts); the others open their panel.
-      if (name === 'Proyectos') await expect(page).toHaveURL(/\/cocina$/, { timeout: 30_000 });
+      if (name === 'Mitos de Chiloé') await expect(page).toHaveURL(/\/cocina$/, { timeout: 30_000 });
       else await expect(page.getByRole('dialog', { name })).toBeVisible();
     });
   }
@@ -75,7 +75,7 @@ test.describe('house hotspots', () => {
   test('work from the keyboard and light their label on focus', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHero(page);
-    const spot = page.locator('#hero .labels').getByRole('button', { name: /Proyectos/ });
+    const spot = page.locator('#hero .labels').getByRole('button', { name: /Mitos de Chiloé/ });
     await spot.focus();
     await expect(spot).toBeFocused();
     // The label is a farol chilote with its sign (botones-pala-dalca, P6/P7 S9): focus rings it and warms the sign's frame, at any hour.
