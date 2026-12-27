@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { Project, ProfileSkill } from '@/types/content';
 import { STACK_GROUPS, type StackGroupId } from './stack-data';
 import { getTechBrand } from './tech-brands';
@@ -22,6 +23,27 @@ export type WallGroup = {
   paintId: StackGroupId;
   tiles: WallTile[];
 };
+
+/**
+ * One row of the wall as it is drawn (stack-filas-bajada): a course of its group, or the continuation of a group longer than a row on the
+ * rows below. `first` carries the group's label; `start` is the position of its first tile in the group. Not parsed at runtime: rows are
+ * built here from already-parsed data (no trust boundary); the unit test checks them against it.
+ */
+export const WallRowSchema = z.object({ key: z.string(), first: z.boolean(), start: z.number().int().nonnegative() });
+export type WallRow = z.infer<typeof WallRowSchema> & { group: WallGroup; tiles: WallTile[] };
+
+/** Tejuelas per row: the longest course of the fixed wall, the width it is drawn for. */
+export const ROW_CAPACITY = Math.max(...STACK_GROUPS.map((group) => group.tiles.length));
+
+/** The wall in rows: each group in order, its tiles in order, ROW_CAPACITY per row; a group that fits is one row, as before. */
+export function wallRows(wall: readonly WallGroup[]): WallRow[] {
+  return wall.flatMap((group) =>
+    Array.from({ length: Math.ceil(group.tiles.length / ROW_CAPACITY) }, (_, row) => {
+      const start = row * ROW_CAPACITY;
+      return { key: `${group.id}-${row}`, first: row === 0, start, group, tiles: group.tiles.slice(start, start + ROW_CAPACITY) };
+    }),
+  );
+}
 
 /** Initials of a multi-word name, or the first two letters of a single word («Swing» → «Sw»). */
 export function monogramOf(name: string): string {
