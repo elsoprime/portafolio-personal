@@ -220,15 +220,26 @@ export function KitchenRoom({ myths, selectedFigure, onSelect, onLeave }: { myth
         style={{ backgroundImage: `url("${faceFallback('frente').blur}")` }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={() => { drag.current = null; }}
+        onPointerUp={(event) => {
+          if (drag.current?.id === event.pointerId) drag.current = null;
+        }}
+        onPointerCancel={(event) => {
+          if (drag.current?.id !== event.pointerId) return;
+          drag.current = null;
+          suppressClick.current = false;
+        }}
         onClickCapture={(event) => {
           if (!suppressClick.current) return;
           suppressClick.current = false;
+          if (event.detail === 0) return;
           event.preventDefault();
           event.stopPropagation();
         }}
-        onLostPointerCapture={() => {
-          drag.current = null;
+        onLostPointerCapture={(event) => {
+          if (event.target === event.currentTarget && drag.current?.id === event.pointerId) {
+            drag.current = null;
+            suppressClick.current = false;
+          }
         }}
       >
         <div ref={eyeRef} className='kroom-eye'>
