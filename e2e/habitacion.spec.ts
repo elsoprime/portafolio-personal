@@ -252,6 +252,8 @@ test.describe('/habitacion', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openRoom(page, '?hora=dia');
     await allDecoded(page);
+    // The owner's portrait in the photo frame (T3) has pink and violet lights of its own: hidden, its box still covers the opening.
+    await page.locator('[data-layer="portrait"] img').evaluateAll((images) => images.forEach((img) => img.style.setProperty('visibility', 'hidden')));
     const counts: Record<string, number> = {};
     counts.frente = await magentaPixels(page);
     await turnButton(page, 'Ver la cama').click();
