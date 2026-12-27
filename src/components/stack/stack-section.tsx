@@ -3,7 +3,7 @@ import { Tejuela } from '@/components/stack/tejuela';
 import { TejuelaSprite } from '@/components/stack/tejuela-sprite';
 import { cssVars } from '@/lib/css-vars';
 import { projectCountLabel, type StackGroupId } from '@/lib/stack-data';
-import { buildStackWall, type WallGroup, type WallTile } from '@/lib/stack-from-profile';
+import { buildStackWall, wallRows, type WallRow, type WallTile } from '@/lib/stack-from-profile';
 import { getTechBrand } from '@/lib/tech-brands';
 import type { ProfileSkill, Project } from '@/types/content';
 
@@ -82,21 +82,25 @@ function Faces({ tile, variant }: { tile: WallTile; variant: string }) {
   );
 }
 
-function Course({ group, index }: { group: WallGroup; index: number }) {
+/** A row of the wall: a course with its own batten; the group's label on its first row only (a longer group continues below). */
+function Course({ row, index }: { row: WallRow; index: number }) {
+  const { group } = row;
   const { paint, ink } = PAINTS[group.paintId];
   return (
     <div className='course' role='group' aria-labelledby={`g-${group.id}`} style={cssVars({ '--i': index })}>
-      <div className='course-label'>
-        <h3 id={`g-${group.id}`}>{group.title}</h3>
-        <p>
-          {group.subtitle} · <b>{group.tiles.length}</b>
-        </p>
-      </div>
+      {row.first ? (
+        <div className='course-label'>
+          <h3 id={`g-${group.id}`}>{group.title}</h3>
+          <p>
+            {group.subtitle} · <b>{group.tiles.length}</b>
+          </p>
+        </div>
+      ) : null}
       <ul className='shingles' data-ink={ink} style={cssVars({ '--paint': paint })}>
-        {group.tiles.map((tile, position) => {
+        {row.tiles.map((tile, position) => {
           const cut = CUTS[(index * 2 + position) % CUTS.length] ?? CUTS[0];
           return (
-            <li key={`${group.id}-${position}`} className={`v-${cut.variant}`} style={cssVars({ '--j': position, '--w': `${cut.w}px`, '--r': `${cut.r}deg` })}>
+            <li key={`${group.id}-${row.start + position}`} className={`v-${cut.variant}`} style={cssVars({ '--j': position, '--w': `${cut.w}px`, '--r': `${cut.r}deg` })}>
               <Tejuela>
                 <Faces tile={tile} variant={cut.variant} />
               </Tejuela>
@@ -120,8 +124,8 @@ export function StackSection({ skills, projects }: { skills: readonly ProfileSki
       </p>
       <TejuelaSprite marks={marks} />
       <div className='wall stagger' aria-describedby='stack-hint'>
-        {wall.map((group, index) => (
-          <Course key={group.id} group={group} index={index} />
+        {wallRows(wall).map((row, index) => (
+          <Course key={row.key} row={row} index={index} />
         ))}
       </div>
     </Section>

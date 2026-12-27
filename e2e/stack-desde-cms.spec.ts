@@ -34,7 +34,8 @@ test.describe('Stack from the CMS skills', () => {
     const courses = await liveStack(request);
     test.skip(courses.size === 0, 'the profile has no skills: the fixed wall applies');
     await page.goto('/');
-    await expect(page.locator('#stack .course')).toHaveCount(courses.size);
+    // A long group continues on the rows below (stack-filas-bajada): one label per group, on its first row.
+    await expect(page.locator('#stack .course-label')).toHaveCount(courses.size);
     await expect(page.locator('#stack .course h3')).toHaveText([...courses.keys()]);
     const tiles = [...courses.values()].flat();
     await expect(page.locator('#stack button.tj')).toHaveCount(tiles.length);
@@ -42,13 +43,36 @@ test.describe('Stack from the CMS skills', () => {
     for (const [index, tile] of tiles.entries()) {
       const front = page.locator('#stack button.tj').nth(index).locator('.front');
       await expect(front.locator('b')).toHaveText(tile.name);
-      await expect(front.locator('.level')).toHaveText(tile.level);
+      // A blank level shows no level line (buildStackWall).
+      if (tile.level) await expect(front.locator('.level')).toHaveText(tile.level);
+      else await expect(front.locator('.level')).toHaveCount(0);
     }
     let course = 0;
     for (const [, group] of courses) {
-      await expect(page.locator('#stack .course').nth(course).locator('.course-label p')).toContainText(`· ${group.length}`);
+      await expect(page.locator('#stack .course-label p').nth(course)).toContainText(`· ${group.length}`);
       course += 1;
     }
+  });
+
+  test('no tejuela is outside the viewport horizontally, and a group longer than a row goes down in several rows, each on its rail', async ({ page, request }) => {
+    const courses = await liveStack(request);
+    test.skip(courses.size === 0, 'the profile has no skills: the fixed wall applies');
+    await page.goto('/');
+    const wall = page.locator('#stack .wall');
+    await bringIntoView(wall);
+    const tiles = page.locator('#stack .shingles li');
+    await expect(tiles).toHaveCount([...courses.values()].flat().length);
+    const width = page.viewportSize()?.width ?? 0;
+    const boxes = await tiles.evaluateAll((items) => items.map((item) => item.getBoundingClientRect()).map(({ left, right, top }) => ({ left, right, top })));
+    expect(boxes.filter((box) => box.left < 0 || box.right > width)).toEqual([]);
+    // A row holds as many tejuelas as the longest course of the fixed wall (4, ROW_CAPACITY): a longer group takes more rows.
+    const rows = [...courses.values()].reduce((sum, group) => sum + Math.ceil(group.length / 4), 0);
+    await expect(page.locator('#stack .course')).toHaveCount(rows);
+    test.skip(rows === courses.size, 'every group fits in one row');
+    expect(new Set(boxes.map((box) => Math.round(box.top))).size).toBeGreaterThan(courses.size);
+    // Each row is a course of the wall: its own wooden rail (::before).
+    const rails = await page.locator('#stack .course').evaluateAll((items) => items.map((item) => getComputedStyle(item, '::before').content));
+    expect(rails).toEqual(Array.from({ length: rows }, () => '""'));
   });
 
   test('the back lists the projects that use the technology, or says there are none', async ({ page, request }) => {

@@ -516,7 +516,8 @@ main:has(> #hero) + footer::before { content: ''; position: absolute; inset: -1p
 .course-label::after { bottom: 9px; }
 .course-label h3 { margin: 0; font: 700 17px var(--font-display), ui-sans-serif, sans-serif; letter-spacing: .01em; text-shadow: 0 1px 0 #ffedd38c; }
 .course-label p { margin: 2px 0 0; font: 12px var(--font-mono), ui-monospace, monospace; text-shadow: 0 1px 0 #ffedd366; }
-.shingles { display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 0; list-style: none; }
+/* Always the last column: a row that continues its group below has no label (stack-filas-bajada). */
+.shingles { grid-column: -2; display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .course:nth-child(even) .shingles { padding-left: 84px; }
 .shingles li { --c: var(--paint); position: relative; flex: none; width: var(--w, 168px); transform: rotate(var(--r, 0deg)); transform-origin: 50% 0; filter: drop-shadow(0 5px 3px #140805a6); }
 /* Per shingle a little paler (sun-bleached) or darker (weathered) than the course paint. */
@@ -838,6 +839,8 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   .shingles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; }
   .shingles li { width: auto; z-index: calc(10 - var(--j)); }
   .shingles li:nth-child(n + 3) { margin-top: -30px; }
+  /* A row that continues its group goes on in the same two-column grid, with the same overlap. */
+  .course + .course:not(:has(.course-label)) { margin-top: -30px; }
   .tj { height: 146px; }
   #contenido > .band { height: 320px; --oy: .5; }
   /* The church's painting is cropped from its left on a phone, so the bay where its sun rests (x 19 %) stays in view with the church. */

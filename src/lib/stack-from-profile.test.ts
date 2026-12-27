@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { projectCount, projectNames, STACK_GROUPS } from './stack-data';
-import { buildStackWall, monogramOf, PAINT_ORDER } from './stack-from-profile';
+import { buildStackWall, monogramOf, PAINT_ORDER, ROW_CAPACITY, WallRowSchema, wallRows } from './stack-from-profile';
 
 const OWNER_SKILLS = [
   { name: 'TypeScript', level: 'Avanzado', group: 'Frontend' },
@@ -78,5 +78,37 @@ describe('monogramOf', () => {
     expect(monogramOf('Inteligencia Artificial')).toBe('IA');
     expect(monogramOf('Swing')).toBe('Sw');
     expect(monogramOf('a')).toBe('A');
+  });
+});
+
+describe('wallRows (stack-filas-bajada S1, S2)', () => {
+  it('fits a row to the longest course of the fixed wall (4 tejuelas)', () => {
+    expect(ROW_CAPACITY).toBe(Math.max(...STACK_GROUPS.map((group) => group.tiles.length)));
+    expect(ROW_CAPACITY).toBe(4);
+  });
+
+  it('keeps one row per course when every course fits (the fixed wall and short groups)', () => {
+    const fixed = buildStackWall([], []);
+    expect(wallRows(fixed).map((row) => [row.group.id, row.first, row.tiles])).toEqual(fixed.map((group) => [group.id, true, group.tiles]));
+    const short = buildStackWall(OWNER_SKILLS, PROJECTS);
+    expect(wallRows(short).map((row) => [row.group.title, row.first, row.tiles.map((tile) => tile.name)])).toEqual([
+      ['Frontend', true, ['TypeScript', 'Next.js']],
+      ['Backend', true, ['Node.js']],
+      ['Base de datos', true, ['PostgreSQL']],
+    ]);
+  });
+
+  it('continues a longer group on the rows below, in order, with its label only on the first row', () => {
+    const skills = Array.from({ length: 14 }, (_, i) => ({ name: `T${i}`, level: '', group: 'Frontend' }));
+    const rows = wallRows(buildStackWall([...skills, { name: 'Go', level: '', group: 'Backend' }], []));
+    expect(rows.map((row) => [row.group.title, row.first, row.start, row.tiles.map((tile) => tile.name)])).toEqual([
+      ['Frontend', true, 0, ['T0', 'T1', 'T2', 'T3']],
+      ['Frontend', false, 4, ['T4', 'T5', 'T6', 'T7']],
+      ['Frontend', false, 8, ['T8', 'T9', 'T10', 'T11']],
+      ['Frontend', false, 12, ['T12', 'T13']],
+      ['Backend', true, 0, ['Go']],
+    ]);
+    expect(new Set(rows.map((row) => row.key)).size).toBe(rows.length);
+    expect(rows.every((row) => WallRowSchema.safeParse(row).success)).toBe(true);
   });
 });
