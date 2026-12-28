@@ -40,7 +40,7 @@ export function ProjectDetail({ project, onBack }: { project: ProjectObject; onB
         <span className='badge'>{project.status}</span>
         <p>{project.excerpt}</p>
       </div>
-      {project.description ? <p>{project.description}</p> : null}
+      {project.description ? <p className='ficha-desc'>{project.description}</p> : null}
       {project.tech.length > 0 ? (
         <ul className='tech-list' aria-label='Tecnologías'>
           {project.tech.map((item) => (
