@@ -895,6 +895,7 @@ html[data-house-open] { overflow: hidden; scrollbar-gutter: stable; }
 .hp-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 14px -8px 0 0; padding-right: 8px; }
 .hp-body p { line-height: 1.6; }
 .ficha-desc { white-space: pre-wrap; }
+.hp-body .ficha-desc { margin-top: 12px; }
 .mini { margin-top: 12px; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--surface-hover) 70%, transparent); border: 1px solid var(--glass-line); }
 .mini h3 { margin: 4px 0; font-size: 16px; color: var(--text-strong); }
 .mini p { margin: 0; font-size: 14px; color: var(--muted); }

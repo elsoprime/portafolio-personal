@@ -38,6 +38,9 @@ test('the project description in the house panel keeps its line breaks; the exce
   await expect(panel).toBeVisible({ timeout: 30_000 });
   const description = panel.locator('.hp-body .ficha-desc');
   await expect(description).toHaveCount(1);
+  // The owner asked for air between the excerpt card and the description: the same 12 px as the card above and the tech list below.
+  const gap = await description.evaluate((node) => Math.round(node.getBoundingClientRect().top - node.previousElementSibling!.getBoundingClientRect().bottom));
+  expect(gap).toBe(12);
   await description.evaluate((node, text) => { node.textContent = text; }, TEXT);
   await expect(description).toHaveCSS('white-space', 'pre-wrap');
   expect(await lines(description)).toBe(3);
