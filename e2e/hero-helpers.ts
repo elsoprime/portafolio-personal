@@ -20,14 +20,16 @@ export async function openHero(page: Page, query = ''): Promise<void> {
   await expect(page.locator('#hero .hotspot')).toHaveCount(4);
   await expect(page.locator('#hero .hotspot').first()).toBeVisible();
   // The dev override is applied by the HUD after a dynamic import: wait for it, or it would overwrite what a test does next.
+  // `hora`, `clima` and `hud=abierto` all take effect only once the scene-override module has loaded, after hydration (hero-hud.tsx).
+  // On a loaded machine that module arrived 5–13 s later, so the default 5 s ran out (Galería flaked once): generous, like the
+  // other dev-server waits.
+  const override = { timeout: 30_000 };
   const params = new URLSearchParams(query);
   const bar = hud(page);
-  if (params.has('hora')) await expect(bar).toHaveAttribute('data-scene-mode', 'manual');
+  if (params.has('hora')) await expect(bar).toHaveAttribute('data-scene-mode', 'manual', override);
   const clima = params.get('clima');
-  if (clima) await expect(bar).toHaveAttribute('data-scene-weather', clima);
-  // `hud=abierto` pins the HUD only once the scene-override module has loaded, after hydration (hero-hud.tsx). On a loaded
-  // machine that module arrived 5–13 s later, so the default 5 s ran out (Galería flaked once): generous, like the other dev-server waits.
-  if (search.get('hud') === 'abierto') await expect(bar).toHaveAttribute('data-estado', 'expandido', { timeout: 30_000 });
+  if (clima) await expect(bar).toHaveAttribute('data-scene-weather', clima, override);
+  if (search.get('hud') === 'abierto') await expect(bar).toHaveAttribute('data-estado', 'expandido', override);
 }
 
 /**
