@@ -25,7 +25,9 @@ export async function openHero(page: Page, query = ''): Promise<void> {
   if (params.has('hora')) await expect(bar).toHaveAttribute('data-scene-mode', 'manual');
   const clima = params.get('clima');
   if (clima) await expect(bar).toHaveAttribute('data-scene-weather', clima);
-  if (search.get('hud') === 'abierto') await expect(bar).toHaveAttribute('data-estado', 'expandido');
+  // `hud=abierto` pins the HUD only once the scene-override module has loaded, after hydration (hero-hud.tsx). On a loaded
+  // machine that module arrived 5–13 s later, so the default 5 s ran out (Galería flaked once): generous, like the other dev-server waits.
+  if (search.get('hud') === 'abierto') await expect(bar).toHaveAttribute('data-estado', 'expandido', { timeout: 30_000 });
 }
 
 /**
