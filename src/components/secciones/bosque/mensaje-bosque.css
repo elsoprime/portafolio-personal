@@ -1,17 +1,53 @@
 /*
- * The message over Chiloé adentro (mensaje-bosque): a zero-height box after the band (full-bleed like it) with the text in its bottom-left
- * corner, below the pudú (24–38 % of the width, down to 70 % of the height of the painting). The soft veil behind it is darker than the
- * brightest pixel of the painting in the ten hours of the matrix, so the light ink reaches AA; it never takes a pointer or a touch.
+ * The message over Chiloé adentro (mensaje-bosque, design/mensaje-bosque/01-tercio-pintado.html, chosen by the owner): the lower third of the
+ * painting darkens like the undergrowth (the forest window colour #071b20, bosque.ventana) and the text rests on it, left-aligned, in the
+ * Georgia voice of the kitchen ficha, with one tejuela batten as its only ornament. The box is zero-height right after the band and as wide
+ * as it; the veil and the text reach up over the band from its bottom edge. The veil fades out at the very edge, so the band still meets the
+ * section below (bordesBanda). It never takes a pointer or a touch.
+ *
+ * Entrance (owner: «Que se anime el texto es importante»): as the band comes up, the shadow rises, the batten draws itself from the left,
+ * the title comes out of the mist (fade, rise, unblur) and the line follows. Scroll-driven where supported, a staggered transition through
+ * scroll-effects' `.is-in` elsewhere; under reduced motion everything is simply there (globals.css).
  */
-.mensaje-bosque { position: relative; z-index: 2; height: 0; margin: 0 calc(50% - 50vw); pointer-events: none; }
-.mensaje-bosque-caja { position: absolute; left: clamp(20px, 3vw, 72px); bottom: clamp(24px, 3.6vw, 44px); width: min(19rem, 62vw); padding: 2px 0;
-  color: #f6f1e4; isolation: isolate; pointer-events: none; }
-.mensaje-bosque-caja::before { content: ''; position: absolute; inset: -8px -12px; z-index: -1; border-radius: 14px; background: rgb(2 16 20 / 0.78);
-  box-shadow: 0 0 18px 10px rgb(2 16 20 / 0.78); }
-.mensaje-bosque-titulo { margin: 0 0 6px; font-size: clamp(16px, 1.5vw, 26px); font-weight: 700; line-height: 1.2; text-wrap: balance; }
-.mensaje-bosque-texto { margin: 0; font-size: clamp(13px, 1vw, 17px); line-height: 1.4; }
+.mensaje-bosque { position: relative; z-index: 2; height: 0; margin: 0 calc(50% - 50vw); pointer-events: none; timeline-scope: --mensaje; }
+.mensaje-bosque::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: clamp(176px, 18vw, 270px); pointer-events: none;
+  background: linear-gradient(to top, rgb(7 27 32 / 0.97) 0, rgb(7 27 32 / 0.93) 34%, rgb(7 27 32 / 0.62) 66%, rgb(7 27 32 / 0) 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 78%, transparent 100%); }
+.mensaje-bosque-caja { position: absolute; left: clamp(24px, 5vw, 96px); bottom: clamp(24px, 3.2vw, 62px); width: min(61vw, 1180px);
+  pointer-events: none; view-timeline: --mensaje; }
+.mensaje-bosque-filete { display: block; width: clamp(44px, 3.75vw, 72px); height: clamp(3px, 0.21vw, 4px); margin: 0 0 clamp(8px, 0.85vw, 16px);
+  border-radius: 2px; background: linear-gradient(90deg, #d2b483, #a06b3f); transform-origin: left center; }
+.mensaje-bosque-titulo { margin: 0 0 clamp(6px, 0.65vw, 12px); font: 600 clamp(26px, 3.2vw, 62px) / 1.05 Georgia, serif; letter-spacing: -0.01em;
+  color: #fff1c2; text-shadow: 0 1px 3px #170e07; text-wrap: balance; }
+.mensaje-bosque-texto { margin: 0; font: italic clamp(15px, 1.4vw, 27px) / 1.4 Georgia, serif; color: #f6f1e4; text-shadow: 0 1px 3px #170e07; }
+@media (max-width: 900px) {
+  .mensaje-bosque::before { height: clamp(174px, 48.5vw, 348px); mask-image: linear-gradient(to bottom, #000 0, #000 84%, transparent 100%); }
+  /* Low enough that the whole pudú stays above the text (it ends at 54 % of the phone band). */
+  .mensaje-bosque-caja { left: 20px; right: 20px; bottom: 24px; width: auto; }
+  .mensaje-bosque-filete { width: 44px; height: 3px; margin-bottom: 6px; }
+  .mensaje-bosque-titulo { margin-bottom: 6px; font-size: 24px; }
+  .mensaje-bosque-texto { font-size: 14px; }
+}
+
 @keyframes mensajeIn { from { opacity: 0; } }
+@keyframes mensajeVelo { from { opacity: 0; } 45% { opacity: 1; } }
+@keyframes mensajeFilete { 0%, 20% { scale: 0 1; } 55% { scale: 1 1; } }
+@keyframes mensajeTitulo { 0%, 25% { opacity: 0; translate: 0 0.5em; filter: blur(6px); } 75% { opacity: 1; translate: none; filter: none; } }
+@keyframes mensajeTexto { 0%, 50% { opacity: 0; translate: 0 0.6em; } 100% { opacity: 1; translate: none; } }
 @supports (animation-timeline: view()) {
   .mensaje-bosque-caja.reveal { animation-name: mensajeIn; animation-range: entry 0% entry 100%; }
+  .mensaje-bosque::before, .mensaje-bosque-filete, .mensaje-bosque-titulo, .mensaje-bosque-texto {
+    animation: linear both; animation-timeline: --mensaje; animation-range: entry 0% cover 30%; }
+  .mensaje-bosque::before { animation-name: mensajeVelo; }
+  .mensaje-bosque-filete { animation-name: mensajeFilete; }
+  .mensaje-bosque-titulo { animation-name: mensajeTitulo; }
+  .mensaje-bosque-texto { animation-name: mensajeTexto; }
 }
 .no-sda .mensaje-bosque-caja.reveal { translate: none; }
+.no-sda .mensaje-bosque::before, .no-sda .mensaje-bosque-caja > * { opacity: 0; transition: opacity 0.7s var(--ease), translate 0.7s var(--ease), scale 0.6s var(--ease); }
+.no-sda .mensaje-bosque-titulo, .no-sda .mensaje-bosque-texto { translate: 0 0.5em; }
+.no-sda .mensaje-bosque-filete { scale: 0 1; }
+.no-sda .mensaje-bosque:has(.is-in)::before, .no-sda .is-in > * { opacity: 1; translate: none; scale: none; }
+.no-sda .is-in > .mensaje-bosque-filete { transition-delay: 0.15s; }
+.no-sda .is-in > .mensaje-bosque-titulo { transition-delay: 0.3s; }
+.no-sda .is-in > .mensaje-bosque-texto { transition-delay: 0.5s; }

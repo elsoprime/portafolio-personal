@@ -25,7 +25,7 @@ async function abrirBosque(page: Page, query: string) {
   await expect(page.locator('[data-banda="banda1"] .bosque-ventana')).toHaveAttribute('data-bosque', 'listo', { timeout: 60_000 });
 }
 
-/** Scrolls so that the top of the box is \`margen\` px below the bottom edge of the viewport (just not entered yet when positive). */
+/** Scrolls so that the top of the box is \`margen\` px above the bottom edge of the viewport (\`margen\` px entered; 0 is the edge itself). */
 const colocar = (target: Locator, margen: number) =>
   target.evaluate((el, m) => window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - window.innerHeight + m, behavior: 'instant' }), margen);
 
@@ -166,12 +166,58 @@ test.describe('Mensaje del bosque · con título y bajada', () => {
     await expect(page.getByRole('heading', { name: TITULO })).toBeVisible();
   });
 
+  test('the entrance is staged: shadow, batten, title, then the line', async ({ page }) => {
+    await abrirBosque(page, '?hora=12:00&clima=despejado');
+    // 1 px in: Chromium shows the end state of a view timeline while its subject is still outside the scrollport.
+    await colocar(caja(page), 1);
+    // Scrolls up in small steps until the band is centred, sampling the four layers after each frame.
+    const muestras = await page.evaluate(async () => {
+      const raiz = document.querySelector('[data-mensaje-bosque]');
+      const banda = document.querySelector('[data-banda="banda1"]');
+      if (!raiz || !banda) throw new Error('no message or band');
+      const [filete, titulo, texto] = ['.mensaje-bosque-filete', '.mensaje-bosque-titulo', '.mensaje-bosque-texto'].map((q) => raiz.querySelector(q));
+      if (!filete || !titulo || !texto) throw new Error('no layers');
+      const cuadro = () => new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
+      const tomar = () => ({
+        velo: Number(getComputedStyle(raiz, '::before').opacity),
+        filete: Number.parseFloat(getComputedStyle(filete).scale) || (getComputedStyle(filete).scale === 'none' ? 1 : 0),
+        titulo: Number(getComputedStyle(titulo).opacity),
+        texto: Number(getComputedStyle(texto).opacity),
+      });
+      const lista = [];
+      await cuadro();
+      lista.push(tomar());
+      for (let i = 0; i < 200; i++) {
+        const r = banda.getBoundingClientRect();
+        if (r.top + r.height / 2 <= window.innerHeight / 2) break;
+        window.scrollBy({ top: 20, behavior: 'instant' });
+        await cuadro();
+        lista.push(tomar());
+      }
+      return lista;
+    });
+    const [primera, ultima] = [muestras[0], muestras[muestras.length - 1]];
+    if (!primera || !ultima) throw new Error('no samples');
+    const resumen = JSON.stringify(muestras);
+    for (const v of Object.values(primera)) expect(v, `first sample ${resumen}`).toBeLessThan(0.02);
+    for (const m of muestras) {
+      expect(m.texto, `text ≤ title ${JSON.stringify(m)}`).toBeLessThanOrEqual(m.titulo + 0.01);
+      expect(m.titulo, `title ≤ shadow ${JSON.stringify(m)}`).toBeLessThanOrEqual(m.velo + 0.01);
+    }
+    expect(muestras.some((m) => m.titulo > 0 && m.titulo < 1), `the title animates while scrolling ${resumen}`).toBe(true);
+    for (const v of Object.values(ultima)) expect(v, `last sample ${resumen}`).toBe(1);
+  });
+
   test('without animation under reduced motion: it is there as it enters', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await abrirBosque(page, '?hora=12:00&clima=despejado');
     await colocar(caja(page), 2);
     expect(await opacidad(caja(page))).toBe(1);
     expect(await caja(page).evaluate((el) => el.getAnimations().length)).toBe(0);
+    // Nothing of the message runs an animation (shadow, batten, title, line) and the texts are fully there.
+    expect(await mensaje(page).evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+    for (const q of ['.mensaje-bosque-titulo', '.mensaje-bosque-texto']) expect(await opacidad(caja(page).locator(q))).toBe(1);
+    expect(await caja(page).locator('.mensaje-bosque-filete').evaluate((el) => getComputedStyle(el).scale)).toBe('none');
   });
 
   test('no console errors, no failed requests, CLS 0 with the message', async ({ page }) => {
