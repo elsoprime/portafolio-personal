@@ -132,6 +132,8 @@ export const ProfileSchema = z
     portraitY: z.number().nullish(),
     maskStop: z.number().nullish(),
     portrait: MediaSchema.nullish(),
+    // T5b (D1): the optional second photo; the old CMS schema simply does not send it.
+    portraitAlternate: MediaSchema.nullish(),
   })
   .transform((row) => ({
     displayName: row.displayName,
@@ -149,6 +151,7 @@ export const ProfileSchema = z
     hobbies: row.hobbies,
     // The original (896 px wide today): the medium format (562 px) is blurry at DPR 2 in a 430 px column (T2).
     portraitUrl: mediaUrl(row.portrait, ORIGINAL_ONLY),
+    portraitAlternateUrl: mediaUrl(row.portraitAlternate, ORIGINAL_ONLY),
     // D-T2: opacity, halo blur (px), scale, offset (px) and where the fade starts (%), clamped so a typo in the CMS cannot hide or break the portrait.
     portraitOpacity: knob(row.portraitOpacity, 0.92, 0, 1),
     portraitBlur: knob(row.portraitBlur, 10, 0, 80),

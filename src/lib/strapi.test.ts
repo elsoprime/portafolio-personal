@@ -277,6 +277,7 @@ describe('getProfile', () => {
       education: undefined,
       contactEmail: undefined,
       portraitUrl: undefined,
+      portraitAlternateUrl: undefined,
       portraitOpacity: 0.92,
       maskStop: 72,
     });
@@ -287,6 +288,21 @@ describe('getProfile', () => {
     asProduction();
     respondWith({ data: { ...profileFixture.data, portrait: mediaFixture } });
     const profile = await getProfile();
+    expect(profile?.portraitUrl).toBe(`${env.STRAPI_URL}/uploads/captura_a1.png`);
+  });
+
+  it('asks for every first-level media so it answers on the old and the new CMS schema (T5b)', async () => {
+    asProduction();
+    respondWith(profileFixture);
+    await getProfile();
+    expect(String(vi.mocked(fetch).mock.calls[0]?.[0])).toMatch(/\/api\/profile\?populate=\*$/);
+  });
+
+  it('resolves the alternate portrait against STRAPI_URL, using the original file (T5b, D1)', async () => {
+    asProduction();
+    respondWith({ data: { ...profileFixture.data, portrait: mediaFixture, portraitAlternate: { ...mediaFixture, url: '/uploads/retrato_b.png' } } });
+    const profile = await getProfile();
+    expect(profile?.portraitAlternateUrl).toBe(`${env.STRAPI_URL}/uploads/retrato_b.png`);
     expect(profile?.portraitUrl).toBe(`${env.STRAPI_URL}/uploads/captura_a1.png`);
   });
 
