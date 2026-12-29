@@ -20,13 +20,13 @@ describe('sembrarHojas: the seeded positions of the leaves', () => {
     const azar = crearAzar(156);
     bancosDeBruma(azar); // the lab's one stream: the banks consume it first
     const [primera] = sembrarHojas(azar, 1, false);
-    expect(primera).toMatchObject({
-      depth: expect.closeTo(1.001156, 5),
-      x: expect.closeTo(88.328, 2),
-      y: expect.closeTo(42.262, 2),
-      angle: expect.closeTo(5.006243, 5),
-      phase: expect.closeTo(4.643431, 5),
-      rate: expect.closeTo(1.313482, 5),
+    expect(redondear({ depth: primera!.depth, x: primera!.x, y: primera!.y, angle: primera!.angle, phase: primera!.phase, rate: primera!.rate }, 6)).toEqual({
+      depth: 1.001156,
+      x: 88.328342,
+      y: 42.261857,
+      angle: 5.006243,
+      phase: 4.643431,
+      rate: 1.313482,
     });
   });
   it('depth stays inside the lab range [0.52, 1.26)', () => {
@@ -82,7 +82,8 @@ describe('pasoHoja: the fall, drag, spin and wrap of one leaf (the lab\'s `leave
   it('a second step keeps accelerating smoothly (no jumps)', () => {
     const hoja = { x: 700, y: 300, vx: 0, vy: 0, angle: 1.1, spin: 0, depth: 0.9, phase: 0.5, rate: 1.1, cool: 0 };
     pasoHoja(hoja, 0.016, 10, 1440, 618);
-    expect(pasoHoja(hoja, 0.016, 10.016, 1440, 618)).toMatchObject({ vx: expect.closeTo(-0.415, 3), vy: expect.closeTo(1.083, 3), angle: expect.closeTo(1.121924, 5) });
+    const segundo = redondear(pasoHoja(hoja, 0.016, 10.016, 1440, 618) as unknown as Record<string, unknown>);
+    expect(segundo).toMatchObject({ vx: -0.41474, vy: 1.08347, angle: 1.12192 });
   });
   it('a leaf past the right edge wraps to −21', () => {
     const hoja = { x: 1465, y: 300, vx: 5, vy: 5, angle: 0, spin: 0, depth: 0.6, phase: 0, rate: 1, cool: 0 };

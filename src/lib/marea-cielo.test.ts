@@ -5,7 +5,6 @@ import {
   LIENZO_BAHO,
   PARCHES,
   PLUMA,
-  RECORTES,
   TITULO_COSTA,
   bancosDeBruma,
   crearAzar,

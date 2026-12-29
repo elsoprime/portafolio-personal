@@ -24,11 +24,13 @@ const astro = async (page: Page, cual: 'sol' | 'luna'): Promise<{ x: number; y: 
 /** sRGB luminance of one pixel of the composed sky canvas (same origin, so getImageData is clean). */
 const pixelCielo = (page: Page, x: number, y: number): Promise<number> =>
   page.evaluate(([px, py]) => {
+    const cx = Math.round(px ?? 0);
+    const cy = Math.round(py ?? 0);
     const canvas = document.querySelector<HTMLCanvasElement>("[data-banda='banda2'] canvas.cielo");
     if (!canvas) throw new Error('no cielo canvas');
     const g = canvas.getContext('2d');
     if (!g) throw new Error('no 2d context');
-    const d = g.getImageData(Math.round(px), Math.round(py), 1, 1).data;
+    const d = g.getImageData(cx, cy, 1, 1).data;
     return (0.2126 * (d[0] ?? 0) + 0.7152 * (d[1] ?? 0) + 0.0722 * (d[2] ?? 0)) / 255;
   }, [x, y]);
 
