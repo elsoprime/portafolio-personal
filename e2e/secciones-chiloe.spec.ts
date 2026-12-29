@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { hud, openHero } from './hero-helpers';
+import { hud, openHero, sceneQuery } from './hero-helpers';
 
 // Sections under the Hero in the Chiloé style (odd/tasks/fix-puerta-retrato.md T3, bandas-secciones T4a): A the page paints one
 // single scene hour (owner's L9) with the canvas colours and AA inks of atmosfera.ts, B carved titles, C stack in tejuelas with
@@ -608,8 +608,10 @@ test.describe('A · the page paints one single scene hour (owner L9, S17)', () =
       await expect(img).toHaveAttribute('loading', 'lazy');
       await expect(img).toHaveAttribute('alt', '');
     }
-    // Three paintings per band (day, atardecer, night), nothing else.
-    await expect(bandas.locator('source[type="image/avif"]')).toHaveCount(9);
+    // Three paintings per band (day, atardecer, night), nothing else: nine pictures, each with a phone source (`media`) and a desktop one
+    // (the widths of the two profiles differ since T2c, `anchosDelStill`).
+    await expect(bandas.locator('picture')).toHaveCount(9);
+    await expect(bandas.locator('source[type="image/avif"]')).toHaveCount(18);
     await page.waitForLoadState('load');
     const requested = () => [...urls];
     // Below the fold: nothing yet (banda2 and the faro are far down; banda1 too at least on a phone).
@@ -629,7 +631,7 @@ test.describe('A · the page paints one single scene hour (owner L9, S17)', () =
     // mix needs (the dominant one at this hour). Each band stays inside its own scene trio: never another scene's, never a v1 file.
     const estados = await bandas.evaluateAll((list) => list.map((banda) => `${(banda as HTMLElement).dataset.banda} ${(banda as HTMLElement).dataset.estado}`));
     const sceneOf: Record<string, string> = { banda1: 'bosque', banda2: 'iglesia', faro: 'faro' };
-    const names = [...new Set(requested().map((name) => /\/secciones\/((?:bosque|iglesia|faro)-(?:dia|atardecer|noche))-(?:780|1200|1344|1440)\.(?:avif|webp)$/.exec(name)?.[1] ?? name))];
+    const names = [...new Set(requested().map((name) => /\/secciones\/((?:bosque|iglesia|faro)-(?:dia|atardecer|noche))-(?:780|1200|1440|1920|2560|2880|3840)\.(?:avif|webp)$/.exec(name)?.[1] ?? name))];
     // Every request is a file of one of the three scene trios (a v1 or unknown file would stay unmatched and fail here).
     expect(names.filter((name) => !/^(?:bosque|iglesia|faro)-(?:dia|atardecer|noche)$/.test(name))).toEqual([]);
     const trio = (scene: string) => ['dia', 'atardecer', 'noche'].map((state) => `${scene}-${state}`);
@@ -711,5 +713,116 @@ test.describe('entrance of the sections (owner, 2026-12-26)', () => {
       await expect(target).toHaveCSS('animation-name', 'none');
       await expectRevealed(target, 1_000);
     }
+  });
+});
+
+// F · one painting frame per scene (T2c, the owner's «quedó como con doble fondo», 2026-12-29): on a wide desktop the iglesia band is
+// 2560 × 640 while its painting is 2.33:1; the stills cover-fit it, but the canvases (sky, coast) were stretched to the box, so the same
+// painting showed twice with different framing (the church tower, the volcano and the sailboat doubled). Every layer of a scene must
+// frame its painting like the still does. The check is on rendered pixels: the band is captured with only the still, then with only the
+// canvas layer on top, and the edge maps of the unfaded middle rows must register at zero.
+type Registro = { ncc0: number; dx: number; dy: number; nccMejor: number };
+
+/** Edge registration of two PNGs (same size) over the rows `y0…y1` (fractions of the height): normalised cross-correlation of the
+ *  Sobel maps at zero shift and the best shift within ±12 css px, measured at half resolution in the page. */
+async function registrar(page: Page, a: Buffer, b: Buffer, y0: number, y1: number): Promise<Registro> {
+  return page.evaluate(
+    async ([pa, pb, f0, f1]) => {
+      const cargar = async (base64: string) => {
+        const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+        const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+        const w = bitmap.width >> 1;
+        const h = bitmap.height >> 1;
+        const canvas = new OffscreenCanvas(w, h);
+        const g = canvas.getContext('2d', { willReadFrequently: true });
+        if (!g) throw new Error('no 2d context');
+        g.drawImage(bitmap, 0, 0, w, h);
+        const { data } = g.getImageData(0, 0, w, h);
+        const gris = new Float32Array(w * h);
+        for (let i = 0; i < w * h; i++) gris[i] = 0.299 * (data[i * 4] ?? 0) + 0.587 * (data[i * 4 + 1] ?? 0) + 0.114 * (data[i * 4 + 2] ?? 0);
+        const borde = new Float32Array(w * h);
+        for (let y = 1; y < h - 1; y++)
+          for (let x = 1; x < w - 1; x++) {
+            const i = y * w + x;
+            const gx = (gris[i - w + 1] ?? 0) + 2 * (gris[i + 1] ?? 0) + (gris[i + w + 1] ?? 0) - (gris[i - w - 1] ?? 0) - 2 * (gris[i - 1] ?? 0) - (gris[i + w - 1] ?? 0);
+            const gy = (gris[i + w - 1] ?? 0) + 2 * (gris[i + w] ?? 0) + (gris[i + w + 1] ?? 0) - (gris[i - w - 1] ?? 0) - 2 * (gris[i - w] ?? 0) - (gris[i - w + 1] ?? 0);
+            borde[i] = Math.sqrt(gx * gx + gy * gy);
+          }
+        return { w, h, borde };
+      };
+      const A = await cargar(pa ?? '');
+      const B = await cargar(pb ?? '');
+      const R = 6;
+      const ncc = (dx: number, dy: number): number => {
+        const ya = Math.round(A.h * (f0 ?? 0)) + R;
+        const yb = Math.round(A.h * (f1 ?? 1)) - R;
+        let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0, n = 0;
+        for (let y = ya; y < yb; y++)
+          for (let x = R; x < A.w - R; x++) {
+            const u = A.borde[(y + dy) * A.w + x + dx] ?? 0;
+            const v = B.borde[y * B.w + x] ?? 0;
+            sa += u; sb += v; saa += u * u; sbb += v * v; sab += u * v; n++;
+          }
+        return (sab - (sa * sb) / n) / Math.sqrt((saa - (sa * sa) / n) * (sbb - (sb * sb) / n) || 1);
+      };
+      let mejor = { dx: 0, dy: 0, v: -2 };
+      for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const v = ncc(dx, dy); if (v > mejor.v) mejor = { dx, dy, v }; }
+      return { ncc0: ncc(0, 0), dx: mejor.dx * 2, dy: mejor.dy * 2, nccMejor: mejor.v };
+    },
+    [a.toString('base64'), b.toString('base64'), y0, y1] as const,
+  );
+}
+
+/** Captures the band with every layer hidden but the ones listed (`mostrar` selectors, relative to the band). */
+async function capturarCon(page: Page, banda: Locator, id: string, mostrar: string): Promise<Buffer> {
+  const css = `[data-banda='${id}'] > *:not(${mostrar}) { visibility: hidden !important; } [data-banda='${id}']::before, [data-banda='${id}']::after { display: none !important; }`;
+  const estilo = await page.addStyleTag({ content: css });
+  const png = await banda.screenshot({ animations: 'disabled' });
+  await estilo.evaluate((el: Element) => el.remove());
+  return png;
+}
+
+test.describe('F · one painting frame per scene: no layer doubles the still (T2c)', () => {
+  // A 2560 desktop is where the iglesia band stops being 2.33:1 (2560 × 640); the phone is the other crop of the painting.
+  const caja = (movil: boolean) => (movil ? { width: 390, height: 844 } : { width: 2560, height: 1440 });
+  const dominante = { '12:00': 'dia', '22:00': 'noche' } as const;
+
+  for (const hora of ['12:00', '22:00'] as const) {
+    test(`iglesia at ${hora}: the composed sky registers on the still (same frame, no second copy of the church or the volcano)`, async ({ page, hasTouch }) => {
+      await page.setViewportSize(caja(Boolean(hasTouch)));
+      await openHero(page, sceneQuery(page, `?hora=${hora}&clima=despejado`));
+      const banda = page.locator("[data-banda='banda2']");
+      await bringIntoView(banda);
+      await expect(banda).toHaveAttribute('data-lista', 'true', { timeout: 30_000 });
+      await expect(banda).toHaveAttribute('data-estado', dominante[hora]);
+      await page.waitForTimeout(800);
+      const fijo = await capturarCon(page, banda, 'banda2', 'picture');
+      const cielo = await capturarCon(page, banda, 'banda2', 'canvas.cielo');
+      const registro = await registrar(page, fijo, cielo, 0.3, 0.68);
+      // Same frame: the best alignment is the identity (±2 px) and the edges agree where the two are both opaque.
+      expect(Math.abs(registro.dx), JSON.stringify(registro)).toBeLessThanOrEqual(2);
+      expect(Math.abs(registro.dy), JSON.stringify(registro)).toBeLessThanOrEqual(2);
+      expect(registro.ncc0, JSON.stringify(registro)).toBeGreaterThan(0.6);
+      // The coast canvas is the shore of the same frame: below the shore line it registers on the still within its own parallax scale.
+      const costa = await capturarCon(page, banda, 'banda2', 'canvas.costa');
+      const orilla = await registrar(page, fijo, costa, 0.62, 0.72);
+      expect(Math.abs(orilla.dx), JSON.stringify(orilla)).toBeLessThanOrEqual(8);
+      expect(Math.abs(orilla.dy), JSON.stringify(orilla)).toBeLessThanOrEqual(8);
+    });
+  }
+
+  test('faro at 22:00: the coast frame registers on the still', async ({ page, hasTouch }) => {
+    await page.setViewportSize(caja(Boolean(hasTouch)));
+    await openHero(page, sceneQuery(page, '?hora=22:00&clima=despejado'));
+    const banda = page.locator("[data-banda='faro']");
+    await bringIntoView(banda);
+    await expect(banda).toHaveAttribute('data-costa', /.+/, { timeout: 30_000 });
+    await page.waitForTimeout(800);
+    const fijo = await capturarCon(page, banda, 'faro', 'picture');
+    const costa = await capturarCon(page, banda, 'faro', 'canvas.faro-costa');
+    const registro = await registrar(page, fijo, costa, 0.4, 0.75);
+    expect(Math.abs(registro.dx), JSON.stringify(registro)).toBeLessThanOrEqual(2);
+    expect(Math.abs(registro.dy), JSON.stringify(registro)).toBeLessThanOrEqual(2);
+    expect(registro.ncc0, JSON.stringify(registro)).toBeGreaterThan(0.6);
   });
 });

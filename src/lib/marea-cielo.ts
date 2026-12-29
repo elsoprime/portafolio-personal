@@ -143,14 +143,3 @@ export function posicionBanco(banco: BancoBruma, seconds: number, drop: number, 
   const alfa = limitar(Math.sin(age * Math.PI) * [0.84, 0.73, 0.49][z]! * (noche ? 0.72 : 1) * densidad / 100);
   return { age, x, y, w, h, rotacion, alfa };
 }
-
-// ---------- The mobile crop ----------
-
-/** The lab paints the iglesia band over a 753-wide slice centred on 37 % of the painting on a phone (the church stays
- *  in view); on a desk the whole 1440-wide canvas. */
-export const RECORTES = { escritorio: { ancho: 1440, centro: 0 }, movil: { ancho: 753, centro: 0.37 } } as const;
-
-export function recorte(movil: boolean): { ancho: number; desplazamiento: number } {
-  const r = movil ? RECORTES.movil : RECORTES.escritorio;
-  return { ancho: r.ancho, desplazamiento: (1440 - r.ancho) * r.centro };
-}

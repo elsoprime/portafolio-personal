@@ -3,8 +3,9 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { getEscena, subscribeEscena } from '@/lib/atmosfera-store';
-import { ANCHO_FUENTE_BOSQUE, escalaBosque, fuentesBosque, NOMBRES_CAPA, PLANOS_ATRAS_ADELANTE, type Plano } from '@/lib/bosque-escena';
+import { anchoBase, fuentesBosque, NOMBRES_CAPA, PLANOS_ATRAS_ADELANTE, type Plano } from '@/lib/bosque-escena';
 import { perfilPorAncho } from '@/lib/recorrido-chiloe';
+import { anchoFisico, elegirAncho, escalaDeFuente } from '@/lib/secciones-recursos';
 import { useEscenaAnimable } from '../use-escena-animable';
 import { crearBosque, type Bosque } from './bosque-motor';
 import './bosque.css';
@@ -24,20 +25,25 @@ function Ventana() {
   useEffect(() => {
     const ventana = ref.current;
     if (!ventana) return;
+    const base = ventana.querySelector<HTMLCanvasElement>('canvas[data-base]');
+    if (!base) return;
     const planos = {} as Record<Plano, HTMLCanvasElement>;
     for (const n of PLANOS_ATRAS_ADELANTE) {
       const canvas = ventana.querySelector<HTMLCanvasElement>(`canvas[data-plane="${n}"]`);
       if (!canvas) return;
       planos[n] = canvas;
     }
-    const anchoFuente = ANCHO_FUENTE_BOSQUE[perfilPorAncho(window.innerWidth)];
-    const escala = escalaBosque({
-      anchoFuente,
-      anchoCss: ventana.clientWidth,
-      dpr: window.devicePixelRatio,
-      aspecto: ventana.clientWidth / Math.max(1, ventana.clientHeight),
+    // The file by what the plane paints on screen (css width of the plane × density) within the memory cap, and the one factor from the
+    // lab's 1914 × 822 to that file (T2c); every mask, patch and detail of the motor is scaled by it.
+    const aspecto = ventana.clientWidth / Math.max(1, ventana.clientHeight);
+    const anchoFuente = elegirAncho({
+      escena: 'bosque',
+      perfil: perfilPorAncho(window.innerWidth),
+      anchoNecesario: anchoFisico(ventana.clientWidth * anchoBase(aspecto), window.devicePixelRatio),
     });
-    const bosque = crearBosque({ ventana, planos, fuentes: fuentesBosque(anchoFuente), escala });
+    const escala = escalaDeFuente('bosque', anchoFuente);
+    ventana.dataset.fuente = String(anchoFuente);
+    const bosque = crearBosque({ ventana, planos, base, fuentes: fuentesBosque(anchoFuente), escala });
     motor.current = bosque;
     const aplicar = (): void => {
       const escena = getEscena();
@@ -68,6 +74,7 @@ function Ventana() {
 
   return (
     <div ref={ref} className='bosque-ventana' data-bosque='esperando' data-movimiento='pausado'>
+      <canvas data-base='' aria-hidden='true' />
       {PLANOS_ATRAS_ADELANTE.map((n) => (
         <canvas key={n} data-plane={n} data-capa={NOMBRES_CAPA[n - 1]} aria-hidden='true' />
       ))}

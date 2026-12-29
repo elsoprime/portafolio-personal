@@ -12,7 +12,7 @@ const FASE = { '06:30': '1.500', '07:00': '1.000', '12:00': '0.000', '16:00': '0
 
 const banda = (page: Page) => page.locator('[data-banda="banda1"]');
 const ventana = (page: Page) => page.locator('[data-banda="banda1"] .bosque-ventana');
-const planos = (page: Page) => ventana(page).locator('canvas');
+const planos = (page: Page) => ventana(page).locator('canvas[data-plane]');
 const mostrarBanda = (page: Page) => banda(page).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
 
 async function abrirBosque(page: Page, query: string) {
@@ -21,15 +21,15 @@ async function abrirBosque(page: Page, query: string) {
   await expect(ventana(page)).toHaveAttribute('data-bosque', 'listo', { timeout: 60_000 });
 }
 
-/** The translate (percent of the plane) of each plane, back to front. */
+/** The horizontal translate (percent of the plane's width) of each plane from the rest position, back to front. The planes sit in boxes of
+ *  whole physical pixels (T2c) moved by css px; the fixed base under them (`canvas[data-base]`) is the rest position. */
 async function desplazamientos(page: Page): Promise<number[]> {
-  const out = await planos(page).evaluateAll((canvases) =>
-    canvases.map((c) => {
-      const m = /translate3d\((-?[\d.]+)%/.exec((c as HTMLElement).style.transform);
-      return m ? Number(m[1]) : Number.NaN;
-    }),
-  );
-  return out;
+  return ventana(page).evaluate((caja) => {
+    const x = (c: Element): number => new DOMMatrix(getComputedStyle(c).transform).e;
+    const base = caja.querySelector('canvas[data-base]');
+    const reposo = base ? x(base) : Number.NaN;
+    return [...caja.querySelectorAll('canvas[data-plane]')].map((c) => ((x(c) - reposo) / parseFloat(getComputedStyle(c).width)) * 100);
+  });
 }
 
 const dato = async (target: Locator, nombre: string) => Number(await target.getAttribute(nombre));
@@ -42,12 +42,15 @@ test.describe('Chiloé adentro', () => {
     expect(await planos(page).evaluateAll((c) => c.map((x) => x.getAttribute('data-plane')))).toEqual(['5', '4', '3', '2', '1']);
     await expect(banda(page)).toHaveAttribute('aria-hidden', 'true');
     await expect(banda(page)).toHaveAttribute('data-lienzo', 'listo');
-    // The planes are drawn in the 1914 × 822 space scaled by the buffer resolution; none is empty.
+    // The planes are drawn in the 1914 × 822 space scaled by the factor of the source the scene picked (780 up to 2880 wide by css width ×
+    // density, T2c); none is empty.
     const medidas = await planos(page).evaluateAll((c) => c.map((x) => [(x as HTMLCanvasElement).width, (x as HTMLCanvasElement).height]));
     for (const [w, h] of medidas) {
-      expect(w).toBeGreaterThan(900);
+      expect(w).toBeGreaterThanOrEqual(780);
       expect(Math.abs((w ?? 0) / (h ?? 1) - 1914 / 822)).toBeLessThan(0.01);
     }
+    // Under the five planes there is a sixth canvas, the fixed opaque mix of the hour that only fills their gaps (T2c, paralaje-bosque.spec.ts).
+    await expect(ventana(page).locator('canvas[data-base]')).toHaveCount(1);
     // The server still stays underneath (CLS 0, serves without JS): its picture is in the DOM.
     await expect(banda(page).locator('picture.banda-still-dia img')).toBeAttached();
     // Nothing of the scene takes a click or a tap: the planes are inert, the scene box only listens.
@@ -114,7 +117,7 @@ test.describe('Chiloé adentro', () => {
     if (!caja) throw new Error('no scene box');
     const y = caja.y + caja.height / 2;
     await page.mouse.move(caja.x + caja.width * 0.98, y, { steps: 4 });
-    await expect.poll(async () => Math.abs(((await desplazamientos(page))[4] ?? 0) + 50)).toBeGreaterThan(1.5);
+    await expect.poll(async () => Math.abs((await desplazamientos(page))[4] ?? 0)).toBeGreaterThan(1.5);
     await page.waitForTimeout(1500);
     const derecha = await desplazamientos(page);
     await page.mouse.move(caja.x + caja.width * 0.02, y, { steps: 4 });
@@ -211,7 +214,7 @@ test.describe('Chiloé adentro', () => {
   test('it loads the three paintings only near the viewport', async ({ page }) => {
     const pedidos: string[] = [];
     page.on('request', (r) => {
-      if (/\/secciones\/bosque-(dia|atardecer|noche)-(1200|1440)\.(avif|webp)/.test(r.url())) pedidos.push(r.url());
+      if (/\/secciones\/bosque-(dia|atardecer|noche)-(780|1200|1440|1920|2560|2880|3840)\.(avif|webp)/.test(r.url())) pedidos.push(r.url());
     });
     await openHero(page, '?hora=12:00&clima=despejado');
     await expect(ventana(page)).toHaveAttribute('data-bosque', 'esperando');

@@ -172,9 +172,26 @@ export function posicionPlano(plano: Plano, aspecto: number, m: Movimiento, prof
   };
 }
 
-/** The CSS of a plane for a position. */
-export function transformPlano(p: PosicionPlano): string {
-  return `translate3d(${-50 + p.dx}%,${-50 + p.dy}%,0) rotate(${p.giro}deg)`;
+/** Box of a plane inside the scene in css px, every value a whole number of physical pixels; `x`, `y` are its top-left corner. */
+export type CajaPlano = { ancho: number; alto: number; x: number; y: number };
+
+/**
+ * Where a plane is drawn, rounded to physical pixels (the lab's parallax correction: «coordenadas y dimensiones redondeadas a píxeles
+ * físicos»). The plane is `p.ancho` percent of the scene wide, its height follows the buffer's aspect, it is centred on the scene and moved
+ * by `dx`/`dy` percent of its own size; each of size and corner is rounded once, in device pixels, so no plane lands on a fraction of a pixel
+ * (which would resample its edge and open a seam against the fixed base under it). The base is the same box with the plane at rest.
+ */
+export function cajaFisica(escena: { ancho: number; alto: number }, dpr: number, aspectoLienzo: number, p: PosicionPlano): CajaPlano {
+  const ancho = Math.round(((escena.ancho * p.ancho) / 100) * dpr);
+  const alto = Math.round(ancho / aspectoLienzo);
+  const x = Math.round((Math.round(escena.ancho * dpr) - ancho) / 2 + (p.dx / 100) * ancho);
+  const y = Math.round((Math.round(escena.alto * dpr) - alto) / 2 + (p.dy / 100) * alto);
+  return { ancho: ancho / dpr, alto: alto / dpr, x: x / dpr, y: y / dpr };
+}
+
+/** The CSS transform of a box (the plane is positioned from the scene's top-left corner) and the foliage's sway in degrees. */
+export function transformCaja(c: CajaPlano, giro: number): string {
+  return `translate3d(${c.x}px,${c.y}px,0) rotate(${giro}deg)`;
 }
 
 /** Tilt (degrees) of the two halves of the foliage and the pudú's breathing, from the lab's `leaves`/`fauna`/`insect`. */
@@ -194,23 +211,8 @@ export const INTERVALO_PINTADO = 0.04;
 /** The largest dt of a frame (a resumed tab never jumps). */
 export const DT_MAXIMO = 0.075;
 
-/** Width of the painting loaded per profile: a phone shows the band about 690 css px wide, so the 1200 file is enough there. */
-export const ANCHO_FUENTE_BOSQUE = { desktop: 1440, mobile: 1200 } as const;
-
 /** Time budget of the relight per frame (ms): the five planes are re-tinted in slices of at most this, see `avanzarLuz`. */
 export const PRESUPUESTO_LUZ_MS = 8;
-
-/**
- * Pixels per lab unit of the five buffers and visible planes. The lab works at 1914 × 822, but the paintings shipped are 1440 (or 1200)
- * wide and the screen shows the plane at `anchoCss × anchoBase` css px × the device pixel ratio (capped at 2): a buffer finer than
- * either of the two draws pixels nobody can see, and the recomposition costs the square of it (measured, .evidencia/t4c). The result
- * rounds up to 5 % steps and never drops below .5 or above 1.
- */
-export function escalaBosque(e: { anchoFuente: number; anchoCss: number; dpr: number; aspecto: number }): number {
-  const pantalla = (Math.min(2, e.dpr) * e.anchoCss * anchoBase(e.aspecto)) / BOSQUE_W;
-  const necesaria = Math.min(e.anchoFuente / BOSQUE_W, pantalla);
-  return Math.min(1, Math.max(0.5, Math.ceil(necesaria * 20 - 1e-9) / 20));
-}
 
 /** The three paintings of the trio in the order the mix reads them: [avif, webp] of day, atardecer, night. */
 export function fuentesBosque(ancho: number): [string, string][] {

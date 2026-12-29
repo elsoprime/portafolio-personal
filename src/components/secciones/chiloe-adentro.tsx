@@ -10,7 +10,6 @@ import './chiloe-adentro.css';
 
 export const BOSQUE = {
   nombre: 'bosque',
-  anchos: [780, 1200, 1440],
   ancho: 1440,
   alto: 618,
 } as const;

@@ -2,7 +2,8 @@ import type { Estado } from '@/lib/atmosfera';
 import { getEscena, subscribeEscena } from '@/lib/atmosfera-store';
 import { anguloHaz, apuntarHaz, esNoche, MAR, nivelHaz, sombraFaro } from '@/lib/faro-escena';
 import { LIENZO, RECORRIDO_CHILOE } from '@/lib/recorrido-chiloe';
-import { COSTA, limpiarAgua, mezclarCosta, pintarAgua, SUPERFICIE, sembrar } from './dibujo';
+import { anchoFisico, elegirAncho, escalaDeFuente, rutaDeFuente } from '@/lib/secciones-recursos';
+import { dimensionesCosta, limpiarAgua, mezclarCosta, pintarAgua, sembrar, superficieAgua } from './dibujo';
 
 /**
  * The scene unit of the Faro de Ancud (T4d, S16 §11, S17): over the server still of the band it lays the coast canvas (the mixed
@@ -59,24 +60,10 @@ function crearHaz(): { raiz: SVGSVGElement; baliza: SVGGElement; rayo: SVGPathEl
   return { raiz, baliza, rayo, paradasRayo };
 }
 
-type Origen = { avif: string | null; webp: string | null; sizes: string };
-
-/** The srcset of a state's painting, read from the server still (so the scene never repeats the file names): AVIF first, WebP behind. */
-function origenDe(banda: HTMLElement, estado: Estado): Origen | null {
-  const imagen = banda.querySelector<HTMLImageElement>(`.banda-still-${estado} img`);
-  if (!imagen) return null;
-  const fuente = banda.querySelector<HTMLSourceElement>(`.banda-still-${estado} source[type="image/avif"]`);
-  return { avif: fuente?.srcset ?? null, webp: imagen.getAttribute('srcset'), sizes: fuente?.sizes ?? imagen.sizes };
-}
-
 export function montarFaro(banda: HTMLElement, escena: HTMLElement): EscenaFaro | null {
   const costa = capa('canvas', 'faro-costa');
-  costa.width = COSTA.ancho;
-  costa.height = COSTA.alto;
   const niebla = capa('div', 'faro-niebla');
   const lienzoMar = capa('canvas', 'faro-mar');
-  lienzoMar.width = SUPERFICIE.ancho;
-  lienzoMar.height = SUPERFICIE.alto;
   const contextoCosta = costa.getContext('2d');
   const contextoMar = lienzoMar.getContext('2d');
   if (!contextoCosta || !contextoMar) return null;
@@ -84,12 +71,27 @@ export function montarFaro(banda: HTMLElement, escena: HTMLElement): EscenaFaro 
   const gm: CanvasRenderingContext2D = contextoMar;
   const haz = crearHaz();
   banda.append(costa, niebla, lienzoMar, haz.raiz);
+  // The file by what the stage paints on screen (the width of the layers, css × density) within the memory cap, and the one factor from
+  // the lab's 620 × 349 water space to it (T2c): the coast frame and the sea are drawn at the source's own pixels.
+  const movil = window.matchMedia('(max-width: 900px)');
+  const anchoFuente = elegirAncho({
+    escena: 'faro',
+    perfil: movil.matches ? 'mobile' : 'desktop',
+    anchoNecesario: anchoFisico(lienzoMar.getBoundingClientRect().width, window.devicePixelRatio),
+  });
+  const escalaAgua = escalaDeFuente('faro', anchoFuente);
+  const dimensiones = dimensionesCosta(anchoFuente);
+  costa.width = dimensiones.ancho;
+  costa.height = dimensiones.alto;
+  const superficie = superficieAgua(escalaAgua);
+  lienzoMar.width = superficie.ancho;
+  lienzoMar.height = superficie.alto;
+  banda.dataset.fuente = String(anchoFuente);
 
   const trazoMar = new Path2D(MAR);
   const gotas = sembrar();
   const trio: Array<HTMLImageElement | null> = [null, null, null];
   const pedidas = new Set<number>();
-  const movil = window.matchMedia('(max-width: 900px)');
   const perfil = () => RECORRIDO_CHILOE.profiles[movil.matches ? 'mobile' : 'desktop'];
 
   let vivo = true;
@@ -117,16 +119,14 @@ export function montarFaro(banda: HTMLElement, escena: HTMLElement): EscenaFaro 
     if (banda.dataset.agua !== valor) banda.dataset.agua = valor;
   }
 
+  /** The painting of a state of the trio at the chosen width: AVIF first, WebP behind. */
   function pedir(i: number): void {
-    if (trio[i] || pedidas.has(i)) return;
     const estadoPintura = TRIO[i];
-    const origen = estadoPintura ? origenDe(banda, estadoPintura) : null;
-    if (!origen) return;
+    if (trio[i] || pedidas.has(i) || !estadoPintura) return;
     pedidas.add(i);
-    const cargar = (srcset: string, siguiente: string | null): void => {
+    const cargar = (formato: 'avif' | 'webp'): void => {
       const imagen = new Image();
-      imagen.sizes = origen.sizes;
-      imagen.srcset = srcset;
+      imagen.src = rutaDeFuente('faro', estadoPintura, anchoFuente, formato);
       imagen.decode().then(
         () => {
           if (!vivo) return;
@@ -134,12 +134,11 @@ export function montarFaro(banda: HTMLElement, escena: HTMLElement): EscenaFaro 
           pintarCosta();
         },
         () => {
-          if (vivo && siguiente) cargar(siguiente, null);
+          if (vivo && formato === 'avif') cargar('webp');
         },
       );
     };
-    const primero = origen.avif ?? origen.webp;
-    if (primero) cargar(primero, origen.avif ? origen.webp : null);
+    cargar('avif');
   }
 
   /** The coast frame at the current visual hour (`tintSea`): the mix of the trio, only while the scene is in view and only when
@@ -210,7 +209,7 @@ export function montarFaro(banda: HTMLElement, escena: HTMLElement): EscenaFaro 
     angulo = anguloHaz(angulo, objetivo, barrido, dt);
     if (nivel > 0) haz.rayo.style.transform = `rotate(${angulo}rad)`;
     if (oceano.speedMultiplier > 0 && ahora - ultimoAgua >= CUADRO_AGUA_MS) {
-      pintarAgua(gm, costa, trazoMar, gotas, { t, noche: banda.dataset.noche === 'true', intensidad: oceano.intensityPercent / 100, espuma: oceano.foamPercent });
+      pintarAgua(gm, costa, trazoMar, gotas, { t, noche: banda.dataset.noche === 'true', intensidad: oceano.intensityPercent / 100, espuma: oceano.foamPercent }, escalaAgua);
       ultimoAgua = ahora;
       cuadros += 1;
       if (cuadros % 8 === 0) banda.dataset.cuadros = String(cuadros);
@@ -266,7 +265,7 @@ export function montarFaro(banda: HTMLElement, escena: HTMLElement): EscenaFaro 
         haz.rayo.style.transform = 'none';
         angulo = 0;
         objetivo = null;
-        if (!eraReducida) limpiarAgua(gm);
+        if (!eraReducida) limpiarAgua(gm, escalaAgua);
       }
       if (estado.animable) pintarCosta();
       if (frame && !animando()) {
@@ -292,7 +291,7 @@ export function montarFaro(banda: HTMLElement, escena: HTMLElement): EscenaFaro 
       costa.width = 0;
       lienzoMar.width = 0;
       trio.fill(null);
-      for (const nombre of ['haz', 'noche', 'costa', 'agua', 'cuadros']) delete banda.dataset[nombre];
+      for (const nombre of ['haz', 'noche', 'costa', 'agua', 'cuadros', 'fuente']) delete banda.dataset[nombre];
       banda.style.removeProperty('--faro-sombra');
     },
   };

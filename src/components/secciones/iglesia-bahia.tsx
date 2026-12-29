@@ -11,7 +11,6 @@ import './iglesia-bahia.css';
 
 const IGLESIA = {
   nombre: 'iglesia',
-  anchos: [780, 1200, 1440],
   ancho: 1440,
   alto: 617,
 } as const;

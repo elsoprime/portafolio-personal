@@ -9,21 +9,13 @@ import './faro-ancud.css';
  * atmosphere (`atmosfera-store`) and paused by `use-escena-animable`. Without JS, or with reduced motion, the still is the scene.
  */
 
-const FARO_COSTA = {
+const FARO = {
   nombre: 'faro',
-  anchos: [780, 1200, 1344],
   ancho: 1440,
   alto: 810,
 } as const;
 
-const FARO_ATARDECER = {
-  nombre: 'faro',
-  anchos: [780, 1200, 1440],
-  ancho: 1440,
-  alto: 810,
-} as const;
-
-const IMAGENES: ImagenesBanda = { dia: FARO_COSTA, atardecer: FARO_ATARDECER, noche: FARO_COSTA };
+const IMAGENES: ImagenesBanda = { dia: FARO, atardecer: FARO, noche: FARO };
 
 export function FaroAncud({ estado, fase, encima, debajo }: BandaProps) {
   return (

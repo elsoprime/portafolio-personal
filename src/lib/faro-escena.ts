@@ -7,8 +7,9 @@ import { LIENZO } from './recorrido-chiloe';
  * (atmosfera-store.ts) and the ocean and beam strengths from the profiles of recorrido-chiloe.ts. Unit tests pin every formula.
  */
 
-/** The logical space of the water canvas (the lab clears 620 × 349 under `setTransform(2, …)` on a 1240 × 698 canvas). */
-export const AGUA = { ancho: 620, alto: 349, escala: 2, filaInicial: 155, filaFinal: 330, rampa: 105, particulas: 156, semillas: 312 } as const;
+/** The logical space of the water canvas (the lab clears 620 × 349 under `setTransform(2, …)` on a 1240 × 698 canvas; the site draws the
+ *  same space through `escalaDeFuente('faro', …)` pixels per unit, secciones-recursos.ts). */
+export const AGUA = { ancho: 620, alto: 349, filaInicial: 155, filaFinal: 330, rampa: 105, particulas: 156, semillas: 312 } as const;
 
 /** The sea of the coast, a Path2D string in the logical space (referencia.html L454): the water never leaves it. */
 export const MAR = 'M0 155H349L327 171 314 188 302 212 291 223 278 234 275 252 261 260 245 279 229 301 190 310 151 328 124 306 108 273 98 243 78 218 43 208 0 194Z';
