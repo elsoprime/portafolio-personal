@@ -226,6 +226,7 @@ export function crearBosque({ ventana, planos, fuentes, escala }: OpcionesBosque
       sucia = escena !== null && escena.fase !== mix;
       recomposiciones += 1;
       if (cicloMs > recompMax) recompMax = cicloMs;
+      ventana.dataset.luz = mix.toFixed(3);
       ventana.dataset.recomposiciones = String(recomposiciones);
       ventana.dataset.recomposicionMs = cicloMs.toFixed(2);
       ventana.dataset.recomposicionMax = recompMax.toFixed(2);
@@ -492,6 +493,7 @@ export function crearBosque({ ventana, planos, fuentes, escala }: OpcionesBosque
     }
     dibujarNiebla();
     ventana.dataset.composicion = tiempos.join(' ');
+    ventana.dataset.luz = mix.toFixed(3);
     listo = true;
     posicionar();
     ventana.dataset.bosque = 'listo';
