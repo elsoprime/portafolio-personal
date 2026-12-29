@@ -1,0 +1,61 @@
+/*
+ * «Umbral de marea» (bandas-secciones T5b): the portrait block as its own control, in «Sobre mí» (.about-portrait[data-umbral]) and in the
+ * Habitación's ficha (.about-ficha-portrait[data-umbral]). Faithful to referencia.html CSS 186-204, adapted to the site: the lab's halo is
+ * the figure's own halo (::before, the CMS blur) with the alternate aura (::after) fading in; the lab's article overlay is the section's
+ * (#sobre-mi::before), peach on light tones and plum on dark ones (FONDO_ALTERNO in src/lib/retrato-umbral.ts repeats these literals).
+ * The single-photo figure never loads any of this.
+ */
+
+[data-umbral] { perspective: 950px; --aura-x: 0px; --aura-y: 0px; }
+
+.umbral-retrato { display: block; position: relative; width: 100%; padding: 0; margin: 0; border: 0; border-radius: 48%; background: transparent; color: inherit; font: inherit; cursor: pointer;
+  appearance: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transform-style: preserve-3d; transition: transform .32s ease-out; }
+.umbral-retrato:focus-visible { outline: 3px solid var(--accent-text, var(--accent, #06d6a0)); outline-offset: 4px; }
+.umbral-retrato img { object-fit: cover; }
+/* The canvas wears exactly what the picture wears (the CMS knobs and the four dissolving edges), so the effect lives inside the same oval. */
+.umbral-lienzo, .umbral-brillo { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.about-portrait .umbral-lienzo { opacity: var(--portrait-opacity, .92); translate: var(--portrait-x, 0px) var(--portrait-y, 0px); scale: var(--portrait-scale, 1);
+  mask-image: var(--portrait-mask); -webkit-mask-image: var(--portrait-mask); mask-composite: intersect; -webkit-mask-composite: source-in; }
+.umbral-brillo { background: radial-gradient(ellipse at var(--mx, 20%) var(--my, 30%), #f3ffff2d, transparent 46%); opacity: 0; transition: opacity .35s; transform: translateZ(14px);
+  mask-image: radial-gradient(ellipse 50% 50%, #000 64%, #000b 81%, transparent); -webkit-mask-image: radial-gradient(ellipse 50% 50%, #000 64%, #000b 81%, transparent); }
+.umbral-retrato:hover .umbral-brillo { opacity: 1; }
+/* While the tide runs the canvas draws both photos; the real <img> waits underneath. */
+[data-umbral][data-transicion] .umbral-retrato img { visibility: hidden; }
+
+/* The halo: the figure's own (::before, the CMS blur) moves against the pointer and gives way to the warm aura (::after) with the alternate photo. */
+.about-portrait[data-umbral]::before { translate: var(--aura-x) var(--aura-y); transition: opacity .75s, translate .45s; }
+.about-portrait[data-umbral]::after { content: ''; position: absolute; inset: 10% 6% 18%; z-index: -1; pointer-events: none; opacity: 0; translate: var(--aura-x) var(--aura-y);
+  background: radial-gradient(closest-side, #ff9451 25%, transparent 100%); filter: blur(var(--portrait-blur, 10px)); transition: opacity .75s, translate .45s; }
+.about-portrait[data-umbral][data-elegido='alterno']::before { opacity: 0; }
+.about-portrait[data-umbral][data-elegido='alterno']::after { opacity: .85; }
+
+/* The section background of the alternate photo (lab 191-198): an overlay that fades in over the section's own painted hour, full-bleed like it,
+   its top and bottom melting into the neighbours. Peach by day, plum by night, from the tone of the painted hour. */
+#sobre-mi:has(.about-portrait[data-umbral]) { position: relative; isolation: isolate; }
+#sobre-mi:has(.about-portrait[data-umbral])::before { content: ''; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; pointer-events: none; opacity: 0; transition: opacity .82s ease;
+  background: linear-gradient(var(--base), transparent 22%), linear-gradient(transparent 78%, var(--end)), radial-gradient(ellipse at 30% 55%, #fff3df, transparent 72%), #f5d7ba; }
+#sobre-mi[data-tone='dark']:has(.about-portrait[data-umbral])::before { background: linear-gradient(var(--base), transparent 22%), linear-gradient(transparent 78%, var(--end)), radial-gradient(ellipse at 30% 60%, #1c172b, transparent 70%), #452238; }
+#sobre-mi:has(.about-portrait[data-elegido='alterno'])::before { opacity: 1; }
+/* The lab's colours need two inks repainted to keep WCAG AA: the accent text on peach and the muted text on plum. */
+#hero ~ #contenido > #sobre-mi[data-tone='light']:has(.about-portrait[data-elegido='alterno']) { --accent-text: #096a54; }
+#hero ~ #contenido > #sobre-mi[data-tone='dark']:has(.about-portrait[data-elegido='alterno']) { --muted: #94a3b8; }
+
+/* The ficha of the Habitación: the photo keeps its wooden frame on the button, and the warm halo sits behind it. */
+.about-ficha-portrait[data-umbral] { position: relative; isolation: isolate; width: 100%; }
+.about-ficha-portrait[data-umbral] .umbral-retrato { width: min(260px, 100%); border-radius: 10px; border: 1px solid #926038; box-shadow: 0 14px 24px #000a; }
+.about-ficha-portrait[data-umbral] img { width: 100%; max-height: 52vh; border: 0; box-shadow: none; border-radius: 10px; }
+.about-ficha-portrait[data-umbral] .umbral-lienzo { border-radius: 10px; }
+.about-ficha-portrait[data-umbral]::before, .about-ficha-portrait[data-umbral]::after { content: ''; position: absolute; inset: -6% 10%; z-index: -1; pointer-events: none; filter: blur(14px); translate: var(--aura-x) var(--aura-y); transition: opacity .75s, translate .45s; }
+.about-ficha-portrait[data-umbral]::before { background: radial-gradient(closest-side, #ffdfa25c 25%, transparent 100%); }
+.about-ficha-portrait[data-umbral]::after { background: radial-gradient(closest-side, #ff9451 25%, transparent 100%); opacity: 0; }
+.about-ficha-portrait[data-umbral][data-elegido='alterno']::before { opacity: 0; }
+.about-ficha-portrait[data-umbral][data-elegido='alterno']::after { opacity: .7; }
+@media (max-width: 700px) {
+  .about-ficha-portrait[data-umbral] .umbral-retrato { width: min(130px, 100%); }
+  .about-ficha-portrait[data-umbral] img { max-height: 22vh; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .umbral-retrato, .umbral-brillo, .about-portrait[data-umbral]::before, .about-portrait[data-umbral]::after,
+  #sobre-mi:has(.about-portrait[data-umbral])::before, .about-ficha-portrait[data-umbral]::before, .about-ficha-portrait[data-umbral]::after { transition: none; }
+}

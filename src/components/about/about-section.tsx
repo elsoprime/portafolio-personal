@@ -1,12 +1,29 @@
 import Image from 'next/image';
+import { RetratoUmbral } from '@/components/retrato/retrato-umbral';
 import { Section } from '@/components/section';
 import { aboutCards, highlightAbout, whoamiRows } from '@/lib/about';
 import { cssVars } from '@/lib/css-vars';
 import type { Photo, Profile } from '@/types/content';
 
+const PORTRAIT_SIZES = '(max-width: 900px) 300px, 430px';
+
 export function AboutSection({ profile, photos }: { profile: Profile; photos: Photo[] }) {
   const rows = whoamiRows(profile);
   const cards = aboutCards(profile.solve);
+  // The CMS knobs of the portrait (D-T2), the same for the plain figure and the one with the Umbral de marea (T5b).
+  const portraitKnobs = cssVars({
+    '--portrait-opacity': profile.portraitOpacity,
+    '--portrait-blur': `${profile.portraitBlur}px`,
+    '--portrait-scale': profile.portraitScale,
+    '--portrait-x': `${profile.portraitX}px`,
+    '--portrait-y': `${profile.portraitY}px`,
+    '--mask-stop': `${profile.maskStop}%`,
+  });
+  const caption = (
+    <figcaption>
+      <span>~/</span>retrato.png
+    </figcaption>
+  );
 
   return (
     <Section id='sobre-mi' kicker='cat sobre-mi.md' title='Sobre mí'>
@@ -66,28 +83,24 @@ export function AboutSection({ profile, photos }: { profile: Profile; photos: Ph
         </div>
 
         {profile.portraitUrl ? (
-          <figure
-            className='about-portrait reveal'
-            style={cssVars({
-              '--portrait-opacity': profile.portraitOpacity,
-              '--portrait-blur': `${profile.portraitBlur}px`,
-              '--portrait-scale': profile.portraitScale,
-              '--portrait-x': `${profile.portraitX}px`,
-              '--portrait-y': `${profile.portraitY}px`,
-              '--mask-stop': `${profile.maskStop}%`,
-            })}
-          >
-            <Image
-              src={profile.portraitUrl}
-              alt={`Retrato de ${profile.displayName}`}
-              width={570}
-              height={760}
-              sizes='(max-width: 900px) 300px, 430px'
-            />
-            <figcaption>
-              <span>~/</span>retrato.png
-            </figcaption>
-          </figure>
+          profile.portraitAlternateUrl ? (
+            <RetratoUmbral
+              variante='sobre-mi'
+              nombre={profile.displayName}
+              principal={profile.portraitUrl}
+              alterna={profile.portraitAlternateUrl}
+              aspecto={profile.portraitAspect}
+              sizes={PORTRAIT_SIZES}
+              estilo={portraitKnobs}
+            >
+              {caption}
+            </RetratoUmbral>
+          ) : (
+            <figure className='about-portrait reveal' style={portraitKnobs}>
+              <Image src={profile.portraitUrl} alt={`Retrato de ${profile.displayName}`} width={570} height={760} sizes={PORTRAIT_SIZES} />
+              {caption}
+            </figure>
+          )
         ) : null}
       </div>
 

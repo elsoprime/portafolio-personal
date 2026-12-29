@@ -8,6 +8,8 @@ const FormatSchema = z.object({ url: z.string() });
 
 const MediaSchema = z.object({
   url: z.string(),
+  width: z.number().nullish(),
+  height: z.number().nullish(),
   formats: z
     .object({
       large: FormatSchema.optional(),
@@ -41,6 +43,11 @@ function mediaUrl(media: Media | null | undefined, order: readonly FormatName[])
     if (url) return resolveUrl(url);
   }
   return resolveUrl(media.url);
+}
+
+function aspect(media: Media | null | undefined): number | undefined {
+  const { width, height } = media ?? {};
+  return width && height && width > 0 && height > 0 ? width / height : undefined;
 }
 
 const StringList = z
@@ -152,6 +159,8 @@ export const ProfileSchema = z
     // The original (896 px wide today): the medium format (562 px) is blurry at DPR 2 in a 430 px column (T2).
     portraitUrl: mediaUrl(row.portrait, ORIGINAL_ONLY),
     portraitAlternateUrl: mediaUrl(row.portraitAlternate, ORIGINAL_ONLY),
+    // width / height of the main photo: the box both photos are cover-fitted into, so swapping them moves nothing (T5b).
+    portraitAspect: aspect(row.portrait),
     // D-T2: opacity, halo blur (px), scale, offset (px) and where the fade starts (%), clamped so a typo in the CMS cannot hide or break the portrait.
     portraitOpacity: knob(row.portraitOpacity, 0.92, 0, 1),
     portraitBlur: knob(row.portraitBlur, 10, 0, 80),

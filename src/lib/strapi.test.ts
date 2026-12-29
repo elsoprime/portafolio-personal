@@ -278,6 +278,7 @@ describe('getProfile', () => {
       contactEmail: undefined,
       portraitUrl: undefined,
       portraitAlternateUrl: undefined,
+      portraitAspect: undefined,
       portraitOpacity: 0.92,
       maskStop: 72,
     });

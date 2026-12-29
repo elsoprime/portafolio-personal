@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { RECORRIDO_CHILOE } from './recorrido-chiloe';
-import { coloresSeccion, escena, tono } from './atmosfera';
-import { auraDesplazada, FONDO_ALTERNO, LAB, easeMarea, perfilUmbral, poseRetrato, radioMarea } from './retrato-umbral';
+import { escena, tono } from './atmosfera';
+import { AURA_ALTERNA, auraDesplazada, FONDO_ALTERNO, LAB, easeMarea, perfilUmbral, poseRetrato, radioMarea } from './retrato-umbral';
 
 describe('Umbral de marea · the approved numbers', () => {
   it('takes the tilt and the duration from the lab profile (10°, 1430 ms), on desktop and phone', () => {
@@ -78,6 +79,16 @@ describe('FONDO_ALTERNO (the section background of the alternate photo)', () => 
         expect(contraste(tinta, fondo.base), `${h}h ${tonoHora} ${nombre} ${tinta} on ${fondo.base}`).toBeGreaterThanOrEqual(4.5);
       }
     }
-    expect(coloresSeccion(12).base).toMatch(/^#|rgb/);
+  });
+
+  it('is what the stylesheet paints (same literals, same two repainted inks)', () => {
+    const css = readFileSync(new URL('../components/retrato/retrato-umbral.css', import.meta.url), 'utf8');
+    for (const tono of ['light', 'dark'] as const) {
+      expect(css).toContain(FONDO_ALTERNO[tono].base);
+      expect(css).toContain(FONDO_ALTERNO[tono].centro);
+    }
+    expect(css).toContain(`--accent-text: ${FONDO_ALTERNO.light.tintas.acento}`);
+    expect(css).toContain(`--muted: ${FONDO_ALTERNO.dark.tintas.suave}`);
+    expect(css).toContain(AURA_ALTERNA);
   });
 });

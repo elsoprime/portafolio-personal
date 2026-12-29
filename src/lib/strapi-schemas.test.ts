@@ -80,6 +80,13 @@ describe('ProfileSchema alternate portrait (T5b, D1)', () => {
     expect(parsed.portraitAlternateUrl).toMatch(/^https?:\/\//);
   });
 
+  it('gives the aspect of the main portrait, so the box of the two photos never moves when they swap (CLS 0)', () => {
+    expect(ProfileSchema.parse({ ...profileRow, portrait: { ...media, width: 1200, height: 2075 } }).portraitAspect).toBeCloseTo(1200 / 2075, 10);
+    expect(ProfileSchema.parse({ ...profileRow, portrait: media }).portraitAspect).toBeUndefined();
+    expect(ProfileSchema.parse({ ...profileRow, portrait: { ...media, width: 0, height: 10 } }).portraitAspect).toBeUndefined();
+    expect(ProfileSchema.parse(profileRow).portraitAspect).toBeUndefined();
+  });
+
   it('rejects a malformed alternate portrait instead of rendering a broken picture', () => {
     expect(ProfileSchema.safeParse({ ...profileRow, portraitAlternate: { name: 'sin url' } }).success).toBe(false);
   });

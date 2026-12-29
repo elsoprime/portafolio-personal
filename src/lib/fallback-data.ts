@@ -20,6 +20,7 @@ export const fallbackProfile: Profile = {
   hobbies: ['diseño', 'programar', 'básquetbol', 'trotar', 'fotografía', 'videojuegos'],
   portraitUrl: undefined,
   portraitAlternateUrl: undefined,
+  portraitAspect: undefined,
   portraitOpacity: 0.92,
   portraitBlur: 10,
   portraitScale: 1,
