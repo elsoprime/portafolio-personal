@@ -5,6 +5,7 @@ import {
   bancosBruma,
   BOSQUE_H,
   BOSQUE_W,
+  cajaFisica,
   capaDePlano,
   CORTES,
   elipsesNiebla,
@@ -15,7 +16,7 @@ import {
   olaBahia,
   posicionPlano,
   punteroNormalizado,
-  transformPlano,
+  transformCaja,
   type Movimiento,
 } from './bosque-escena';
 import { RECORRIDO_CHILOE } from './recorrido-chiloe';
@@ -75,8 +76,38 @@ describe('position (L1177–1189)', () => {
     for (const n of [1, 3, 4, 5] as const) expect(posicionPlano(n, 2.33, reposo(), 100, t).giro).toBe(0);
   });
 
-  it('writes the lab transform', () => {
-    expect(transformPlano({ ancho: 104.6, dx: 1.5, dy: -2, giro: 0.1 })).toBe('translate3d(-48.5%,-52%,0) rotate(0.1deg)');
+  describe('the box of a plane lands on whole physical pixels (parallax correction of the lab)', () => {
+    const lienzo = BOSQUE_W / BOSQUE_H;
+    const reposoPlano = posicionPlano(3, 2.33, reposo(), 100, 0);
+
+    it('sizes and centres the plane at rest on the scene, rounded to the pixel', () => {
+      // 1440 × 618 css at density 1: 104.6 % of the width = 1506 px, its height by the buffer's aspect = 647, centred (−33, −14.5 → −14).
+      expect(cajaFisica({ ancho: 1440, alto: 618 }, 1, lienzo, reposoPlano)).toEqual({ ancho: 1506, alto: 647, x: -33, y: -14 });
+    });
+
+    it('rounds every value to a multiple of the physical pixel at any density, also fractional ones', () => {
+      for (const dpr of [1, 1.25, 1.5, 2, 3]) {
+        const p = posicionPlano(1, 1.38, { time: 0, x: 0.37, y: -0.61 }, 100, 0);
+        const c = cajaFisica({ ancho: 390, alto: 283 }, dpr, lienzo, p);
+        for (const v of [c.ancho, c.alto, c.x, c.y]) expect(Math.abs(v * dpr - Math.round(v * dpr))).toBeLessThan(1e-9);
+      }
+    });
+
+    it('moves by the lab translation (percent of its own size) and keeps the size of the plane at rest', () => {
+      const m: Movimiento = { time: 0, x: -1, y: 0.5 };
+      const p = posicionPlano(1, 2.33, m, 100, 0);
+      const quieta = cajaFisica({ ancho: 1440, alto: 618 }, 2, lienzo, reposoPlano);
+      const movida = cajaFisica({ ancho: 1440, alto: 618 }, 2, lienzo, p);
+      expect(movida.ancho).toBe(quieta.ancho);
+      expect(movida.alto).toBe(quieta.alto);
+      expect(movida.x - quieta.x).toBeCloseTo((p.dx / 100) * movida.ancho, 0);
+      expect(movida.y - quieta.y).toBeCloseTo((p.dy / 100) * movida.alto, 0);
+    });
+
+    it('writes the transform in css pixels with the foliage sway', () => {
+      expect(transformCaja({ ancho: 1506, alto: 647, x: -33, y: -14.5 }, 0.1)).toBe('translate3d(-33px,-14.5px,0) rotate(0.1deg)');
+      expect(transformCaja({ ancho: 1506, alto: 647, x: 0, y: 0 }, 0)).toBe('translate3d(0px,0px,0) rotate(0deg)');
+    });
   });
 });
 

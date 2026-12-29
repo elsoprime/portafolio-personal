@@ -4,6 +4,7 @@ import {
   bancosBruma,
   BOSQUE_H,
   BOSQUE_W,
+  cajaFisica,
   capaDePlano,
   CORTES,
   DT_MAXIMO,
@@ -18,7 +19,7 @@ import {
   posicionPlano,
   punteroNormalizado,
   REGION,
-  transformPlano,
+  transformCaja,
   type Movimiento,
   type Plano,
 } from '@/lib/bosque-escena';
@@ -42,6 +43,8 @@ export type OpcionesBosque = {
   ventana: HTMLElement;
   /** The five visible canvases by plane number. */
   planos: Record<Plano, HTMLCanvasElement>;
+  /** The sixth canvas, under the five: the fixed, opaque, unmasked mix of the hour (the sky of the cuts) that only fills the gaps. */
+  base: HTMLCanvasElement;
   /** Paintings day, atardecer, night: [avif, webp] URLs of each. */
   fuentes: readonly (readonly [string, string])[];
   /** Pixels per lab unit of every buffer (1 = the lab's 1914 × 822). */
@@ -58,8 +61,8 @@ export type Bosque = {
   destruir: () => void;
 };
 
-function contexto(canvas: HTMLCanvasElement): Contexto {
-  const g = canvas.getContext('2d');
+function contexto(canvas: HTMLCanvasElement, opciones?: CanvasRenderingContext2DSettings): Contexto {
+  const g = canvas.getContext('2d', opciones);
   if (!g) throw new Error('Canvas 2D is not available');
   return g;
 }
@@ -90,7 +93,7 @@ async function cargarImagen([avif, webp]: readonly [string, string]): Promise<HT
 
 const cederHilo = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-export function crearBosque({ ventana, planos, fuentes, escala }: OpcionesBosque): Bosque {
+export function crearBosque({ ventana, planos, base, fuentes, escala }: OpcionesBosque): Bosque {
   const banda = ventana.parentElement;
   const W = BOSQUE_W;
   const H = BOSQUE_H;
@@ -133,11 +136,15 @@ export function crearBosque({ ventana, planos, fuentes, escala }: OpcionesBosque
   let px = 0;
   let py = 0;
   let aspecto = 1;
-  const anchoPrevio: Partial<Record<Plano, number>> = {};
+  const cajaPrevia = new Map<HTMLCanvasElement, string>();
 
-  // The sky: the three paintings mixed BEFORE the masks (encargo §9), the source of every cut and of the live details.
-  const cielo = superficie(sw, sh);
-  const luzCielo = contexto(cielo);
+  // The sky: the three paintings mixed BEFORE the masks (encargo §9), the source of every cut and of the live details. It is also the
+  // fixed base of the scene: the very canvas the planes are cut from sits under them in the page, opaque, never moved, same texture and
+  // same framing, so what the moving planes uncover is the same painting and not a gap («no es una sexta capa animada»).
+  const cielo = base;
+  cielo.width = sw;
+  cielo.height = sh;
+  const luzCielo = contexto(cielo, { alpha: false });
   const niebla = superficie(NIEBLA.w, NIEBLA.h);
 
   // Diagnostics (a few counters on the scene box, written rarely): what the e2e and the cost measurements read.
@@ -360,18 +367,25 @@ export function crearBosque({ ventana, planos, fuentes, escala }: OpcionesBosque
     }
   }
 
-  function posicionar(): void {
-    for (const n of PLANOS_ATRAS_ADELANTE) {
-      const m = movimientoDe(n);
-      const swayTiempo = movimientoDe(2).time;
-      const p = posicionPlano(n, aspecto, m, capaDePlano(perfil, n).depthPercent, swayTiempo);
-      const canvas = planos[n];
-      if (anchoPrevio[n] !== p.ancho) {
-        canvas.style.width = `${p.ancho}%`;
-        anchoPrevio[n] = p.ancho;
-      }
-      canvas.style.transform = transformPlano(p);
+  /** Puts a canvas in its box (css px that are whole physical pixels) and its transform. The scene is the visible rectangle: it clips. */
+  function colocar(canvas: HTMLCanvasElement, p: ReturnType<typeof posicionPlano>): void {
+    const caja = cajaFisica({ ancho: ventana.clientWidth, alto: ventana.clientHeight }, window.devicePixelRatio, sw / sh, p);
+    const clave = `${caja.ancho}x${caja.alto}`;
+    if (cajaPrevia.get(canvas) !== clave) {
+      canvas.style.width = `${caja.ancho}px`;
+      canvas.style.height = `${caja.alto}px`;
+      cajaPrevia.set(canvas, clave);
     }
+    canvas.style.transform = transformCaja(caja, p.giro);
+  }
+
+  function posicionar(): void {
+    const swayTiempo = movimientoDe(2).time;
+    for (const n of PLANOS_ATRAS_ADELANTE) {
+      colocar(planos[n], posicionPlano(n, aspecto, movimientoDe(n), capaDePlano(perfil, n).depthPercent, swayTiempo));
+    }
+    // The base: the box of a plane at rest, whatever the parallax or the hour do.
+    colocar(cielo, posicionPlano(1, aspecto, { time: 0, x: 0, y: 0 }, 100, 0));
   }
 
   function pintar(): void {

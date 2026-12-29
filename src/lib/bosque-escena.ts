@@ -172,9 +172,26 @@ export function posicionPlano(plano: Plano, aspecto: number, m: Movimiento, prof
   };
 }
 
-/** The CSS of a plane for a position. */
-export function transformPlano(p: PosicionPlano): string {
-  return `translate3d(${-50 + p.dx}%,${-50 + p.dy}%,0) rotate(${p.giro}deg)`;
+/** Box of a plane inside the scene in css px, every value a whole number of physical pixels; `x`, `y` are its top-left corner. */
+export type CajaPlano = { ancho: number; alto: number; x: number; y: number };
+
+/**
+ * Where a plane is drawn, rounded to physical pixels (the lab's parallax correction: «coordenadas y dimensiones redondeadas a píxeles
+ * físicos»). The plane is `p.ancho` percent of the scene wide, its height follows the buffer's aspect, it is centred on the scene and moved
+ * by `dx`/`dy` percent of its own size; each of size and corner is rounded once, in device pixels, so no plane lands on a fraction of a pixel
+ * (which would resample its edge and open a seam against the fixed base under it). The base is the same box with the plane at rest.
+ */
+export function cajaFisica(escena: { ancho: number; alto: number }, dpr: number, aspectoLienzo: number, p: PosicionPlano): CajaPlano {
+  const ancho = Math.round(((escena.ancho * p.ancho) / 100) * dpr);
+  const alto = Math.round(ancho / aspectoLienzo);
+  const x = Math.round((Math.round(escena.ancho * dpr) - ancho) / 2 + (p.dx / 100) * ancho);
+  const y = Math.round((Math.round(escena.alto * dpr) - alto) / 2 + (p.dy / 100) * alto);
+  return { ancho: ancho / dpr, alto: alto / dpr, x: x / dpr, y: y / dpr };
+}
+
+/** The CSS transform of a box (the plane is positioned from the scene's top-left corner) and the foliage's sway in degrees. */
+export function transformCaja(c: CajaPlano, giro: number): string {
+  return `translate3d(${c.x}px,${c.y}px,0) rotate(${giro}deg)`;
 }
 
 /** Tilt (degrees) of the two halves of the foliage and the pudú's breathing, from the lab's `leaves`/`fauna`/`insect`. */

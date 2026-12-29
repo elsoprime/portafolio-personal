@@ -25,6 +25,8 @@ function Ventana() {
   useEffect(() => {
     const ventana = ref.current;
     if (!ventana) return;
+    const base = ventana.querySelector<HTMLCanvasElement>('canvas[data-base]');
+    if (!base) return;
     const planos = {} as Record<Plano, HTMLCanvasElement>;
     for (const n of PLANOS_ATRAS_ADELANTE) {
       const canvas = ventana.querySelector<HTMLCanvasElement>(`canvas[data-plane="${n}"]`);
@@ -41,7 +43,7 @@ function Ventana() {
     });
     const escala = escalaDeFuente('bosque', anchoFuente);
     ventana.dataset.fuente = String(anchoFuente);
-    const bosque = crearBosque({ ventana, planos, fuentes: fuentesBosque(anchoFuente), escala });
+    const bosque = crearBosque({ ventana, planos, base, fuentes: fuentesBosque(anchoFuente), escala });
     motor.current = bosque;
     const aplicar = (): void => {
       const escena = getEscena();
@@ -72,6 +74,7 @@ function Ventana() {
 
   return (
     <div ref={ref} className='bosque-ventana' data-bosque='esperando' data-movimiento='pausado'>
+      <canvas data-base='' aria-hidden='true' />
       {PLANOS_ATRAS_ADELANTE.map((n) => (
         <canvas key={n} data-plane={n} data-capa={NOMBRES_CAPA[n - 1]} aria-hidden='true' />
       ))}
