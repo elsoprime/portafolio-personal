@@ -96,6 +96,35 @@ const middle = (a: string, b: string) => {
   return `rgb(${x.map((v, i) => Math.round((v + (y[i] ?? 0)) / 2)).join(', ')})`;
 };
 
+/** CIE76 colour difference (ΔE) between two sRGB colours: 1 is the smallest step the eye sees side by side, ~2.3 the just-noticeable one. */
+function deltaE(a: readonly number[], b: readonly number[]): number {
+  const lab = ([r = 0, g = 0, bl = 0]: readonly number[]): [number, number, number] => {
+    const lin = (c: number) => ((c / 255) <= 0.04045 ? c / 255 / 12.92 : (((c / 255) + 0.055) / 1.055) ** 2.4);
+    const [R, G, B] = [lin(r), lin(g), lin(bl)] as [number, number, number];
+    const f = (t: number) => (t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116);
+    const [fx, fy, fz] = [f((R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047), f(R * 0.2126 + G * 0.7152 + B * 0.0722), f((R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883)];
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+  };
+  const [p, q] = [lab(a), lab(b)];
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+}
+
+/** The rendered pixels of one row of the page (document coordinates) at the given fractions of its width: what the visitor sees, not the CSS. */
+async function pixelsOfRow(page: Page, y: number, fractions: readonly number[]): Promise<number[][]> {
+  const width = page.viewportSize()?.width ?? 0;
+  const png = await page.screenshot({ fullPage: true, clip: { x: 0, y, width, height: 1 }, animations: 'disabled' });
+  return page.evaluate(
+    async ([base64, columns]) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+      const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+      if (!context) throw new Error('no 2d context');
+      context.drawImage(bitmap, 0, 0);
+      return (columns as number[]).map((fraction) => Array.from(context.getImageData(Math.round(fraction * (bitmap.width - 1)), 0, 1, 1).data.slice(0, 3)));
+    },
+    [png.toString('base64'), [...fractions]] as const,
+  );
+}
+
 type EscenaState = {
   escenas: Array<{ id: string; tone: string; base: string; end: string }>;
   bandas: Array<{ id: string; estado: string; fase: number }>;
@@ -341,6 +370,40 @@ test.describe('A · the page paints one single scene hour (owner L9, S17)', () =
           if (est !== estado) await expect(element.locator(`.banda-still-${est}`)).toBeHidden();
         }
       }
+    });
+  }
+
+  // Integration findings 2–3: at the transition hours the band met its neighbour with a visible step (06:30 and 20:00: the iglesia band
+  // ended in the base colour and the faro began in the end colour, and the lantern's veil tinted the faro's top edge). Every edge of
+  // every band must meet the surface on its other side: its colours come from the same single-hour section colours.
+  // Threshold: ΔE (CIE76) ≤ 2.3, the just-noticeable difference. The edge pixels sit 3 px above and 2 px below the border, read from the
+  // rendered page at three columns; a seam between two flat colours measures 0, so what is left is the 1-px dither of the feathered masks.
+  for (const hora of ['06:30', '12:00', '20:00', '22:00']) {
+    test(`at ${hora} every edge of every band meets the surface beside it (ΔE ≤ 2.3 above and below the border)`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await openHero(page, `?hora=${hora}&clima=despejado`);
+      await expect(page.locator('[data-banda="faro"]')).toHaveAttribute('data-fase', /\d/);
+      await page.waitForTimeout(1_500);
+      const edges = await page.evaluate(() =>
+        Array.from(document.querySelectorAll<HTMLElement>('[data-banda]')).flatMap((band) => {
+          const box = band.getBoundingClientRect();
+          return [
+            { name: `${band.dataset.banda} top`, y: Math.round(box.top + window.scrollY) },
+            { name: `${band.dataset.banda} bottom`, y: Math.round(box.bottom + window.scrollY) },
+          ];
+        }),
+      );
+      expect(edges).toHaveLength(6);
+      const steps: string[] = [];
+      for (const edge of edges) {
+        const above = await pixelsOfRow(page, edge.y - 3, [0.1, 0.5, 0.9]);
+        const below = await pixelsOfRow(page, edge.y + 2, [0.1, 0.5, 0.9]);
+        above.forEach((pixel, i) => {
+          const delta = deltaE(pixel, below[i] ?? []);
+          if (delta > 2.3) steps.push(`${edge.name} @${[0.1, 0.5, 0.9][i]}: rgb(${pixel.join(',')}) | rgb(${(below[i] ?? []).join(',')}) ΔE ${delta.toFixed(1)}`);
+        });
+      }
+      expect(steps).toEqual([]);
     });
   }
 
