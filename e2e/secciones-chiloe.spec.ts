@@ -629,7 +629,7 @@ test.describe('A · the page paints one single scene hour (owner L9, S17)', () =
     // mix needs (the dominant one at this hour). Each band stays inside its own scene trio: never another scene's, never a v1 file.
     const estados = await bandas.evaluateAll((list) => list.map((banda) => `${(banda as HTMLElement).dataset.banda} ${(banda as HTMLElement).dataset.estado}`));
     const sceneOf: Record<string, string> = { banda1: 'bosque', banda2: 'iglesia', faro: 'faro' };
-    const names = [...new Set(requested().map((name) => /\/secciones\/((?:bosque|iglesia|faro)-(?:dia|atardecer|noche))-(?:780|1200|1344|1440)\.(?:avif|webp)$/.exec(name)?.[1] ?? name))];
+    const names = [...new Set(requested().map((name) => /\/secciones\/((?:bosque|iglesia|faro)-(?:dia|atardecer|noche))-(?:780|1200|1440|1920|2560|2880|3840)\.(?:avif|webp)$/.exec(name)?.[1] ?? name))];
     // Every request is a file of one of the three scene trios (a v1 or unknown file would stay unmatched and fail here).
     expect(names.filter((name) => !/^(?:bosque|iglesia|faro)-(?:dia|atardecer|noche)$/.test(name))).toEqual([]);
     const trio = (scene: string) => ['dia', 'atardecer', 'noche'].map((state) => `${scene}-${state}`);

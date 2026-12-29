@@ -211,7 +211,7 @@ test.describe('Chiloé adentro', () => {
   test('it loads the three paintings only near the viewport', async ({ page }) => {
     const pedidos: string[] = [];
     page.on('request', (r) => {
-      if (/\/secciones\/bosque-(dia|atardecer|noche)-(1200|1440)\.(avif|webp)/.test(r.url())) pedidos.push(r.url());
+      if (/\/secciones\/bosque-(dia|atardecer|noche)-(780|1200|1440|1920|2560|2880|3840)\.(avif|webp)/.test(r.url())) pedidos.push(r.url());
     });
     await openHero(page, '?hora=12:00&clima=despejado');
     await expect(ventana(page)).toHaveAttribute('data-bosque', 'esperando');
