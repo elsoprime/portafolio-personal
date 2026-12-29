@@ -114,6 +114,12 @@ const ProfileEducationSchema = z
   })
   .transform((education) => (education.title ? education : undefined));
 
+/** An optional plain-text field of the CMS: trimmed, and empty or absent (an older CMS schema does not send it) means no text. */
+const OptionalText = z
+  .string()
+  .nullish()
+  .transform((value) => value?.trim() || undefined);
+
 export const ProfileSchema = z
   .object({
     displayName: z.string(),
@@ -141,6 +147,9 @@ export const ProfileSchema = z
     portrait: MediaSchema.nullish(),
     // T5b (D1): the optional second photo; the old CMS schema simply does not send it.
     portraitAlternate: MediaSchema.nullish(),
+    // mensaje-bosque (S4): the optional message over «Chiloé adentro»; plain text, so it comes without populate.
+    forestTitle: OptionalText,
+    forestMessage: OptionalText,
   })
   .transform((row) => ({
     displayName: row.displayName,
@@ -168,6 +177,8 @@ export const ProfileSchema = z
     portraitX: knob(row.portraitX, 0, -120, 120),
     portraitY: knob(row.portraitY, 0, -120, 120),
     maskStop: knob(row.maskStop, 72, 40, 95),
+    forestTitle: row.forestTitle,
+    forestMessage: row.forestMessage,
   }));
 
 export const PhotoSchema = z

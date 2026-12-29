@@ -4,6 +4,7 @@ import { FaroAncud } from '@/components/secciones/faro-ancud';
 import { IglesiaBahia } from '@/components/secciones/iglesia-bahia';
 import { getPageWalk } from '@/components/secciones/page-walk';
 import type { BandaProps } from '@/components/secciones/banda-still';
+import type { MensajeBosqueProps } from '@/components/secciones/bosque/mensaje-bosque';
 import { bordesBanda } from '@/lib/atmosfera';
 import { cssVars } from '@/lib/css-vars';
 import { getSiteContext } from '@/lib/site';
@@ -26,7 +27,7 @@ type SectionProps = {
  * after Contacto (contact + footer). Each one is the scene unit's own component (T4b–T4d plug in there); T4a renders their server
  * still of the dominant state.
  */
-const BANDA_DESEMPUES: Record<string, ((props: BandaProps) => React.ReactNode) | null> = {
+const BANDA_DESEMPUES: Record<string, ((props: BandaProps & { mensaje?: MensajeBosqueProps }) => React.ReactNode) | null> = {
   stack: ChiloeAdentro,
   proyectos: IglesiaBahia,
   contacto: FaroAncud,
@@ -39,7 +40,7 @@ const BANDA_DESEMPUES: Record<string, ((props: BandaProps) => React.ReactNode) |
  * client follower of the atmosphere.
  */
 export async function Section({ id, kicker, title, walk = id !== 'proyectos', children }: SectionProps) {
-  const [{ sections }, escena] = await Promise.all([getSiteContext(), getPageWalk()]);
+  const [{ sections, profile }, escena] = await Promise.all([getSiteContext(), getPageWalk()]);
   const num = sections.find((section) => section.id === id)?.num.replace(/\.$/, '');
   const primero = walk && sections[0]?.id === id;
   const Banda = walk ? (BANDA_DESEMPUES[id] ?? null) : null;
@@ -89,7 +90,16 @@ export async function Section({ id, kicker, title, walk = id !== 'proyectos', ch
         </header>
         {children}
       </section>
-      {Banda ? <Banda estado={escena.estado} fase={escena.fase} encima={bordes.encima} debajo={bordes.debajo} tras={tras} /> : null}
+      {Banda ? (
+        <Banda
+          estado={escena.estado}
+          fase={escena.fase}
+          encima={bordes.encima}
+          debajo={bordes.debajo}
+          tras={tras}
+          mensaje={{ titulo: profile.forestTitle, texto: profile.forestMessage }}
+        />
+      ) : null}
     </>
   );
 }

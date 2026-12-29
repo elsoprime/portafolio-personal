@@ -27,4 +27,6 @@ export const fallbackProfile: Profile = {
   portraitX: 0,
   portraitY: 0,
   maskStop: 72,
+  forestTitle: undefined,
+  forestMessage: undefined,
 };
