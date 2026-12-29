@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { astros, duracionRecorrido, E, escena, type ColoresSeccion } from './atmosfera';
+import { astros, bordesBanda, duracionRecorrido, E, escena, type ColoresSeccion } from './atmosfera';
 
 /**
  * The atmosphere of the approved Chiloé v2 canvas (design/bandas-secciones/entrega-chiloe-v2/referencia.html: phase, atmosphere,
@@ -84,6 +84,17 @@ describe('coloresSeccion: the section backgrounds of the canvas (--base/--end/--
       expect(escena(hora(clock)).colores).toEqual(colores);
     });
   }
+});
+
+describe('bordesBanda: the colours a band fades into at its two edges (no seam with what lies beside it, at any hour)', () => {
+  const colores = escena(6.5).colores;
+  it('a band between two sections starts on the end colour of the section above and ends on the base colour of the one below', () => {
+    expect(bordesBanda('banda1', colores)).toEqual({ encima: colores.fin, debajo: colores.base });
+    expect(bordesBanda('banda2', colores)).toEqual({ encima: colores.fin, debajo: colores.base });
+  });
+  it('the faro follows banda2, which ends on the base colour (the Contacto section between them has no background): it starts on it too', () => {
+    expect(bordesBanda('faro', colores)).toEqual({ encima: colores.base, debajo: colores.base });
+  });
 });
 
 describe('estadoDominante: the still each band shows (data-estado)', () => {

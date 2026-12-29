@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import type { Escena } from '@/lib/atmosfera';
+import { bordesBanda, type Escena } from '@/lib/atmosfera';
 import { enViaje, getEscena, subscribeEscena } from '@/lib/atmosfera-store';
 
 /** The colours (gradient) and the inks (text, tone) of an escena, to skip DOM writes that would not change anything (the day plateau is hours long). */
@@ -43,8 +43,9 @@ function pintarBanda(banda: HTMLElement, e: Escena): void {
   const fase = e.fase.toFixed(3);
   if (banda.dataset.fase !== fase) banda.dataset.fase = fase;
   if (banda.dataset.estado !== e.estado) banda.dataset.estado = e.estado;
-  banda.style.setProperty('--encima', e.colores.fin);
-  banda.style.setProperty('--debajo', e.colores.base);
+  const bordes = bordesBanda(banda.dataset.banda ?? '', e.colores);
+  banda.style.setProperty('--encima', bordes.encima);
+  banda.style.setProperty('--debajo', bordes.debajo);
 }
 
 /**

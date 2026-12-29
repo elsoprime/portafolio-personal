@@ -51,6 +51,9 @@
 .band[data-banda='faro']::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
 .band[data-banda='faro']::before {
   z-index: 4;
+  /* The veil feathers out at the top edge like the stills do, so it never tints the seam with banda2 above. */
+  mask-image: linear-gradient(transparent, #000 13%);
+  -webkit-mask-image: linear-gradient(transparent, #000 13%);
   background:
     radial-gradient(ellipse 57% 64% at 10% 52%, var(--faro-sombra) 7%, color-mix(in srgb, var(--faro-sombra) 89%, transparent) 44%, transparent 100%),
     linear-gradient(90deg, var(--faro-sombra), transparent 52%);
@@ -139,7 +142,11 @@ main:has(> #hero):has([data-banda='faro']) + footer a { color: var(--accent-text
   }
   .band[data-banda='faro'] > picture img,
   .band[data-banda='faro'] > .faro-costa { mask-image: linear-gradient(transparent, #000 18%); -webkit-mask-image: linear-gradient(transparent, #000 18%); }
-  .band[data-banda='faro']::before { background: linear-gradient(var(--faro-sombra) 44%, transparent 54%); }
+  .band[data-banda='faro']::before {
+    background: linear-gradient(var(--faro-sombra) 44%, transparent 54%);
+    mask-image: linear-gradient(transparent, #000 18%);
+    -webkit-mask-image: linear-gradient(transparent, #000 18%);
+  }
   #hero ~ #contenido > #contacto.section { padding: 42px 26px 0; }
   #contacto > * { max-width: min(338px, 100%); }
   #contacto .sec-head { margin-bottom: 14px; }
