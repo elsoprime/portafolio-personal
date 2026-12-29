@@ -472,20 +472,31 @@ test.describe('A · the page paints one single scene hour (owner L9, S17)', () =
       const shown = banda.locator('picture img').filter({ visible: true });
       await expect.poll(() => shown.first().evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth)).toBeGreaterThan(0);
     }
-    // The iglesia canvas composed its trio (all three paintings decoded) before the request count is read.
+    // The canvases composed their paintings (all three decoded) before the request count is read: the bosque marks the band
+    // `data-lienzo=listo` and the iglesia `data-lista=true`.
+    await expect(page.locator("[data-banda='banda1']")).toHaveAttribute('data-lienzo', 'listo', { timeout: 30_000 });
     await expect(page.locator("[data-banda='banda2']")).toHaveAttribute('data-lista', 'true', { timeout: 30_000 });
-    // One file per drawn state (AVIF or WebP, a width of the screen), never the states that are hidden. Banda2 is the
-    // exception since T4b: the Marea de luz canvas mixes the three iglesia paintings, so all three load near the
-    // viewport (banda1 and the faro keep one per dominant state until their units arrive in T4c/T4d).
+    // The dominant-state still always loads. Banda1 (the five-plane bosque canvas) and banda2 (the Marea de luz canvas) mix the
+    // three paintings of their scene, so all three load near the viewport; the faro only requests the paintings its current
+    // mix needs (the dominant one at this hour). Each band stays inside its own scene trio: never another scene's, never a v1 file.
     const estados = await bandas.evaluateAll((list) => list.map((banda) => `${(banda as HTMLElement).dataset.banda} ${(banda as HTMLElement).dataset.estado}`));
     const sceneOf: Record<string, string> = { banda1: 'bosque', banda2: 'iglesia', faro: 'faro' };
-    const files = [...new Set(requested().map((name) => /\/secciones\/((?:bosque|iglesia|faro)-(?:dia|atardecer|noche))-(?:780|1200|1344|1440)\.(?:avif|webp)$/.exec(name)?.[1] ?? name))].filter((name) => name.includes('-'));
-    const expected = estados.flatMap((entry) => {
+    const names = [...new Set(requested().map((name) => /\/secciones\/((?:bosque|iglesia|faro)-(?:dia|atardecer|noche))-(?:780|1200|1344|1440)\.(?:avif|webp)$/.exec(name)?.[1] ?? name))];
+    // Every request is a file of one of the three scene trios (a v1 or unknown file would stay unmatched and fail here).
+    expect(names.filter((name) => !/^(?:bosque|iglesia|faro)-(?:dia|atardecer|noche)$/.test(name))).toEqual([]);
+    const trio = (scene: string) => ['dia', 'atardecer', 'noche'].map((state) => `${scene}-${state}`);
+    for (const entry of estados) {
       const [id, estado] = entry.split(' ');
-      if (id === 'banda2') return ['iglesia-dia', 'iglesia-atardecer', 'iglesia-noche'];
-      return [`${sceneOf[id ?? ''] ?? id}-${estado}`];
-    });
-    expect(files.sort()).toEqual(expected.sort());
+      const scene = sceneOf[id ?? ''] ?? '';
+      const own = names.filter((name) => name.startsWith(`${scene}-`));
+      if (id === 'faro') {
+        expect(own).toContain(`${scene}-${estado}`);
+        for (const name of own) expect(trio(scene)).toContain(name);
+      } else {
+        expect(own.sort()).toEqual(trio(scene).sort());
+      }
+    }
+    expect(names.map((name) => name.split('-')[0]).sort()).toEqual(expect.arrayContaining(Object.values(sceneOf)));
   });
 
   test('the page never scrolls sideways', async ({ page }) => {

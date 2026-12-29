@@ -5,7 +5,7 @@ import type { Project } from '@/types/content';
 
 const HOME_PROJECTS = 3;
 
-/** Proyectos on the home: part of the walk through the hours, with the second band after it (walk-band.tsx), unlike /proyectos. */
+/** Proyectos on the home: part of the walk through the hours, with the second band after it (the iglesia scene), unlike /proyectos. */
 export function ProjectsSection({ projects }: { projects: Project[] }) {
   return (
     <Section id='proyectos' kicker='ls proyectos/' title='Proyectos' walk>
