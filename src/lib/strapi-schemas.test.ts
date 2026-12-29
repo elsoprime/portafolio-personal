@@ -91,3 +91,36 @@ describe('ProfileSchema alternate portrait (T5b, D1)', () => {
     expect(ProfileSchema.safeParse({ ...profileRow, portraitAlternate: { name: 'sin url' } }).success).toBe(false);
   });
 });
+
+describe('ProfileSchema forest message (mensaje-bosque, S4)', () => {
+  const profileRow = { displayName: 'Nombre', headline: 'Rol', heroDescription: 'Descripción.' };
+
+  it('has no message when the CMS leaves the fields out (old schema) or null', () => {
+    const sin = ProfileSchema.parse(profileRow);
+    expect(sin.forestTitle).toBeUndefined();
+    expect(sin.forestMessage).toBeUndefined();
+    const nulos = ProfileSchema.parse({ ...profileRow, forestTitle: null, forestMessage: null });
+    expect(nulos.forestTitle).toBeUndefined();
+    expect(nulos.forestMessage).toBeUndefined();
+  });
+
+  it('trims both texts and treats empty or blank as absent', () => {
+    expect(ProfileSchema.parse({ ...profileRow, forestTitle: '  La magia  ', forestMessage: '\n Texto. \n' })).toMatchObject({
+      forestTitle: 'La magia',
+      forestMessage: 'Texto.',
+    });
+    const vacios = ProfileSchema.parse({ ...profileRow, forestTitle: '', forestMessage: '   ' });
+    expect(vacios.forestTitle).toBeUndefined();
+    expect(vacios.forestMessage).toBeUndefined();
+  });
+
+  it('keeps one of the two when only one is set', () => {
+    const parsed = ProfileSchema.parse({ ...profileRow, forestTitle: 'Solo título' });
+    expect(parsed.forestTitle).toBe('Solo título');
+    expect(parsed.forestMessage).toBeUndefined();
+  });
+
+  it('rejects a non-text value instead of rendering it', () => {
+    expect(ProfileSchema.safeParse({ ...profileRow, forestTitle: 5 }).success).toBe(false);
+  });
+});
