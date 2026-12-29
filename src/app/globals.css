@@ -442,6 +442,7 @@ main:has(> #hero) { overflow-x: clip; }
    element and its pseudo-elements, which are the only ones that paint them (the gradient, the band's edge, retrato-umbral's veil). */
 @property --base { syntax: '<color>'; inherits: false; initial-value: transparent; }
 @property --end { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --tinte { syntax: '<color>'; inherits: false; initial-value: transparent; }
 @property --encima { syntax: '<color>'; inherits: false; initial-value: transparent; }
 @property --debajo { syntax: '<color>'; inherits: false; initial-value: transparent; }
 /* A pseudo-element does not inherit a non-inheriting property: the veil of Sobre mí (retrato-umbral.css) asks for its section's. */
