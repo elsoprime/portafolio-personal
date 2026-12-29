@@ -1,6 +1,7 @@
 /*
- * Chiloé adentro (banda1, T4a): the still fills the band like the old palafitos painting did — the band is 42.9 vw tall on desktop
- * (the 1440 × 618 aspect of the painting) and 320 px on a phone. The canvas of T4c draws inside this wrapper.
+ * Chiloé adentro (banda1): the band keeps the 2.33 aspect of the painting on desktop (42.9 vw tall) and gets its own framing on a
+ * phone — the lab's 1.38 (T4c, S16 §14): a taller window than the desktop crop, so the pudú and the bay stay in frame. The canvas
+ * scene (bosque/bosque.css) fills this wrapper.
  */
 #contenido > .band[data-banda='banda1'] {
   --ox: 0.5;
@@ -9,7 +10,7 @@
 }
 @media (max-width: 900px) {
   #contenido > .band[data-banda='banda1'] {
-    height: 320px;
+    height: clamp(260px, calc(100vw / 1.38), 520px);
     --oy: 0.5;
   }
 }
