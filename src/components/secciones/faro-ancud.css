@@ -44,10 +44,8 @@
   background: radial-gradient(ellipse 17% 6% at 65% 25%, #223247 4%, #223247e8 34%, transparent 100%);
   mask-image: linear-gradient(90deg, #000 68%, transparent 70%);
   -webkit-mask-image: linear-gradient(90deg, #000 68%, transparent 70%);
-  opacity: 0;
-  transition: opacity 0.65s;
+  opacity: 0; /* the controller sets it to the beam's level (faro/montar.ts) */
 }
-.band[data-banda='faro'][data-noche='true'] > .faro-niebla { opacity: 1; }
 .band[data-banda='faro'] > .faro-mar { z-index: 3; }
 .band[data-banda='faro']::before,
 .band[data-banda='faro']::after { content: ''; position: absolute; inset: 0; pointer-events: none; }

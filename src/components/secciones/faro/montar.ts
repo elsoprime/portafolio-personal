@@ -180,6 +180,8 @@ export function montarFaro(banda: HTMLElement, escena: HTMLElement): EscenaFaro 
     haz.baliza.style.opacity = String(opacidad);
     haz.baliza.style.filter = brillo > 1 ? `brightness(${brillo})` : '';
     haz.baliza.style.display = opacidad > 0 ? '' : 'none';
+    // The haze behind the lantern is part of the lamp: it rises with the beam (the lab's hard night switch would smudge the still-light dusk sky).
+    niebla.style.opacity = String(opacidad);
     haz.paradasRayo.forEach((parada, i) => parada.setAttribute('stop-opacity', String(Math.min(1, (i === 0 ? 0 : i === 1 ? 0.18 : 0.8) * brillo))));
     const noche = String(esNoche(actual.hora));
     if (banda.dataset.noche !== noche) banda.dataset.noche = noche;
