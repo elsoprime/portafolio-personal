@@ -82,10 +82,12 @@ export function coloresSeccion(h: number): ColoresSeccion {
 
 /** The colours a band fades into at its two edges (`--encima` above, `--debajo` below), from the single-hour section colours so the band meets
  *  what lies beside it at any hour: after a section it starts on that section's end colour and it ends on the base colour of the next one.
- *  The faro is the exception: it follows banda2, which already ended on the base colour (the Contacto section laid over the faro has no
- *  background of its own), so it starts on the base colour too. */
-export function bordesBanda(id: string, colores: ColoresSeccion): { encima: string; debajo: string } {
-  return { encima: id === 'faro' ? colores.base : colores.fin, debajo: colores.base };
+ *  The faro is the exception: the Contacto section laid over it has no background of its own, so what lies above its top edge is what
+ *  precedes Contacto: banda2, which already ended on the base colour, or Trayectoria (when it has experiences), a section that ends on the
+ *  end colour. `tras` says which one is there. */
+export type Tras = 'banda' | 'seccion';
+export function bordesBanda(id: string, colores: ColoresSeccion, tras: Tras = 'seccion'): { encima: string; debajo: string } {
+  return { encima: id === 'faro' && tras === 'banda' ? colores.base : colores.fin, debajo: colores.base };
 }
 
 /** The state the stills show (S17: `data-estado`, the dominant one). */

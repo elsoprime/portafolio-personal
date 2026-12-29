@@ -43,7 +43,10 @@ export async function Section({ id, kicker, title, walk = id !== 'proyectos', ch
   const num = sections.find((section) => section.id === id)?.num.replace(/\.$/, '');
   const primero = walk && sections[0]?.id === id;
   const Banda = walk ? (BANDA_DESEMPUES[id] ?? null) : null;
-  const bordes = bordesBanda(id === 'contacto' ? 'faro' : '', escena.colores);
+  // What lies above the faro's top edge is what precedes Contacto: a band (banda2 after Proyectos) or a section (Trayectoria).
+  const previa = sections[sections.findIndex((section) => section.id === id) - 1]?.id;
+  const tras = previa && BANDA_DESEMPUES[previa] ? 'banda' : 'seccion';
+  const bordes = bordesBanda(id === 'contacto' ? 'faro' : '', escena.colores, tras);
 
   return (
     <>
@@ -86,7 +89,7 @@ export async function Section({ id, kicker, title, walk = id !== 'proyectos', ch
         </header>
         {children}
       </section>
-      {Banda ? <Banda estado={escena.estado} fase={escena.fase} encima={bordes.encima} debajo={bordes.debajo} /> : null}
+      {Banda ? <Banda estado={escena.estado} fase={escena.fase} encima={bordes.encima} debajo={bordes.debajo} tras={tras} /> : null}
     </>
   );
 }
