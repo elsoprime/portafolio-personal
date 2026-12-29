@@ -1,0 +1,17 @@
+/*
+ * The message over Chiloé adentro (mensaje-bosque): a zero-height box after the band (full-bleed like it) with the text in its bottom-left
+ * corner, below the pudú (24–38 % of the width, down to 70 % of the height of the painting). The soft veil behind it is darker than the
+ * brightest pixel of the painting in the ten hours of the matrix, so the light ink reaches AA; it never takes a pointer or a touch.
+ */
+.mensaje-bosque { position: relative; z-index: 2; height: 0; margin: 0 calc(50% - 50vw); pointer-events: none; }
+.mensaje-bosque-caja { position: absolute; left: clamp(20px, 3vw, 72px); bottom: clamp(24px, 3.6vw, 44px); width: min(19rem, 62vw); padding: 2px 0;
+  color: #f6f1e4; isolation: isolate; pointer-events: none; }
+.mensaje-bosque-caja::before { content: ''; position: absolute; inset: -8px -12px; z-index: -1; border-radius: 14px; background: rgb(2 16 20 / 0.78);
+  box-shadow: 0 0 18px 10px rgb(2 16 20 / 0.78); }
+.mensaje-bosque-titulo { margin: 0 0 6px; font-size: clamp(16px, 1.5vw, 26px); font-weight: 700; line-height: 1.2; text-wrap: balance; }
+.mensaje-bosque-texto { margin: 0; font-size: clamp(13px, 1vw, 17px); line-height: 1.4; }
+@keyframes mensajeIn { from { opacity: 0; } }
+@supports (animation-timeline: view()) {
+  .mensaje-bosque-caja.reveal { animation-name: mensajeIn; animation-range: entry 0% entry 100%; }
+}
+.no-sda .mensaje-bosque-caja.reveal { translate: none; }

@@ -1,5 +1,6 @@
 import { BandaStill, type BandaProps, type ImagenesBanda } from './banda-still';
 import { BosqueLienzo } from './bosque/bosque-lienzo';
+import { MensajeBosque, type MensajeBosqueProps } from './bosque/mensaje-bosque';
 import './chiloe-adentro.css';
 
 /**
@@ -16,10 +17,11 @@ export const BOSQUE = {
 
 const IMAGENES: ImagenesBanda = { dia: BOSQUE, atardecer: BOSQUE, noche: BOSQUE };
 
-export function ChiloeAdentro({ estado, fase, encima, debajo }: BandaProps) {
+export function ChiloeAdentro({ estado, fase, encima, debajo, mensaje }: BandaProps & { mensaje?: MensajeBosqueProps }) {
   return (
     <>
       <BandaStill id='banda1' estado={estado} fase={fase} encima={encima} debajo={debajo} imagenes={IMAGENES} />
+      <MensajeBosque {...mensaje} />
       <BosqueLienzo />
     </>
   );
