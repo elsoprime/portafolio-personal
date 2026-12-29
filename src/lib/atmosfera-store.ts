@@ -1,5 +1,5 @@
-import { duracionRecorrido, E, escena, type Escena } from './atmosfera';
-import { getHeroScene, subscribeHeroScene } from './hero-scene-store';
+import { duracionRecorrido, E, escena, type Escena } from '@/lib/atmosfera';
+import { getHeroScene, subscribeHeroScene } from '@/lib/hero-scene-store';
 
 /**
  * The one client clock of the sections (S17, owner's L9 «Una sola hora para todo»): the visual hour travels from its current value
@@ -105,12 +105,24 @@ function aplicar(hasta: number): void {
   frame = requestAnimationFrame(paso);
 }
 
+/** The one bridge to the HUD (the single time source): every notice of the scene sets the visual hour travelling. */
+let vigia: (() => void) | null = null;
+
+function vigilarEscena(): void {
+  if (vigia || typeof window === 'undefined') return;
+  vigia = subscribeHeroScene(() => {
+    const scene = getHeroScene();
+    if (scene?.clockMinutes !== undefined) aplicar(scene.clockMinutes / 60);
+  });
+}
+
 /** The escena the page is showing now; `null` until the HUD has read the clock, so nothing draws an hour the page is not at. */
 export const getEscena = (): Escena | null => current;
 
 /** Calls `listener` after every change of the escena (a new visual hour while the travel lasts); returns the function that stops it. */
 export function subscribeEscena(listener: () => void): () => void {
   prepararMedios();
+  vigilarEscena();
   listeners.add(listener);
   // The HUD may have published already; catch up at once. The first application is instant, so what the server painted holds (CLS 0).
   const scene = getHeroScene();
