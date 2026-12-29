@@ -28,14 +28,15 @@ export function BandaStill({ id, estado, fase, encima, debajo, imagenes }: Banda
     >
       {ESTADOS.map((est) => {
         const imagen = imagenes[est];
+        const nombre = `${imagen.nombre}-${est}`;
         const mayor = imagen.anchos[imagen.anchos.length - 1] ?? imagen.ancho;
         return (
           <picture key={est} className={`banda-still banda-still-${est}`}>
-            <source type='image/avif' srcSet={imagen.anchos.map((w) => `/secciones/${imagen.nombre}-${w}.avif ${w}w`).join(', ')} sizes={SIZES} />
+            <source type='image/avif' srcSet={imagen.anchos.map((w) => `/secciones/${nombre}-${w}.avif ${w}w`).join(', ')} sizes={SIZES} />
             <img
               className='reveal'
-              src={`/secciones/${imagen.nombre}-${mayor}.webp`}
-              srcSet={imagen.anchos.map((w) => `/secciones/${imagen.nombre}-${w}.webp ${w}w`).join(', ')}
+              src={`/secciones/${nombre}-${mayor}.webp`}
+              srcSet={imagen.anchos.map((w) => `/secciones/${nombre}-${w}.webp ${w}w`).join(', ')}
               sizes={SIZES}
               width={imagen.ancho}
               height={imagen.alto}
