@@ -608,8 +608,10 @@ test.describe('A · the page paints one single scene hour (owner L9, S17)', () =
       await expect(img).toHaveAttribute('loading', 'lazy');
       await expect(img).toHaveAttribute('alt', '');
     }
-    // Three paintings per band (day, atardecer, night), nothing else.
-    await expect(bandas.locator('source[type="image/avif"]')).toHaveCount(9);
+    // Three paintings per band (day, atardecer, night), nothing else: nine pictures, each with a phone source (`media`) and a desktop one
+    // (the widths of the two profiles differ since T2c, `anchosDelStill`).
+    await expect(bandas.locator('picture')).toHaveCount(9);
+    await expect(bandas.locator('source[type="image/avif"]')).toHaveCount(18);
     await page.waitForLoadState('load');
     const requested = () => [...urls];
     // Below the fold: nothing yet (banda2 and the faro are far down; banda1 too at least on a phone).
