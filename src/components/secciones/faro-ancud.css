@@ -1,14 +1,164 @@
 /*
- * Faro de Ancud (contacto y pie, T4a): the still is taller than the bands — the 1440 × 810 aspect of the section composition — so
- * the lighthouse and the bay read whole above the footer. The canvas of T4d draws inside this wrapper.
+ * Faro de Ancud (contact + footer, T4a/T4d; composition of referencia.html `#viaje-faro`, lines 268–324 and 333–337).
+ * The band is the 1440 × 810 composition of the lab (56.25 vw tall up to 810 px; 652 px on a phone, 390 design). The Contacto section is
+ * laid OVER it (its own background gone, same height, pulled up by a negative margin), so the copy sits on the painting and `#contacto +
+ * [data-banda='faro']` still holds. Every lab pixel is `calc(N * var(--k))`, `--k` = min(100vw, 1440px) / 1440 (the lab scales the
+ * frame with `zoom`); on a phone the lab's 390 numbers are used as they are.
+ * Layers inside the band, bottom to top: the stills (server) · coast canvas (mixed frame) · haze · water canvas · veil (::before) ·
+ * beam · mist (::after). All of them decorative, none takes the pointer (the beam listens on the section, passively).
  */
+#hero ~ #contenido:has(> [data-banda='faro']) {
+  --faro-h: min(56.25vw, 810px);
+  --k: calc(min(100vw, 1440px) / 1440);
+}
+
 #contenido > .band[data-banda='faro'] {
   --ox: 0.5;
   --oy: 0.5;
-  height: clamp(360px, 56.25vw, 810px);
+  height: var(--faro-h);
+  isolation: isolate;
 }
+
+/* The stage of the lab (the 16:9 frame the art, the sea and the beam share), centred in the band: the stills, the canvases and the
+   beam all cover the same box, so the water and the lantern line up with the painting at any width. */
+.band[data-banda='faro'] > picture { z-index: 0; }
+.band[data-banda='faro'] > picture img {
+  mask-image: linear-gradient(transparent, #000 13%);
+  -webkit-mask-image: linear-gradient(transparent, #000 13%);
+}
+.band[data-banda='faro'] > .faro-capa {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: none;
+  aspect-ratio: 16 / 9;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.band[data-banda='faro'] > .faro-costa { z-index: 1; mask-image: linear-gradient(transparent, #000 13%); -webkit-mask-image: linear-gradient(transparent, #000 13%); }
+.band[data-banda='faro'] > .faro-niebla {
+  z-index: 2;
+  background: radial-gradient(ellipse 17% 6% at 65% 25%, #223247 4%, #223247e8 34%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 68%, transparent 70%);
+  -webkit-mask-image: linear-gradient(90deg, #000 68%, transparent 70%);
+  opacity: 0;
+  transition: opacity 0.65s;
+}
+.band[data-banda='faro'][data-noche='true'] > .faro-niebla { opacity: 1; }
+.band[data-banda='faro'] > .faro-mar { z-index: 3; }
+.band[data-banda='faro']::before,
+.band[data-banda='faro']::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+.band[data-banda='faro']::before {
+  z-index: 4;
+  background:
+    radial-gradient(ellipse 57% 64% at 10% 52%, var(--faro-sombra) 7%, color-mix(in srgb, var(--faro-sombra) 89%, transparent) 44%, transparent 100%),
+    linear-gradient(90deg, var(--faro-sombra), transparent 52%);
+}
+.band[data-banda='faro'] > .faro-haz { z-index: 5; animation: faro-aparece 0.8s both; }
+/* The mist closes the scene into the footer: the lab fades to the sea colour, here to the footer's own first stop (--debajo), so the
+   join with the footer's gradient has no seam at any hour. */
+.band[data-banda='faro']::after {
+  z-index: 6;
+  background:
+    linear-gradient(transparent 76%, var(--debajo) 100%),
+    radial-gradient(ellipse 62% 19% at 74% 102%, var(--debajo), transparent);
+}
+.faro-rayo { transform-origin: 1032px 198px; filter: blur(5px); }
+.faro-foco { animation: faro-pulso 4s ease-in-out infinite alternate; }
+.band[data-banda='faro'][data-agua='quieta'] .faro-foco { animation-play-state: paused; }
+@keyframes faro-pulso { from { opacity: 0.55; } to { opacity: 1; } }
+@keyframes faro-aparece { from { opacity: 0; } }
+
+/* The Contacto section over the band. */
+#hero ~ #contenido > #contacto.section {
+  position: relative;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: var(--faro-h);
+  margin: 0 calc(50% - 50vw) calc(var(--faro-h) * -1);
+  padding: calc(var(--faro-h) * 0.29) 0 0 8vw;
+  background: none;
+  border-image-source: none;
+  touch-action: pan-y;
+}
+#contacto .sec-head { margin-bottom: calc(26 * var(--k)); }
+#contacto .sec-head .kicker { font-size: max(12px, calc(18 * var(--k))); letter-spacing: 0.06em; }
+#contacto > .lead { max-width: calc(500 * var(--k)); margin: 0 0 calc(32 * var(--k)); font-size: max(15px, calc(26 * var(--k))); line-height: 1.5; }
+#contacto .contact-big {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 42px;
+  padding: calc(17 * var(--k)) calc(28 * var(--k));
+  background: #09615b;
+  box-shadow: 0 6px 32px #00152226;
+  font: 600 max(14px, calc(22 * var(--k)))/1.3 var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0;
+  transition: transform 0.3s;
+}
+#contacto .contact-big:hover { transform: translateY(-4px); color: var(--text-strong); }
+/* The pill keeps the lab's own two pairs (mint #09615b with the light page's tint by day, mint #94ead7 with the night ink), chosen by the
+   tone of the hour, so it reads at any hour regardless of the ink the hour gives the page (which is black at the dusk). */
+#contacto[data-tone='dark'] .contact-big { background: #94ead7; }
+#contacto .contact-label { display: inline-flex; align-items: center; gap: calc(14 * var(--k)); color: #f1f5f2; }
+#contacto[data-tone='dark'] .contact-label { color: #071523; }
+#contacto .contact-label svg { flex: none; width: max(18px, calc(26 * var(--k))); height: auto; }
+
+/* The footer: the lab's two rows (signature + place, then the fine print), on the scene's own gradient. */
+main:has(> #hero):has([data-banda='faro']) + footer[data-escena] {
+  --k: calc(min(100vw, 1440px) / 1440); /* the footer is outside #contenido, which defines it for the section */
+  display: grid;
+  grid-template-columns: 1fr auto;
+  max-width: none;
+  margin: 0;
+  padding: 12px 8vw 48px;
+  gap: 0;
+  border-image-outset: 0 100vw 0;
+}
+main:has(> #hero):has([data-banda='faro']) + footer[data-escena]::before { display: none; }
+main:has(> #hero):has([data-banda='faro']) + footer > span { padding-top: 20px; font-size: max(12px, calc(17 * var(--k))); }
+main:has(> #hero):has([data-banda='faro']) + footer > span:nth-child(-n + 2) { align-self: end; padding-top: 12px; padding-bottom: 32px; border-bottom: 1px solid color-mix(in srgb, var(--muted) 26%, transparent); }
+main:has(> #hero):has([data-banda='faro']) + footer > span:nth-child(1) { padding-right: 20px; color: var(--text-strong); font: 700 max(16px, calc(26 * var(--k)))/1.3 var(--font-body), ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.04em; }
+main:has(> #hero):has([data-banda='faro']) + footer > span:nth-child(2) { padding-left: 20px; color: var(--accent-text); font-size: max(12px, calc(16 * var(--k))); letter-spacing: 0.04em; text-align: right; }
+main:has(> #hero):has([data-banda='faro']) + footer > span:nth-child(4) { text-align: right; }
+main:has(> #hero):has([data-banda='faro']) + footer a { color: var(--accent-text); }
+
 @media (max-width: 900px) {
-  #contenido > .band[data-banda='faro'] {
-    height: 380px;
+  #hero ~ #contenido:has(> [data-banda='faro']) { --faro-h: 652px; --k: 1px; }
+  /* The phone composition (lab `.mobile`): the painting is a 640 × 360 box at the bottom, shifted to keep the lighthouse in view. */
+  .band[data-banda='faro'] > picture,
+  .band[data-banda='faro'] > .faro-capa {
+    inset: auto auto 0 min(0px, calc(100vw - 581px));
+    width: max(640px, 100vw);
+    height: auto;
+    aspect-ratio: 16 / 9;
+    translate: none;
   }
+  .band[data-banda='faro'] > picture img,
+  .band[data-banda='faro'] > .faro-costa { mask-image: linear-gradient(transparent, #000 18%); -webkit-mask-image: linear-gradient(transparent, #000 18%); }
+  .band[data-banda='faro']::before { background: linear-gradient(var(--faro-sombra) 44%, transparent 54%); }
+  #hero ~ #contenido > #contacto.section { padding: 42px 26px 0; }
+  #contacto > * { max-width: min(338px, 100%); }
+  #contacto .sec-head { margin-bottom: 14px; }
+  #contacto .sec-head .kicker { font-size: 13px; }
+  #contacto > .lead { max-width: min(316px, 100%); margin-bottom: 22px; font-size: 17px; }
+  #contacto .contact-big { padding: 10px 18px; font-size: 16px; }
+  #contacto .contact-label { gap: 10px; }
+  #contacto .contact-label svg { width: 22px; }
+  main:has(> #hero):has([data-banda='faro']) + footer[data-escena] { --k: 1px; grid-template-columns: 1fr; padding: 0 26px 30px; }
+  main:has(> #hero):has([data-banda='faro']) + footer > span { padding: 15px 0 0; font-size: 15px; }
+  main:has(> #hero):has([data-banda='faro']) + footer > span:nth-child(-n + 2) { padding: 0 0 20px; border-bottom: 0; text-align: left; }
+  main:has(> #hero):has([data-banda='faro']) + footer > span:nth-child(4) { text-align: left; }
+  main:has(> #hero):has([data-banda='faro']) + footer > span:nth-child(1) { padding-bottom: 10px; font-size: 23px; }
+  main:has(> #hero):has([data-banda='faro']) + footer > span:nth-child(2) { font-size: 13px; padding-bottom: 20px; border-bottom: 1px solid color-mix(in srgb, var(--muted) 26%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .band[data-banda='faro'] *,
+  .band[data-banda='faro']::before,
+  .band[data-banda='faro']::after { animation: none !important; transition: none !important; }
 }
