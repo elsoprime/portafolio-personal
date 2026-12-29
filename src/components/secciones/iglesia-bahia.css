@@ -1,12 +1,91 @@
 /*
- * Iglesia y bahía (banda2, T4a): the still fills the band like the old church painting did — 42.9 vw tall on desktop, 320 px on a
- * phone. The phone crop keeps the church in view (the same --ox: .2 the old painting used, L30): the bay where the sun rests stays
- * in the frame. The canvas of T4b draws inside this wrapper.
+ * Iglesia y bahía (banda2, T4b — «Marea de luz»): the still fills the band like the old church painting did — 42.9 vw
+ * tall on desktop, 320 px on a phone. The phone crop keeps the church in view (the same --ox: .2 the old painting used,
+ * L30): the bay where the sun rests stays in the frame. The scene unit (iglesia/marea-de-luz.tsx) paints its four
+ * canvases inside this wrapper, above the stills and below the leaves; the lab's stack is sky, far bruma, coast, near
+ * bruma, leaves. The coast carries the band's pointer parallax (--px/--py ±7/±3.5 px), the canvases fade in when the
+ * trio has composed, and nothing here ever blocks clicks, vertical scroll or touch navigation (touch-action: pan-y).
  */
 #contenido > .band[data-banda='banda2'] {
   --ox: 0.5;
   --oy: 0.48;
+  --leaf: #397a5c;
+  --tip: #c3ad57;
+  touch-action: pan-y;
   height: clamp(420px, 42.9vw, 640px);
+}
+#contenido > .band[data-banda='banda2'][data-noche='true'] {
+  --leaf: #52bbb4;
+  --tip: #b6dfad;
+}
+#contenido > .band[data-banda='banda2'] > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.55s;
+}
+/* The canvases are opaque over the stills once the trio has composed (data-lista); the bruma planes stay soft at .85,
+   stretched over the band from their 700 × 216 tiles, as in the lab. */
+#contenido > .band[data-banda='banda2'][data-lista='true'] > .cielo,
+#contenido > .band[data-banda='banda2'][data-lista='true'] > .costa {
+  opacity: 1;
+}
+#contenido > .band[data-banda='banda2'][data-lista='true'] > .vaho {
+  opacity: 0.85;
+}
+#contenido > .band[data-banda='banda2'] > .costa {
+  transform: scale(1.026) translate(var(--px, 0px), var(--py, 0px));
+  transition: transform 0.8s ease-out, opacity 0.55s;
+}
+/* The leaves: the lab's DOM leaves, moved by two style writes per frame (no React), fading at the vertical edges. */
+#contenido > .band[data-banda='banda2'] > .hoja {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 0;
+  width: var(--w);
+  height: calc(var(--w) * 0.55);
+  border-radius: 100% 4% 100% 4%;
+  background: linear-gradient(150deg, var(--leaf) 44%, var(--tip) 49%, var(--leaf) 53%, var(--tip));
+  opacity: 0.65;
+  pointer-events: none;
+  will-change: transform;
+  filter: drop-shadow(0 1px 2px #341b1944);
+}
+#contenido > .band[data-banda='banda2'] > .hoja::after {
+  content: '';
+  position: absolute;
+  top: 48%;
+  left: 0;
+  width: 104%;
+  height: 1px;
+  transform: rotate(-27deg);
+  background: linear-gradient(90deg, #72522a99, #fff3b478, transparent);
+}
+#contenido > .band[data-banda='banda2'] > .hoja:nth-of-type(5n) {
+  filter: blur(1.1px);
+}
+#contenido > .band[data-banda='banda2'] > .hoja:nth-of-type(3n) {
+  --leaf: #a15e30;
+  --tip: #e6bd6c;
+}
+#contenido > .band[data-banda='banda2'][data-noche='true'] > .hoja:nth-of-type(3n) {
+  --leaf: #b28452;
+  --tip: #ffdf90;
+}
+#contenido > .band[data-banda='banda2'] > .hoja[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #contenido > .band[data-banda='banda2'] > canvas {
+    transition: none;
+  }
+  #contenido > .band[data-banda='banda2'] > .costa {
+    transition: none;
+  }
 }
 @media (max-width: 900px) {
   #contenido > .band[data-banda='banda2'] {
