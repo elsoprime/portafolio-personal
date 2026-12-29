@@ -14,6 +14,7 @@ let current: Escena | null = null;
 let visual = 0;
 let goal: number | null = null;
 let frame = 0;
+let viajando = false;
 let desde = 0;
 let comienzo = 0;
 let duracion = 0;
@@ -54,6 +55,7 @@ function pintar(): void {
 function detener(): void {
   if (frame) cancelAnimationFrame(frame);
   frame = 0;
+  viajando = false;
 }
 
 function paso(now: number): void {
@@ -62,12 +64,14 @@ function paso(now: number): void {
   if (goal !== null) {
     const delta = (((goal - desde + 36) % 24) + 24) % 24 - 12; // the short way around the clock
     visual = desde + delta * E(u);
+    viajando = u < 1;
     pintar();
     if (u < 1) {
       frame = requestAnimationFrame(paso);
       return;
     }
     visual = goal;
+    viajando = false;
     pintar();
   }
 }
@@ -118,6 +122,10 @@ function vigilarEscena(): void {
 
 /** The escena the page is showing now; `null` until the HUD has read the clock, so nothing draws an hour the page is not at. */
 export const getEscena = (): Escena | null => current;
+
+/** Whether the escena just published is an intermediate frame of a travel; `false` means the hour has settled (the final frame, an instant
+ *  change or reduced motion), so a listener that skipped work while it travelled must catch up now. */
+export const enViaje = (): boolean => viajando;
 
 /** Calls `listener` after every change of the escena (a new visual hour while the travel lasts); returns the function that stops it. */
 export function subscribeEscena(listener: () => void): () => void {

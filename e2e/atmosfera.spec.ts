@@ -61,3 +61,49 @@ test.describe('the single atmosphere of the page', () => {
     await expect(page.locator('[data-banda="faro"]')).toHaveAttribute('data-estado', 'dia');
   });
 });
+
+// The cost of a travel (integration finding 1: 16–32 long tasks of ~100 ms at 4x CPU). What a frame of the travel rewrites is kept small:
+// the gradient colours do not inherit down the section, and the surfaces away from the viewport wait for the settle.
+test.describe('a travel of the hour restyles only what is near', () => {
+  test('the gradient colours stay on their own surface: nothing inside a section inherits --base, --end or the band edges', async ({ page }) => {
+    await openHero(page, '?hora=12:00&clima=despejado');
+    const lecturas = await page.evaluate(() => {
+      const propio = (selector: string, nombre: string): string => getComputedStyle(document.querySelector(selector) as Element).getPropertyValue(nombre).trim();
+      return {
+        seccion: propio('#sobre-mi', '--base'),
+        dentro: propio('#sobre-mi .kicker', '--base'),
+        pie: propio('footer', '--end'),
+        dentroPie: propio('footer span', '--end'),
+        banda: propio('[data-banda="banda1"]', '--debajo'),
+        dentroBanda: propio('[data-banda="banda1"] picture', '--debajo'),
+      };
+    });
+    expect(lecturas.seccion).toBe('rgb(243, 246, 251)');
+    expect(lecturas.dentro).not.toBe(lecturas.seccion);
+    expect(lecturas.pie).not.toBe('');
+    expect(lecturas.dentroPie).not.toBe(lecturas.pie);
+    expect(lecturas.banda).not.toBe('');
+    expect(lecturas.dentroBanda).not.toBe(lecturas.banda);
+  });
+
+  test('while the hour travels a surface far from the viewport is not rewritten; it lands on the final hour when the travel settles', async ({ page }) => {
+    await openHero(page, '?hora=12:00&clima=despejado');
+    await page.locator('#stack').evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const base = (selector: string) => page.locator(selector).evaluate((element) => (element as HTMLElement).style.getPropertyValue('--base'));
+    const inicial = await base('#stack');
+    expect(await base('footer')).toBe(inicial);
+    await page.evaluate(() => {
+      const control = document.getElementById('hud-time-range') as HTMLInputElement;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(control, '1320');
+      control.dispatchEvent(new Event('input', { bubbles: true }));
+      control.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    // The surface in view follows the travel…
+    await expect.poll(() => base('#stack'), { timeout: 10_000 }).not.toBe(inicial);
+    // …and while the hour is still in motion (the travel lasts 3.5 s) the footer, far below, still holds its old colour.
+    expect(await base('footer')).toBe(inicial);
+    // Settled: every surface is on the night colour.
+    await expect.poll(() => base('footer'), { timeout: 15_000 }).toBe('rgb(7, 11, 24)');
+    expect(await base('#stack')).toBe('rgb(7, 11, 24)');
+  });
+});

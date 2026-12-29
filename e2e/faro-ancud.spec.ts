@@ -34,6 +34,7 @@ async function abrirA(page: Page, hora: string, fase: string) {
 const HAZ = [
   { hora: '12:00', fase: '0.000', haz: '0.000' },
   { hora: '19:00', fase: '1.000', haz: '0.000' },
+  { hora: '20:00', fase: '1.352', haz: '0.000' },
   { hora: '20:30', fase: '1.648', haz: '0.400' },
   { hora: '22:00', fase: '2.000', haz: '1.000' },
   { hora: '06:30', fase: '1.500', haz: '0.750' },
@@ -50,9 +51,10 @@ test.describe('the beam follows the hour of the single atmosphere', () => {
       // By day there is neither beam nor a lit lamp: the group is not even rendered.
       if (Number(haz) === 0) await expect(baliza).toHaveCSS('display', 'none');
       else await expect(baliza).not.toHaveCSS('display', 'none');
-      // The haze behind the lantern follows the lab's night flag (h ≥ 20 or h < 7), which is not the beam's level.
+      // The night flag of the lab (h ≥ 20 or h < 7) still switches the water's colours, but the haze behind the lantern is part of the
+      // lamp: it follows the beam's level, so at 20:00 (night flag on, beam still at 0, the sky still light) no dark smudge shows.
       await expect(banda(page)).toHaveAttribute('data-noche', String(esNoche(hora)));
-      await expect(banda(page).locator('.faro-niebla')).toHaveCSS('opacity', esNoche(hora) ? '1' : '0');
+      await expect(banda(page).locator('.faro-niebla')).toHaveCSS('opacity', String(Number(haz)));
     });
   }
 });

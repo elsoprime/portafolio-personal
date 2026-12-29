@@ -4,6 +4,7 @@ import { FaroAncud } from '@/components/secciones/faro-ancud';
 import { IglesiaBahia } from '@/components/secciones/iglesia-bahia';
 import { getPageWalk } from '@/components/secciones/page-walk';
 import type { BandaProps } from '@/components/secciones/banda-still';
+import { bordesBanda } from '@/lib/atmosfera';
 import { cssVars } from '@/lib/css-vars';
 import { getSiteContext } from '@/lib/site';
 
@@ -42,6 +43,7 @@ export async function Section({ id, kicker, title, walk = id !== 'proyectos', ch
   const num = sections.find((section) => section.id === id)?.num.replace(/\.$/, '');
   const primero = walk && sections[0]?.id === id;
   const Banda = walk ? (BANDA_DESEMPUES[id] ?? null) : null;
+  const bordes = bordesBanda(id === 'contacto' ? 'faro' : '', escena.colores);
 
   return (
     <>
@@ -84,7 +86,7 @@ export async function Section({ id, kicker, title, walk = id !== 'proyectos', ch
         </header>
         {children}
       </section>
-      {Banda ? <Banda estado={escena.estado} fase={escena.fase} encima={escena.colores.fin} debajo={escena.colores.base} /> : null}
+      {Banda ? <Banda estado={escena.estado} fase={escena.fase} encima={bordes.encima} debajo={bordes.debajo} /> : null}
     </>
   );
 }

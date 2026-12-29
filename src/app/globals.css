@@ -435,9 +435,18 @@ main:has(> #hero) { overflow-x: clip; }
 /* The same gradient as the section's own background too: tools that read the background (axe, forced colours) see the painted stop, not the dark page.
    The colours come from the single scene hour (atmosfera.ts, owner's L9); the controller tweens them every frame, so no CSS transition. */
 #hero ~ #contenido > .section, main:has(> #hero) + footer {
-  --escena: linear-gradient(var(--base), var(--end));
-  color: var(--text); background: var(--escena); border-image: var(--escena) fill 0 / 0 / 0 100vw;
+  color: var(--text); background: linear-gradient(var(--base), var(--end)); border-image: linear-gradient(var(--base), var(--end)) fill 0 / 0 / 0 100vw;
 }
+/* The colours the controller rewrites on every frame of a travel are registered NOT to inherit: a plain custom property that changes
+   restyles the whole subtree of the element (700+ elements, ~50 ms at 4x CPU per frame), while a registered one only restyles the
+   element and its pseudo-elements, which are the only ones that paint them (the gradient, the band's edge, retrato-umbral's veil). */
+@property --base { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --end { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --tinte { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --encima { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --debajo { syntax: '<color>'; inherits: false; initial-value: transparent; }
+/* A pseudo-element does not inherit a non-inheriting property: the veil of Sobre mí (retrato-umbral.css) asks for its section's. */
+#sobre-mi::before { --base: inherit; --end: inherit; }
 /* The inks of the sections are the AA tints of the hour (atmosfera.ts `tinta`): the server paints them and the follower rewrites
    them, so every sampled token keeps WCAG AA on the painted gradient at any hour (the dusk and the twilight included). */
 #hero ~ #contenido > .section[data-escena], main:has(> #hero) + footer[data-escena] {

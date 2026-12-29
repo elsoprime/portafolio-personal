@@ -60,22 +60,32 @@ const mezcla = (a: readonly [number, number, number], b: readonly [number, numbe
 export type ColoresSeccion = { base: string; fin: string; tinte: string };
 export type TriplesSeccion = { base: RGB; fin: RGB; tinte: RGB };
 
+/** A colour triple (day, atardecer, night) at a level of the atmosphere: a straight mix of the two states the level lies between. */
+const entreEstados = (triple: TripleEstados, level: number): RGB => {
+  const a = level < 1 ? triple.dia : triple.atardecer;
+  const b = level < 1 ? triple.atardecer : triple.noche;
+  return mezcla(a, b, level < 1 ? level : level - 1);
+};
+
 /** The section colours of the canvas (referencia.html `atmosphere`) as channels: --base/--end are the section gradient, --tint the
  *  wash the scene units blend with. Each is a straight mix of the day, atardecer and night triples through the level of the hour. */
 export function triplesSeccion(h: number): TriplesSeccion {
   const level = fase(h);
   const c = LIENZO.colores.seccion;
-  const entre = (triple: TripleEstados): RGB => {
-    const a = level < 1 ? triple.dia : triple.atardecer;
-    const b = level < 1 ? triple.atardecer : triple.noche;
-    return mezcla(a, b, level < 1 ? level : level - 1);
-  };
-  return { base: entre(c.base), fin: entre(c.fin), tinte: entre(c.tinte) };
+  return { base: entreEstados(c.base, level), fin: entreEstados(c.fin, level), tinte: entreEstados(c.tinte, level) };
 }
 
 export function coloresSeccion(h: number): ColoresSeccion {
   const t = triplesSeccion(h);
   return { base: rgb(t.base), fin: rgb(t.fin), tinte: rgb(t.tinte) };
+}
+
+/** The colours a band fades into at its two edges (`--encima` above, `--debajo` below), from the single-hour section colours so the band meets
+ *  what lies beside it at any hour: after a section it starts on that section's end colour and it ends on the base colour of the next one.
+ *  The faro is the exception: it follows banda2, which already ended on the base colour (the Contacto section laid over the faro has no
+ *  background of its own), so it starts on the base colour too. */
+export function bordesBanda(id: string, colores: ColoresSeccion): { encima: string; debajo: string } {
+  return { encima: id === 'faro' ? colores.base : colores.fin, debajo: colores.base };
 }
 
 /** The state the stills show (S17: `data-estado`, the dominant one). */
@@ -104,6 +114,8 @@ const parseHex = (value: string): RGB => [1, 3, 5].map((i) => parseInt(value.sli
 
 /** The AA margin the inks aim at (the WCAG AA requirement is 4.5; 4.6 keeps slack for the channel rounding). */
 const MARGEN_AA = 4.6;
+/** The wider margin against the faro's veil, which lets the painting show through. */
+const MARGEN_VELO = 5;
 /** Below this luminance of the painted gradient only near-black inks still reach AA (contrast of #000 on it is (L+0.05)/0.05). */
 const UMBRAL_TINTA = 0.175;
 
@@ -113,7 +125,7 @@ function ajustarTinta(value: string, limite: number, aclarar: boolean): string {
   const objetivo: RGB = aclarar ? [255, 255, 255] : [0, 0, 0];
   const pasa = (c: RGB): boolean => (aclarar ? luminancia(c) >= limite : luminancia(c) <= limite);
   if (pasa(ink)) return value;
-  if (pasa(objetivo)) return hex(objetivo);
+  if (!pasa(objetivo)) return hex(objetivo); // not even the extreme reaches the limit: it is the best there is
   let lo = 0;
   let hi = 1;
   for (let i = 0; i < 40; i += 1) {
@@ -135,10 +147,14 @@ export function tono(h: number): Tono {
 export function tinta(h: number): Tinta {
   const tonoDeLaHora = tono(h);
   const triples = triplesSeccion(h);
+  // The copy of Contacto lies over the faro painting, behind the lantern's veil (`--faro-sombra`), not over the section gradient: the
+  // veil is a backdrop of the page too. The painting shows through it (≈ 11 %, up to ~6 levels lighter or darker than the veil's own
+  // colour): where the ink is light (dark tone) that is what takes contrast away, so the veil is held to a wider margin than the gradient.
+  const sombra = luminancia(entreEstados(LIENZO.colores.faro.sombra, fase(h))) + 0.05;
   const limite =
     tonoDeLaHora === 'light'
-      ? (luminancia(triples.fin) + 0.05) / MARGEN_AA - 0.05
-      : MARGEN_AA * (luminancia(triples.base) + 0.05) - 0.05;
+      ? Math.min(luminancia(triples.fin) + 0.05, sombra) / MARGEN_AA - 0.05
+      : Math.max(MARGEN_AA * (luminancia(triples.base) + 0.05), MARGEN_VELO * sombra) - 0.05;
   const base = TINTAS[tonoDeLaHora];
   return {
     texto: ajustarTinta(base.texto, limite, tonoDeLaHora === 'dark'),
