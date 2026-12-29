@@ -194,23 +194,8 @@ export const INTERVALO_PINTADO = 0.04;
 /** The largest dt of a frame (a resumed tab never jumps). */
 export const DT_MAXIMO = 0.075;
 
-/** Width of the painting loaded per profile: a phone shows the band about 690 css px wide, so the 1200 file is enough there. */
-export const ANCHO_FUENTE_BOSQUE = { desktop: 1440, mobile: 1200 } as const;
-
 /** Time budget of the relight per frame (ms): the five planes are re-tinted in slices of at most this, see `avanzarLuz`. */
 export const PRESUPUESTO_LUZ_MS = 8;
-
-/**
- * Pixels per lab unit of the five buffers and visible planes. The lab works at 1914 × 822, but the paintings shipped are 1440 (or 1200)
- * wide and the screen shows the plane at `anchoCss × anchoBase` css px × the device pixel ratio (capped at 2): a buffer finer than
- * either of the two draws pixels nobody can see, and the recomposition costs the square of it (measured, .evidencia/t4c). The result
- * rounds up to 5 % steps and never drops below .5 or above 1.
- */
-export function escalaBosque(e: { anchoFuente: number; anchoCss: number; dpr: number; aspecto: number }): number {
-  const pantalla = (Math.min(2, e.dpr) * e.anchoCss * anchoBase(e.aspecto)) / BOSQUE_W;
-  const necesaria = Math.min(e.anchoFuente / BOSQUE_W, pantalla);
-  return Math.min(1, Math.max(0.5, Math.ceil(necesaria * 20 - 1e-9) / 20));
-}
 
 /** The three paintings of the trio in the order the mix reads them: [avif, webp] of day, atardecer, night. */
 export function fuentesBosque(ancho: number): [string, string][] {

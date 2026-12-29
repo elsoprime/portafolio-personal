@@ -8,7 +8,6 @@ import {
   capaDePlano,
   CORTES,
   elipsesNiebla,
-  escalaBosque,
   fuentesBosque,
   generadorSemilla,
   inclinacionHojas,
@@ -167,22 +166,5 @@ describe('profile and sources', () => {
       ['/secciones/bosque-atardecer-1440.avif', '/secciones/bosque-atardecer-1440.webp'],
       ['/secciones/bosque-noche-1440.avif', '/secciones/bosque-noche-1440.webp'],
     ]);
-  });
-});
-
-describe('buffer resolution', () => {
-  it('matches what the painting and the screen can show, never more than the lab space', () => {
-    // 1440 desktop at DPR 1: the plane is ~1506 css px wide (0.787 of 1914), the 1440 file 0.752 → both round up to 0.8
-    expect(escalaBosque({ anchoFuente: 1440, anchoCss: 1440, dpr: 1, aspecto: 2.33 })).toBe(0.8);
-    // retina desktop: the 1440 file limits it (0.752 → 0.8)
-    expect(escalaBosque({ anchoFuente: 1440, anchoCss: 1440, dpr: 2, aspecto: 2.33 })).toBe(0.8);
-    // 390 phone at DPR 2 loads the 1200 file → 0.627 → 0.65
-    expect(escalaBosque({ anchoFuente: 1200, anchoCss: 390, dpr: 2, aspecto: 1.38 })).toBe(0.65);
-  });
-
-  it('is clamped to [.5, 1] and caps the pixel ratio at 2', () => {
-    expect(escalaBosque({ anchoFuente: 4000, anchoCss: 4000, dpr: 3, aspecto: 2.33 })).toBe(1);
-    expect(escalaBosque({ anchoFuente: 1440, anchoCss: 200, dpr: 1, aspecto: 2.33 })).toBe(0.5);
-    expect(escalaBosque({ anchoFuente: 4000, anchoCss: 1000, dpr: 5, aspecto: 2.33 })).toBe(escalaBosque({ anchoFuente: 4000, anchoCss: 1000, dpr: 2, aspecto: 2.33 }));
   });
 });

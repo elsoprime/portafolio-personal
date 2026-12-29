@@ -42,10 +42,11 @@ test.describe('Chiloé adentro', () => {
     expect(await planos(page).evaluateAll((c) => c.map((x) => x.getAttribute('data-plane')))).toEqual(['5', '4', '3', '2', '1']);
     await expect(banda(page)).toHaveAttribute('aria-hidden', 'true');
     await expect(banda(page)).toHaveAttribute('data-lienzo', 'listo');
-    // The planes are drawn in the 1914 × 822 space scaled by the buffer resolution; none is empty.
+    // The planes are drawn in the 1914 × 822 space scaled by the factor of the source the scene picked (780 up to 2880 wide by css width ×
+    // density, T2c); none is empty.
     const medidas = await planos(page).evaluateAll((c) => c.map((x) => [(x as HTMLCanvasElement).width, (x as HTMLCanvasElement).height]));
     for (const [w, h] of medidas) {
-      expect(w).toBeGreaterThan(900);
+      expect(w).toBeGreaterThanOrEqual(780);
       expect(Math.abs((w ?? 0) / (h ?? 1) - 1914 / 822)).toBeLessThan(0.01);
     }
     // The server still stays underneath (CLS 0, serves without JS): its picture is in the DOM.
