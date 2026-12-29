@@ -213,7 +213,7 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
   const sun = liveWeather ?? approximateSunHours(ancud ?? getAncudClock(new Date()));
   const minutes = timeMode.kind === 'manual' ? (timeMode.minutes ?? sceneTimeToMinutes(timeMode.t, timeMode.morning, sun)) : liveMinutes;
   // The WebGL water and the sun follow the same scene (time, weather, pause) through a one-way notice: the HUD stays the only time source. By hand the sun also gets the minute (G-2 D6).
-  // The home sections follow the clock's minute in both modes and its sun hours (secciones-walk.ts).
+  // The home sections follow the clock's minute in both modes (atmosfera-store.ts: their single visual hour travels to it).
   const sceneMinutes = timeMode.kind === 'manual' ? minutes : undefined;
   useLayoutEffect(() => {
     if (overrideLoaded && timeKnown)

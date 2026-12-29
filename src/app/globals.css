@@ -423,26 +423,26 @@ img { max-width: 100%; }
 .badge { font: 11px var(--font-mono), ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-text); }
 
 /*
- * ---------- Home sections · Chiloé (fix-puerta-retrato T3, láminas 05-pagina-escritorio-v3 / 06-pagina-celular-v3) ----------
- * A · The page follows the scene hour (L18): the top is the hour of the Hero and the arc clock (also in Modo explorador) and the footer
- * about 12 h later. Each section and the footer paint their stretch, --from → --to, with the light or the dark tone (data-tone), both
- * computed by secciones-walk.ts: on the server for the visit's minute (first paint), then by walk-follower.tsx on a new minute or a move of
- * the explorer. The tone is that of the middle hour of each stretch, so it changes only between sections. Full-bleed border-image (ink
- * overflow: it never widens the page). The colours are registered, so they ease over phase.crossfade (0.8 s) instead of jumping; reduced
- * motion drops every transition (at the end of the file).
+ * ---------- Home sections · Chiloé v2 (bandas-secciones T4a, S17; entrega design/bandas-secciones/entrega-chiloe-v2) ----------
+ * A · One single scene hour for the whole page (owner's L9): every section and the footer paint the same gradient --base → --end
+ * (the canvas colours of atmosfera.ts), with the tone and the AA inks of the hour, computed on the server for the visit's minute
+ * (page-walk.ts) and rewritten by escena-seguidora.tsx as the visual hour travels (atmosfera-store.ts owns the only tween).
+ * The colour changes travel-eased by the controller, so no CSS transition on them; reduced motion gets them at once. Full-bleed
+ * border-image (ink overflow: it never widens the page). Per-scene band sizes live in each scene's own CSS file (S17).
  */
-@property --from { syntax: '<color>'; inherits: false; initial-value: #0a0a0f; }
-@property --to { syntax: '<color>'; inherits: false; initial-value: #0a0a0f; }
-@property --above { syntax: '<color>'; inherits: false; initial-value: #0a0a0f; }
-@property --below { syntax: '<color>'; inherits: false; initial-value: #0a0a0f; }
-@property --band-night { syntax: '<number>'; inherits: true; initial-value: 0; }
 /* The bands and the border-images reach past the content column; the page itself never scrolls sideways. */
 main:has(> #hero) { overflow-x: clip; }
-/* The same gradient as the section's own background too: tools that read the background (axe, forced colours) see the painted stop, not the dark page. */
+/* The same gradient as the section's own background too: tools that read the background (axe, forced colours) see the painted stop, not the dark page.
+   The colours come from the single scene hour (atmosfera.ts, owner's L9); the controller tweens them every frame, so no CSS transition. */
 #hero ~ #contenido > .section, main:has(> #hero) + footer {
-  --walk: linear-gradient(var(--from), var(--to));
-  color: var(--text); background: var(--walk); border-image: var(--walk) fill 0 / 0 / 0 100vw;
-  transition: --from .8s var(--ease), --to .8s var(--ease);
+  --escena: linear-gradient(var(--base), var(--end));
+  color: var(--text); background: var(--escena); border-image: var(--escena) fill 0 / 0 / 0 100vw;
+}
+/* The inks of the sections are the AA tints of the hour (atmosfera.ts `tinta`): the server paints them and the follower rewrites
+   them, so every sampled token keeps WCAG AA on the painted gradient at any hour (the dusk and the twilight included). */
+#hero ~ #contenido > .section[data-escena], main:has(> #hero) + footer[data-escena] {
+  --text: var(--tinta); --text-strong: var(--tinta-fuerte); --muted: var(--tinta-suave);
+  --accent-text: var(--tinta-acento); --primary-text: var(--tinta-primario);
 }
 /* The footer's stretch also covers its top margin; the border-image hides its top rule, so a line draws it again. */
 main:has(> #hero) + footer { position: relative; border-image-outset: 80px 100vw 0; }
@@ -452,28 +452,19 @@ main:has(> #hero) + footer::before { content: ''; position: absolute; inset: -1p
 /* The terminal cards are darkened for the night page; by day they are the plain surface, as in the artboard. */
 #hero ~ #contenido > #sobre-mi .solve li { background: var(--surface); }
 
-/* The bands (L25): two fixed gaps, after Stack and after Proyectos (walk-band.tsx). The painting of each at the hour of its gap: the night
-   version over the day one at --band-night, only the versions in use drawn (so only they load); faded at the edges into the colours of the
-   sections above and below. Over it the live sun on its arc by day; at night the night painting alone (L31). No text on them.
-   --ox/--oy: the painting's object-position, also used to rest an anchored band's sun on its painting (below). */
-#contenido > .band { --ox: .5; --oy: .48; container-type: size; position: relative; height: clamp(420px, 42.9vw, 640px); margin: 0 calc(50% - 50vw); overflow: hidden;
-  background: linear-gradient(var(--above) 0 14%, var(--below) 86%);
-  transition: --above .8s var(--ease), --below .8s var(--ease), --band-night .8s var(--ease); }
+/* The band frame shared by every scene still (S17, T4a): the wrapper is decorative (aria-hidden), full-bleed, and fades at the
+   edges into the sections around it (--encima/--debajo). Each scene shows the picture of the dominant state (`data-estado`, set by
+   the server and rewritten by the follower without a render) and hides the other two, so nothing loads until the hour calls it.
+   The per-scene heights and crops (--ox/--oy) live in each scene's own CSS file. The scene units draw their canvas over this. */
+.band { --ox: .5; --oy: .48; container-type: size; position: relative; margin: 0 calc(50% - 50vw); overflow: hidden;
+  background: linear-gradient(var(--encima) 0 14%, var(--debajo) 86%); }
 .band > picture { position: absolute; inset: 0; display: block; }
 .band > picture img { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: calc(var(--ox) * 100%) calc(var(--oy) * 100%);
   mask-image: linear-gradient(transparent 0, #000 22%, #000 74%, transparent 100%); -webkit-mask-image: linear-gradient(transparent 0, #000 22%, #000 74%, transparent 100%); }
-.band > .band-noche { opacity: var(--band-night); }
-.band[data-version='dia'] > .band-noche, .band[data-version='noche'] > .band-dia { display: none; }
-.band-cielo { position: absolute; inset: 0; pointer-events: none; }
-.band-sol { display: none; position: absolute; left: var(--ax, 50%); top: var(--ay, 30%); translate: -50% -50%; transition: left .8s var(--ease), top .8s var(--ease);
-  width: 64px; height: 64px; border-radius: 50%; opacity: calc(1 - 2 * var(--band-night));
-  background: radial-gradient(circle, #fff8e0 0 24%, #ffdf9a 34%, color-mix(in srgb, #ffdf9a 38%, transparent) 52%, transparent 70%); }
-.band[data-astro='sol'] .band-sol { display: block; }
-/* A band with an anchor (banda2, L30): its sun rests (bottom centre) on the point --px/--py of its painting, the horizon of its bay. The
-   point follows the painting's crop (object-fit: cover at --ox/--oy, the paintings are 2880 x 1235): the painting is --pw x --ph and is
-   offset by (band - painting) x --ox/--oy. In cq units of the band (container-type above), resolved on the sun. */
-.band[data-anclado] .band-sol { --pw: max(100cqw, 100cqh * 2880 / 1235); --ph: calc(var(--pw) * 1235 / 2880);
-  left: calc((100cqw - var(--pw)) * var(--ox) + var(--px) * var(--pw)); top: calc((100cqh - var(--ph)) * var(--oy) + var(--py) * var(--ph)); translate: -50% -100%; }
+.band .banda-still { display: none; }
+.band[data-estado='dia'] .banda-still-dia,
+.band[data-estado='atardecer'] .banda-still-atardecer,
+.band[data-estado='noche'] .banda-still-noche { display: block; }
 #hero ~ #contenido > .band + .section { padding-top: 40px; }
 
 /* B · The title on a wooden plaque, its number on a tejuela (madera literals of design/system.md). */
@@ -842,11 +833,6 @@ footer a { text-decoration: underline; text-underline-offset: 3px; }
   /* A row that continues its group goes on in the same two-column grid, with the same overlap. */
   .course + .course:not(:has(.course-label)) { margin-top: -30px; }
   .tj { height: 146px; }
-  #contenido > .band { height: 320px; --oy: .5; }
-  /* The church's painting is cropped from its left on a phone, so the bay where its sun rests (x 19 %) stays in view with the church. */
-  #contenido > .band[data-banda='banda2'] { --ox: .2; }
-  #hero ~ #contenido > .band + .section { padding-top: 40px; }
-  .band-sol { width: 48px; height: 48px; }
   .burn { width: 34px; height: 34px; margin-bottom: 4px; }
   .rope-wrap { padding: 64px 0 56px; }
   .beam { top: 14px; left: 0; width: 72px; margin-left: 0; }

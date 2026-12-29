@@ -1,9 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { hud, openHero } from './hero-helpers';
 
-// Sections under the Hero in the Chiloé style (odd/tasks/fix-puerta-retrato.md T3, láminas 03/04 v2 and 05/06 v3): A the page follows the
-// scene hour with its bands, B carved titles, C stack in tejuelas with burned marks, E trayectoria on a rope, and the entrance of every
-// section (owner, 2026-12-26).
+// Sections under the Hero in the Chiloé style (odd/tasks/fix-puerta-retrato.md T3, bandas-secciones T4a): A the page paints one
+// single scene hour (owner's L9) with the canvas colours and AA inks of atmosfera.ts, B carved titles, C stack in tejuelas with
+// burned marks, E trayectoria on a rope, and the entrance of every section (owner, 2026-12-26).
 
 test.setTimeout(90_000);
 
@@ -96,27 +96,29 @@ const middle = (a: string, b: string) => {
   return `rgb(${x.map((v, i) => Math.round((v + (y[i] ?? 0)) / 2)).join(', ')})`;
 };
 
-type WalkState = {
-  segments: Array<{ id: string; tone: string; from: string; to: string }>;
-  bands: Array<{ id: string; version: string; astro: string; night: number }>;
+type EscenaState = {
+  escenas: Array<{ id: string; tone: string; base: string; end: string }>;
+  bandas: Array<{ id: string; estado: string; fase: number }>;
 };
 
-/** The walk as the page shows it: each segment's tone and target colours (its inline variables), and each band's version and sky. */
-const walkState = (page: Page): Promise<WalkState> =>
+/** The scene as the page shows it: each painted surface's tone and gradient (its inline variables), and each band's dominant state and level. */
+const escenaState = (page: Page): Promise<EscenaState> =>
   page.evaluate(() => ({
-    segments: Array.from(document.querySelectorAll<HTMLElement>('[data-walk]')).map((element) => ({
-      id: element.dataset.walk ?? '',
+    escenas: Array.from(document.querySelectorAll<HTMLElement>('[data-escena]')).map((element) => ({
+      id: element.dataset.escena ?? '',
       tone: element.dataset.tone ?? '',
-      from: element.style.getPropertyValue('--from'),
-      to: element.style.getPropertyValue('--to'),
+      base: element.style.getPropertyValue('--base'),
+      end: element.style.getPropertyValue('--end'),
     })),
-    bands: Array.from(document.querySelectorAll<HTMLElement>('[data-banda]')).map((band) => ({
+    bandas: Array.from(document.querySelectorAll<HTMLElement>('[data-banda]')).map((band) => ({
       id: band.dataset.banda ?? '',
-      version: band.dataset.version ?? '',
-      astro: band.dataset.astro ?? '',
-      night: Number(band.style.getPropertyValue('--band-night')),
+      estado: band.dataset.estado ?? '',
+      fase: Number(band.dataset.fase),
     })),
   }));
+
+/** The text of each painted surface the AA sweep samples (the tokens that change with the hour: text, strong, muted, accent, primary). */
+const SAMPLES = ['.kicker', '.kicker .prompt', ':scope > .lead', '.lead .hl', '.stack-hint', '.more-link', '.contact-big', ':scope > span'];
 
 test.describe('B · carved titles', () => {
   test('every section title sits on a wooden plaque with its number on a tejuela: 01 to 04 and «_» for Contacto, as in the navbar', async ({ page }) => {
@@ -268,153 +270,107 @@ test.describe('E · trayectoria on a rope', () => {
 });
 
 /**
- * Hours of lámina v3 and what holds at them whatever the season of Ancud (sunrise 6:00-8:50, sunset 17:40-21:30): the tone of Sobre mí at
- * the top and of the footer 12 h later, and the version of the first band (after Stack).
+ * The owner's matrix (encargo §15) with what holds at each hour: the tone of the single scene hour and the dominant state of the
+ * stills (bandas-secciones T4a, S17). The page no longer walks 12 h: every surface paints the same hour (owner's L9).
  */
-const HOURS = [
-  { hora: '10:00', top: 'light', footer: 'dark', banda1: 'dia' },
-  { hora: '18:00', top: null, footer: 'dark', banda1: 'noche' },
-  { hora: '22:00', top: 'dark', footer: 'light', banda1: 'noche' },
-  { hora: '05:00', top: null, footer: 'light', banda1: 'dia' },
+const HORAS = [
+  { hora: '06:30', estado: 'noche', tono: 'light' },
+  { hora: '07:00', estado: 'atardecer', tono: 'light' },
+  { hora: '12:00', estado: 'dia', tono: 'light' },
+  { hora: '16:00', estado: 'dia', tono: 'light' },
+  { hora: '18:00', estado: 'atardecer', tono: 'light' },
+  { hora: '19:00', estado: 'atardecer', tono: 'light' },
+  { hora: '20:00', estado: 'atardecer', tono: 'light' },
+  { hora: '20:30', estado: 'noche', tono: 'dark' },
+  { hora: '21:30', estado: 'noche', tono: 'dark' },
+  { hora: '22:00', estado: 'noche', tono: 'dark' },
 ] as const;
 
-test.describe('A · the page follows the scene hour (lámina v3, L25)', () => {
-  for (const { hora, top, footer, banda1 } of HOURS) {
-    test(`at ${hora} (?hora) the sections take the colours and tone of their hours in AA, and the bands the version and sky of theirs`, async ({ page }) => {
-      await page.clock.install({ time: SERVER_NOW });
+test.describe('A · the page paints one single scene hour (owner L9, S17)', () => {
+  for (const { hora, estado, tono } of HORAS) {
+    test(`at ${hora} (?hora) every surface paints the same hour in AA, and the bands the still of the dominant state`, async ({ page }) => {
       await openHero(page, `?hora=${hora}&clima=despejado`);
       await expect(centreTime(page)).toHaveText(hora);
-      await expect(page.locator('[data-banda="banda1"]')).toHaveAttribute('data-version', banda1);
-      const state = await walkState(page);
-      expect(state.segments.map((segment) => segment.id).at(-1)).toBe('pie');
-      if (top) expect(state.segments[0]?.tone).toBe(top);
-      expect(state.segments.at(-1)?.tone).toBe(footer);
-      // A light stretch is painted light and a dark one dark (not just labelled).
-      for (const segment of state.segments) {
-        const lum = luminance(parseColor(segment.from));
-        expect(segment.tone === 'light' ? lum > 0.6 : lum < 0.05, `${segment.id} ${segment.from}`).toBe(true);
+      const state = await escenaState(page);
+      // The sections and the footer, in order; every one of them at the same hour (the walk of 12 h is gone).
+      expect(state.escenas.map((escena) => escena.id).at(-1)).toBe('pie');
+      expect(state.escenas.length).toBeGreaterThanOrEqual(4);
+      const base = state.escenas[0]?.base ?? '';
+      const end = state.escenas[0]?.end ?? '';
+      for (const escena of state.escenas) {
+        expect(escena.base, `${escena.id}`).toBe(base);
+        expect(escena.end, `${escena.id}`).toBe(end);
+        expect(escena.tone).toBe(tono);
       }
+      // The tone follows the paint itself: the light tone while the painted gradient keeps AA room for its dark inks.
+      const umbral = luminance(parseColor(end)) >= 0.175;
+      expect(tono === 'light').toBe(umbral);
 
-      // AA contrast of the text of each stretch on its two colours and its middle.
-      const samples = ['.kicker', '.kicker .prompt', ':scope > .lead', '.lead .hl', '.stack-hint', '.more-link', '.contact-big', ':scope > span'];
+      // AA contrast of the text of each surface on its two stops and their middle.
       const failures: string[] = [];
-      for (const segment of state.segments) {
-        const colors = await page.locator(`[data-walk="${segment.id}"]`).evaluate(
+      for (const escena of state.escenas) {
+        const colors = await page.locator(`[data-escena="${escena.id}"]`).evaluate(
           (element, selectors) =>
             selectors.flatMap((selector) => {
               const target = element.querySelector(selector);
               return target ? [[selector, getComputedStyle(target).color] as const] : [];
             }),
-          samples,
+          SAMPLES,
         );
-        expect(colors.length, `${segment.id} samples`).toBeGreaterThanOrEqual(1);
+        expect(colors.length, `${escena.id} samples`).toBeGreaterThanOrEqual(1);
         for (const [selector, color] of colors) {
-          for (const background of [segment.from, segment.to, middle(segment.from, segment.to)]) {
+          for (const background of [base, end, middle(base, end)]) {
             const ratio = contrast(color, background);
-            if (ratio < 4.5) failures.push(`${segment.id} ${selector} ${color} on ${background}: ${ratio.toFixed(2)}`);
+            if (ratio < 4.5) failures.push(`${escena.id} ${selector} ${color} on ${background}: ${ratio.toFixed(2)}`);
           }
         }
       }
       expect(failures).toEqual([]);
 
-      // The two bands, always, after Stack and after Proyectos; each shows the versions and the sky of its own hour.
-      expect(state.bands.map((band) => band.id)).toEqual(['banda1', 'banda2']);
+      // The three stills, always: after Stack, after Proyectos and after Contacto (contact + footer).
+      expect(state.bandas.map((banda) => banda.id)).toEqual(['banda1', 'banda2', 'faro']);
       await expect(page.locator('#stack + [data-banda="banda1"]')).toHaveCount(1);
       await expect(page.locator('#proyectos + [data-banda="banda2"]')).toHaveCount(1);
-      for (const band of state.bands) {
-        const element = page.locator(`[data-banda="${band.id}"]`);
+      await expect(page.locator('#contacto + [data-banda="faro"]')).toHaveCount(1);
+      for (const banda of state.bandas) {
+        const element = page.locator(`[data-banda="${banda.id}"]`);
         await expect(element).toHaveAttribute('aria-hidden', 'true');
-        await expect(element.locator('.band-dia')).toBeVisible({ visible: band.version !== 'noche' });
-        await expect(element.locator('.band-noche')).toBeVisible({ visible: band.version !== 'dia' });
-        if (band.night < 0.5) {
-          expect(band.astro, band.id).toBe('sol');
-          await expect(element.locator('.band-sol')).toBeVisible();
-        } else {
-          // L31: no live astro at night, the night painting alone.
-          expect(band.astro, band.id).toBe('');
-          await expect(element.locator('.band-sol')).toBeHidden();
+        await expect(element).toHaveAttribute('data-estado', estado);
+        await expect(element.locator(`.banda-still-${estado} img`)).toBeAttached();
+        for (const est of ['dia', 'atardecer', 'noche'] as const) {
+          if (est !== estado) await expect(element.locator(`.banda-still-${est}`)).toBeHidden();
         }
       }
     });
   }
 
-  // L31 (owner): «Quita la luna no se ve real deja solo el sol», on both bands.
-  // 18:00, not 22:00: each band takes the hour of its slot in the walk (secciones-walk.ts), and the number of sections depends on the CMS
-  // (Trayectoria only with experiences). At 18:00 both bands fall at night with or without Trayectoria; at 22:00 banda2 is already morning
-  // without it (odd/tasks/bandas-noche-prueba.md).
-  test('at night neither band shows a moon or stars, even with ?luna=llena, and the band sky code is never loaded', async ({ page }) => {
+  // The live sky belongs to the iglesia scene unit (T4b): the sun and moon assertions of the old band
+  // (the arc at 10:00, the anchor on the bay's horizon of banda2, L30/L31) moved with it — marked, not deleted.
+  test('the stills carry no painted sky of their own: no sun, moon or stars anywhere in a band, even with ?luna=llena', async ({ page }) => {
     const requests: string[] = [];
     page.on('request', (request) => requests.push(request.url()));
     await openHero(page, '?hora=18:00&clima=despejado&luna=llena');
     await expect(centreTime(page)).toHaveText('18:00');
-    for (const id of ['banda1', 'banda2']) {
-      const band = page.locator(`[data-banda="${id}"]`);
-      await expect(band).toHaveAttribute('data-version', 'noche');
-      await expect(band).not.toHaveAttribute('data-astro');
-      await bringIntoView(band);
-      await expect(band.locator('.band-noche img')).toBeVisible();
-      // Only the paintings: no moon picture, no starfield, the sun hidden.
-      await expect(band.locator('.band-luna, .band-estrellas')).toHaveCount(0);
-      expect(await band.locator('img, source').evaluateAll((list) => list.map((item) => item.getAttribute('src') ?? item.getAttribute('srcset') ?? '').filter((url) => !url.startsWith('/secciones/')))).toEqual([]);
-      await expect(band.locator('.band-sol')).toBeHidden();
+    for (const id of ['banda1', 'banda2', 'faro']) {
+      const banda = page.locator(`[data-banda="${id}"]`);
+      // 18:00 is atardecer under the single hour (fase 0.741): the still of the dominant state shows.
+      await expect(banda).toHaveAttribute('data-estado', 'atardecer');
+      await bringIntoView(banda);
+      await expect(banda.locator('.banda-still-atardecer img')).toBeVisible();
+      // Only the stills: no live astro element, nothing outside public/secciones/.
+      await expect(banda.locator('.band-luna, .band-estrellas, .band-sol')).toHaveCount(0);
+      expect(await banda.locator('img, source').evaluateAll((list) => list.map((item) => item.getAttribute('src') ?? item.getAttribute('srcset') ?? '').filter((url) => !url.startsWith('/secciones/')))).toEqual([]);
     }
     await page.waitForTimeout(500);
     // No ephemeris chunk for the bands (the Hero keeps its own moon).
     expect(requests.filter((url) => /band-sky/.test(url))).toEqual([]);
   });
 
-  test('at 10:00 both bands show the sun', async ({ page }) => {
-    await openHero(page, '?hora=10:00&clima=despejado');
-    for (const id of ['banda1', 'banda2']) {
-      const band = page.locator(`[data-banda="${id}"]`);
-      await expect(band).toHaveAttribute('data-astro', 'sol');
-      await bringIntoView(band);
-      await expect(band.locator('.band-sol')).toBeVisible();
-    }
-  });
-
-  // L30: the church band's sun rests on the horizon of its bay, wherever the painting is cropped. The open water between the left
-  // islands and the far hills of banda2-dia.jpg / banda2-noche.jpg (2880 x 1235): x 497-595 px, above the water line (395 px).
-  const BAY = { x0: 497, x1: 595, y0: 280, y1: 395 };
-  test("at 10:00 banda2's sun sits on the horizon of its bay in the painting as rendered", async ({ page }) => {
-    await openHero(page, '?hora=10:00&clima=despejado');
-    const band = page.locator('[data-banda="banda2"]');
-    await expect(band).toHaveAttribute('data-astro', 'sol');
-    await bringIntoView(band);
-    const disc = band.locator('.band-sol');
-    await expect(disc).toBeVisible();
-    // The shown painting (lazy) loaded, map the disc's centre into it (object-fit: cover at its object-position).
-    const painting = band.locator('picture img').filter({ visible: true }).first();
-    await expect.poll(() => painting.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-    const point = await band.evaluate((element, selector) => {
-      const img = Array.from(element.querySelectorAll<HTMLImageElement>('picture img')).find((item) => item.getBoundingClientRect().width > 0);
-      const target = element.querySelector(selector);
-      if (!img || !target) throw new Error('no painting or disc');
-      const box = img.getBoundingClientRect();
-      const scale = Math.max(box.width / img.naturalWidth, box.height / img.naturalHeight);
-      const [ox = 50, oy = 50] = getComputedStyle(img).objectPosition.split(' ').map((value) => parseFloat(value));
-      const left = box.left + ((box.width - img.naturalWidth * scale) * ox) / 100;
-      const top = box.top + ((box.height - img.naturalHeight * scale) * oy) / 100;
-      const disc = target.getBoundingClientRect();
-      const fraction = { x: (disc.left + disc.width / 2 - left) / (img.naturalWidth * scale), y: (disc.top + disc.height / 2 - top) / (img.naturalHeight * scale) };
-      return { x: fraction.x * 2880, y: fraction.y * 1235, inBand: disc.left >= box.left && disc.right <= box.right && disc.top >= box.top };
-    }, '.band-sol');
-    expect(point.inBand).toBe(true);
-    expect(point.x).toBeGreaterThanOrEqual(BAY.x0);
-    expect(point.x).toBeLessThanOrEqual(BAY.x1);
-    expect(point.y).toBeGreaterThanOrEqual(BAY.y0);
-    expect(point.y).toBeLessThanOrEqual(BAY.y1);
-    // The client keeps the server's place: no arc position is written on it.
-    expect(await band.evaluate((element) => (element as HTMLElement).style.getPropertyValue('--ax'))).toBe('');
-  });
-
-  test('dragging the sun in Modo explorador repaints the page and the bands at the new hour, easing the colours', async ({ page }) => {
+  test('dragging the hour in Modo explorador repaints the whole page at the new hour', async ({ page }) => {
     await openHero(page);
     const bar = hud(page);
     await expect(page.locator('#sobre-mi')).toHaveAttribute('data-tone', 'light');
-    await expect(page.locator('#sobre-mi')).toHaveCSS('transition-duration', '0.8s, 0.8s');
-    await expect(page.locator('[data-banda="banda1"]')).toHaveAttribute('data-astro', 'sol');
-    const dayFrom = (await walkState(page)).segments[0]?.from ?? '';
+    await expect(page.locator('[data-banda="banda1"]')).toHaveAttribute('data-estado', 'dia');
     await bar.getByRole('button', { name: 'Modo explorador' }).click();
     await expect(centreTime(page)).toHaveText('13:00');
     // The sun from 13:00 to 23:00 on the rail of the plate (GEO in hud-clock.ts).
@@ -432,26 +388,30 @@ test.describe('A · the page follows the scene hour (lámina v3, L25)', () => {
     await page.mouse.up();
     await expect(centreTime(page)).toHaveText('23:00');
     await expect(page.locator('#sobre-mi')).toHaveAttribute('data-tone', 'dark');
-    await expect(page.locator('[data-banda="banda1"]')).not.toHaveAttribute('data-astro', 'sol');
-    await expect(page.locator('[data-banda="banda1"]')).not.toHaveAttribute('data-version', 'dia');
-    const state = await walkState(page);
-    expect(state.segments[0]?.from).not.toBe(dayFrom);
-    expect(luminance(parseColor(state.segments[0]?.from ?? ''))).toBeLessThan(0.05);
-    // The painted colour reaches the new hour (after the 0.8 s ease).
+    await expect(page.locator('[data-banda="banda1"]')).toHaveAttribute('data-estado', 'noche');
+    await expect(page.locator('[data-banda="banda2"]')).toHaveAttribute('data-estado', 'noche');
+    await expect(page.locator('[data-banda="faro"]')).toHaveAttribute('data-estado', 'noche');
+    // The painted colour reaches the new hour (the controller's travel eases it there; no CSS transition on top).
     await expect
-      .poll(() => page.locator('#sobre-mi').evaluate((element) => getComputedStyle(element).getPropertyValue('--from').trim()))
-      .toBe(`rgb(${parseColor(state.segments[0]?.from ?? '').join(', ')})`);
+      .poll(() => page.locator('#sobre-mi').evaluate((element) => getComputedStyle(element).getPropertyValue('--base').trim()))
+      .toBe('rgb(7, 11, 24)');
+    const state = await escenaState(page);
+    expect(luminance(parseColor(state.escenas[0]?.base ?? ''))).toBeLessThan(0.05);
+    for (const escena of state.escenas) {
+      expect(escena.base).toBe('rgb(7, 11, 24)');
+      expect(escena.tone).toBe('dark');
+    }
   });
 
-  test('with reduced motion the colours and the bands change without a transition', async ({ page }) => {
+  test('with reduced motion the colours and the stills change without a transition', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
-    for (const target of [page.locator('#sobre-mi'), page.locator('footer'), page.locator('[data-banda="banda1"]'), page.locator('[data-banda="banda1"] .band-sol')]) {
+    for (const target of [page.locator('#sobre-mi'), page.locator('footer'), page.locator('[data-banda="banda1"]')]) {
       await expect(target).toHaveCSS('transition-duration', '0s');
     }
   });
 
-  test('on load the page keeps what the server painted: no colour, tone, band version or sky changes, and no layout shift (CLS 0)', async ({ page }) => {
+  test('on load the page keeps what the server painted: no colour, tone, band state or level changes, and no layout shift (CLS 0)', async ({ page }) => {
     await page.addInitScript(() => {
       const changes: string[] = [];
       const shifts: string[] = [];
@@ -459,11 +419,11 @@ test.describe('A · the page follows the scene hour (lámina v3, L25)', () => {
       new MutationObserver((records) => {
         for (const record of records) {
           const element = record.target as HTMLElement;
-          if (!element.matches('[data-walk], [data-banda]')) continue;
+          if (!element.matches('[data-escena], [data-banda]')) continue;
           const now = element.getAttribute(record.attributeName ?? '');
-          if (now !== record.oldValue) changes.push(`${element.dataset.walk ?? element.dataset.banda ?? element.tagName} ${record.attributeName}: ${record.oldValue} → ${now}`);
+          if (now !== record.oldValue) changes.push(`${element.dataset.escena ?? element.dataset.banda ?? element.tagName} ${record.attributeName}: ${record.oldValue} → ${now}`);
         }
-      }).observe(document, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['data-tone', 'data-version', 'data-astro', 'style', 'src', 'srcset'] });
+      }).observe(document, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['data-tone', 'data-estado', 'data-fase', 'style', 'src', 'srcset'] });
       new PerformanceObserver((list) => {
         for (const entry of list.getEntries() as Array<PerformanceEntry & { value: number; sources: Array<{ node: Node | null }> }>) {
           const inSections = entry.sources.some(({ node }) => node && (document.getElementById('contenido')?.contains(node) || document.querySelector('footer')?.contains(node)));
@@ -472,7 +432,7 @@ test.describe('A · the page follows the scene hour (lámina v3, L25)', () => {
       }).observe({ type: 'layout-shift', buffered: true });
     });
     await openHero(page);
-    // The arc clock has read the time and published it: the walk updater has run on the same minute as the server.
+    // The arc clock has read the time and published it: the atmosphere follower has run on the same minute as the server.
     await expect(centreTime(page)).toHaveText('13:00');
     await page.waitForTimeout(800);
     expect(await page.evaluate(() => (window as unknown as { __changes: string[] }).__changes)).toEqual([]);
@@ -486,37 +446,38 @@ test.describe('A · the page follows the scene hour (lámina v3, L25)', () => {
     expect(await page.evaluate(() => (window as unknown as { __shifts: string[] }).__shifts)).toEqual([]);
   });
 
-  test('the bands are decorative and lazy: only the versions in use load, and only near the viewport', async ({ page }) => {
-    // Every request of a band painting (the Resource Timing buffer fills up under `next dev`, so it would miss some).
+  test('the bands are decorative and lazy: only the still of the dominant state loads, and only near the viewport', async ({ page }) => {
+    // Every request of a band still (the Resource Timing buffer fills up under `next dev`, so it would miss some).
     const urls = new Set<string>();
     page.on('request', (request) => {
       if (request.url().includes('/secciones/')) urls.add(request.url());
     });
     await page.goto('/');
-    const bands = page.locator('[data-banda]');
-    await expect(bands).toHaveCount(2);
-    for (const img of await bands.locator('picture img').all()) {
+    const bandas = page.locator('[data-banda]');
+    await expect(bandas).toHaveCount(3);
+    for (const img of await bandas.locator('picture img').all()) {
       await expect(img).toHaveAttribute('loading', 'lazy');
       await expect(img).toHaveAttribute('alt', '');
     }
-    // Two paintings per band (day and night), nothing else.
-    await expect(bands.locator('source[type="image/avif"]')).toHaveCount(4);
+    // Three paintings per band (day, atardecer, night), nothing else.
+    await expect(bandas.locator('source[type="image/avif"]')).toHaveCount(9);
     await page.waitForLoadState('load');
     const requested = () => [...urls];
-    // Below the fold: nothing yet (banda2 is far down; banda1 too at least on a phone).
-    expect(requested().filter((name) => name.includes('banda2'))).toEqual([]);
+    // Below the fold: nothing yet (banda2 and the faro are far down; banda1 too at least on a phone).
+    expect(requested().filter((name) => /iglesia|faro/.test(name))).toEqual([]);
     if ((page.viewportSize()?.width ?? 0) <= 900) expect(requested()).toEqual([]);
-    for (const band of await bands.all()) {
-      await bringIntoView(band);
-      const shown = band.locator('picture img').filter({ visible: true });
+    for (const banda of await bandas.all()) {
+      await bringIntoView(banda);
+      const shown = banda.locator('picture img').filter({ visible: true });
       await expect.poll(() => shown.first().evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth)).toBeGreaterThan(0);
     }
-    // One file per version drawn (AVIF or WebP, the width of the screen), never the version that is not.
-    const versions = await bands.evaluateAll((list) => list.map((band) => `${(band as HTMLElement).dataset.banda} ${(band as HTMLElement).dataset.version}`));
-    const files = [...new Set(requested().map((name) => /\/secciones\/(banda[12]-(?:dia|noche))-(?:780|1200|1440)\.(?:avif|webp)$/.exec(name)?.[1] ?? name))];
-    const expected = versions.flatMap((entry) => {
-      const [id, version] = entry.split(' ');
-      return version === 'mezcla' ? [`${id}-dia`, `${id}-noche`] : [`${id}-${version}`];
+    // One file per drawn state (AVIF or WebP, a width of the screen), never the states that are hidden.
+    const estados = await bandas.evaluateAll((list) => list.map((banda) => `${(banda as HTMLElement).dataset.banda} ${(banda as HTMLElement).dataset.estado}`));
+    const sceneOf: Record<string, string> = { banda1: 'bosque', banda2: 'iglesia', faro: 'faro' };
+    const files = [...new Set(requested().map((name) => /\/secciones\/((?:bosque|iglesia|faro)-(?:dia|atardecer|noche))-(?:780|1200|1344|1440)\.(?:avif|webp)$/.exec(name)?.[1] ?? name))].filter((name) => name.includes('-'));
+    const expected = estados.flatMap((entry) => {
+      const [id, estado] = entry.split(' ');
+      return [`${sceneOf[id ?? ''] ?? id}-${estado}`];
     });
     expect(files.sort()).toEqual(expected.sort());
   });
@@ -560,8 +521,8 @@ test.describe('entrance of the sections (owner, 2026-12-26)', () => {
 
   test('coming back to the home from /proyectos (client navigation), the sections still reveal', async ({ page }) => {
     await page.goto('/proyectos');
-    // /proyectos is not part of the walk: no bands, no painted stretch.
-    await expect(page.locator('[data-banda], #contenido > section[data-walk]')).toHaveCount(0);
+    // /proyectos is not part of the scene of the home: no bands, no painted hour.
+    await expect(page.locator('[data-banda], #contenido > section[data-escena]')).toHaveCount(0);
     await page.locator('.brand').click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator('#contenido > section').first()).toBeAttached();

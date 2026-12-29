@@ -1,0 +1,17 @@
+/*
+ * Iglesia y bahía (banda2, T4a): the still fills the band like the old church painting did — 42.9 vw tall on desktop, 320 px on a
+ * phone. The phone crop keeps the church in view (the same --ox: .2 the old painting used, L30): the bay where the sun rests stays
+ * in the frame. The canvas of T4b draws inside this wrapper.
+ */
+#contenido > .band[data-banda='banda2'] {
+  --ox: 0.5;
+  --oy: 0.48;
+  height: clamp(420px, 42.9vw, 640px);
+}
+@media (max-width: 900px) {
+  #contenido > .band[data-banda='banda2'] {
+    height: 320px;
+    --oy: 0.5;
+    --ox: 0.2;
+  }
+}
