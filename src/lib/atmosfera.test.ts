@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { sombraFaro } from './faro-escena';
 import { astros, bordesBanda, duracionRecorrido, E, escena, type ColoresSeccion } from './atmosfera';
 
 /**
@@ -163,16 +164,31 @@ describe('tinta: the inks of the sections, AA against the painted gradient at ev
     expect(escena(21.5).tinta).toEqual({ texto: '#e2e8f0', fuerte: '#f8fafc', suave: '#7f8da0', acento: '#06d6a0', primario: '#a78bfa' });
   });
 
+  it('an ink that needs adjusting keeps its hue: blended toward black (or white) just until it clears AA, never flattened to pure black or white', () => {
+    // 18:00 and 19:00 (warm dusk): the accent teal darkens to a deeper teal; the other tokens are already dark enough and stay as they are.
+    for (const clock of ['07:00', '18:00', '19:00']) {
+      const { acento } = escena(hora(clock)).tinta;
+      expect(acento, `${clock} accent`).not.toBe('#000000');
+      expect(parse(acento)[1], `${clock} accent keeps its green`).toBeGreaterThan(parse(acento)[0]);
+    }
+    // 20:00 and 20:30 (the grey dusk): the muted, accent and primary inks were all flattened to black (light tone) or white (dark tone).
+    const crepusculo = escena(20).tinta;
+    for (const ink of [crepusculo.suave, crepusculo.acento, crepusculo.primario]) expect(ink).not.toBe('#000000');
+    const noche = escena(20.5).tinta;
+    for (const ink of [noche.suave, noche.acento, noche.primario]) expect(ink).not.toBe('#ffffff');
+    expect(new Set([crepusculo.suave, crepusculo.acento, crepusculo.primario]).size, 'three different inks at 20:00').toBe(3);
+  });
+
   for (const clock of HORAS) {
-    it(`at ${clock} every ink keeps AA (≥ 4.5) on both stops of the gradient and its middle`, () => {
-      const { tinta, colores } = escena(hora(clock));
+    it(`at ${clock} every ink keeps AA (≥ 4.5) on both stops of the gradient, its middle and the faro's veil (what the contact copy lies on)`, () => {
+      const { tinta, colores, fase } = escena(hora(clock));
       const middle = (() => {
         const a = rgb(colores.base);
         const b = rgb(colores.fin);
         return `rgb(${a.map((v, i) => Math.round((v + (b[i] ?? 0)) / 2)).join(', ')})`;
       })();
       for (const ink of Object.values(tinta)) {
-        for (const background of [colores.base, colores.fin, middle]) {
+        for (const background of [colores.base, colores.fin, middle, sombraFaro(fase)]) {
           expect(contrast(ink, background), `${ink} on ${background}`).toBeGreaterThanOrEqual(4.5);
         }
       }
