@@ -19,6 +19,8 @@ export const fallbackProfile: Profile = {
     'Soy Esteban Leonardo, desarrollador full stack en Ancud, al norte de la Isla Grande de Chiloé. Me mueve el cruce entre código y diseño: que algo funcione bien y también se sienta bien.',
   hobbies: ['diseño', 'programar', 'básquetbol', 'trotar', 'fotografía', 'videojuegos'],
   portraitUrl: undefined,
+  portraitAlternateUrl: undefined,
+  portraitAspect: undefined,
   portraitOpacity: 0.92,
   portraitBlur: 10,
   portraitScale: 1,

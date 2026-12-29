@@ -79,7 +79,9 @@ export async function getProjects(): Promise<Project[]> {
 }
 
 export async function getProfile(): Promise<Profile | null> {
-  const payload = await fetchFromStrapi('/api/profile?populate=portrait', singleOf(ProfileSchema));
+  // `populate=*` and not `populate[1]=portraitAlternate`: the profile has only first-level media (portrait, portraitAlternate) and no relations, so it answers
+  // the same on the old CMS schema (which answers 400 to an unknown populate key) and on the new one, and the frontend does not wait for the CMS deploy (T5b).
+  const payload = await fetchFromStrapi('/api/profile?populate=*', singleOf(ProfileSchema));
   const profile = payload?.data ?? null;
   if (!profile && process.env.NODE_ENV === 'production') {
     throw new Error('The profile is not published in Strapi');

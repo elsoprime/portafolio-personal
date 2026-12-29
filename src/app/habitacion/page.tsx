@@ -51,7 +51,7 @@ export default async function HabitacionPage({ searchParams }: { searchParams: P
   const override = parseSceneOverride(search.toString(), process.env.NODE_ENV === 'development');
   const [weather, projects, { profile, experiences, sections }, myths, photos] = await Promise.all([fetchAncudWeather(), getProjects(), getSiteContext(), getMyths(), getPhotos()]);
   const panels = buildHousePanels({ profile, projects, myths, photos, experiences, sectionIds: sections.map((section) => section.id) });
-  const { displayName, headline, about, hobbies, portraitUrl } = profile;
+  const { displayName, headline, about, hobbies, portraitUrl, portraitAlternateUrl, portraitAspect } = profile;
   const sun = weather ? { sunrise: weather.sunrise, sunset: weather.sunset } : approximateSunHours(getAncudClock(now));
   const night = computeSceneInputs({ now, weather, override }).time.t;
   return (
@@ -63,7 +63,7 @@ export default async function HabitacionPage({ searchParams }: { searchParams: P
         live={override.time === undefined && env.HERO_SCENE_NOW === undefined}
         trophies={vitrinaTrophies(projects)}
         books={shelfBooks(experiences, profile.education)}
-        profile={{ displayName, headline, about, hobbies, portraitUrl }}
+        profile={{ displayName, headline, about, hobbies, portraitUrl, portraitAlternateUrl, portraitAspect }}
         panels={panels}
       />
     </main>

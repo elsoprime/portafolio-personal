@@ -60,3 +60,34 @@ describe('ProfileSchema portrait knobs (T2, D-T2)', () => {
     });
   });
 });
+
+describe('ProfileSchema alternate portrait (T5b, D1)', () => {
+  const profileRow = { displayName: 'Nombre', headline: 'Rol', heroDescription: 'Descripción.' };
+  const media = {
+    url: '/uploads/retrato_b.png',
+    formats: { medium: { url: '/uploads/medium_retrato_b.png' }, thumbnail: { url: '/uploads/thumbnail_retrato_b.png' } },
+  };
+
+  it('has no alternate portrait when the CMS leaves it out, empty or on the old schema', () => {
+    expect(ProfileSchema.parse(profileRow).portraitAlternateUrl).toBeUndefined();
+    expect(ProfileSchema.parse({ ...profileRow, portraitAlternate: null }).portraitAlternateUrl).toBeUndefined();
+  });
+
+  it('resolves the alternate portrait like the main one: the original file, against STRAPI_URL', () => {
+    const parsed = ProfileSchema.parse({ ...profileRow, portrait: media, portraitAlternate: media });
+    expect(parsed.portraitAlternateUrl).toBe(parsed.portraitUrl);
+    expect(parsed.portraitAlternateUrl).toMatch(/\/uploads\/retrato_b\.png$/);
+    expect(parsed.portraitAlternateUrl).toMatch(/^https?:\/\//);
+  });
+
+  it('gives the aspect of the main portrait, so the box of the two photos never moves when they swap (CLS 0)', () => {
+    expect(ProfileSchema.parse({ ...profileRow, portrait: { ...media, width: 1200, height: 2075 } }).portraitAspect).toBeCloseTo(1200 / 2075, 10);
+    expect(ProfileSchema.parse({ ...profileRow, portrait: media }).portraitAspect).toBeUndefined();
+    expect(ProfileSchema.parse({ ...profileRow, portrait: { ...media, width: 0, height: 10 } }).portraitAspect).toBeUndefined();
+    expect(ProfileSchema.parse(profileRow).portraitAspect).toBeUndefined();
+  });
+
+  it('rejects a malformed alternate portrait instead of rendering a broken picture', () => {
+    expect(ProfileSchema.safeParse({ ...profileRow, portraitAlternate: { name: 'sin url' } }).success).toBe(false);
+  });
+});
