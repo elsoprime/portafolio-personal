@@ -345,7 +345,8 @@ test.describe('A · the page paints one single scene hour (owner L9, S17)', () =
   }
 
   // The live sky belongs to the iglesia scene unit (T4b): the sun and moon assertions of the old band
-  // (the arc at 10:00, the anchor on the bay's horizon of banda2, L30/L31) moved with it — marked, not deleted.
+  // (the arc at 10:00, the anchor on the bay's horizon of banda2, L30/L31) live in e2e/marea-de-luz.spec.ts now —
+  // the iglesia canvas owns the astro in vivo, and this spec keeps guarding that no band still paints its own sky.
   test('the stills carry no painted sky of their own: no sun, moon or stars anywhere in a band, even with ?luna=llena', async ({ page }) => {
     const requests: string[] = [];
     page.on('request', (request) => requests.push(request.url()));
@@ -471,12 +472,17 @@ test.describe('A · the page paints one single scene hour (owner L9, S17)', () =
       const shown = banda.locator('picture img').filter({ visible: true });
       await expect.poll(() => shown.first().evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth)).toBeGreaterThan(0);
     }
-    // One file per drawn state (AVIF or WebP, a width of the screen), never the states that are hidden.
+    // The iglesia canvas composed its trio (all three paintings decoded) before the request count is read.
+    await expect(page.locator("[data-banda='banda2']")).toHaveAttribute('data-lista', 'true', { timeout: 30_000 });
+    // One file per drawn state (AVIF or WebP, a width of the screen), never the states that are hidden. Banda2 is the
+    // exception since T4b: the Marea de luz canvas mixes the three iglesia paintings, so all three load near the
+    // viewport (banda1 and the faro keep one per dominant state until their units arrive in T4c/T4d).
     const estados = await bandas.evaluateAll((list) => list.map((banda) => `${(banda as HTMLElement).dataset.banda} ${(banda as HTMLElement).dataset.estado}`));
     const sceneOf: Record<string, string> = { banda1: 'bosque', banda2: 'iglesia', faro: 'faro' };
     const files = [...new Set(requested().map((name) => /\/secciones\/((?:bosque|iglesia|faro)-(?:dia|atardecer|noche))-(?:780|1200|1344|1440)\.(?:avif|webp)$/.exec(name)?.[1] ?? name))].filter((name) => name.includes('-'));
     const expected = estados.flatMap((entry) => {
       const [id, estado] = entry.split(' ');
+      if (id === 'banda2') return ['iglesia-dia', 'iglesia-atardecer', 'iglesia-noche'];
       return [`${sceneOf[id ?? ''] ?? id}-${estado}`];
     });
     expect(files.sort()).toEqual(expected.sort());

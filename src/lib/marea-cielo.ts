@@ -69,6 +69,9 @@ export function DESBEZADO(frente: boolean): ReadonlyArray<readonly [number, numb
 /** The shore mask of the iglesia band (the lab's land gradient, i = 1): transparent above 47 %, opaque below 59 %. */
 export const TITULO_COSTA = { desde: 0.47, hasta: 0.59 } as const;
 
+/** The warm wash the sky paints over the trio, from the top down to 375 px (the lab's `wash`). */
+export const TINTE_ALTURA = 375 as const;
+
 /** The inks of the live sun and moon (the lab's glow gradients, radii and disc fills). */
 export const ASTRO = {
   sol: { radio: 30, glow: 190, nucleo: '#fff8bbff', medio: '#ffcc728c', disco: '#fff8cee0' },
