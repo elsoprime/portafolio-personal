@@ -26,6 +26,10 @@
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.55s;
+  /* The same feather as the stills (globals.css `.band > picture img`): the sky, the coast and the bruma end in the band's own edge
+     colours, not in a cut that shows as a seam with the sections around (the bruma is brighter than the page at its borders). */
+  mask-image: linear-gradient(transparent 0, #000 22%, #000 74%, transparent 100%);
+  -webkit-mask-image: linear-gradient(transparent 0, #000 22%, #000 74%, transparent 100%);
 }
 /* The canvases are opaque over the stills once the trio has composed (data-lista); the bruma planes stay soft at .85,
    stretched over the band from their 700 × 216 tiles, as in the lab. */
