@@ -373,6 +373,66 @@ test.describe('A · the page paints one single scene hour (owner L9, S17)', () =
     });
   }
 
+  // Integration finding 5: the contact copy lies over the faro painting and the footer credits over the end of its gradient, so the
+  // sweep above (inks against the gradient stops) does not see what they really sit on. Here every text of Contacto (kicker, lead, the
+  // link's label on its pill) and of the footer (the four credits and their link) is checked against the pixels rendered behind it
+  // (the text hidden, the 2nd and 98th percentile luminance of its box), at every hour of the matrix.
+  for (const { hora } of HORAS) {
+    test(`at ${hora} the contact copy and the footer credits keep AA (≥ 4.5) on what is rendered behind them`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await openHero(page, `?hora=${hora}&clima=despejado`);
+      await expect(page.locator('[data-banda="faro"]')).toHaveAttribute('data-fase', /\d/);
+      await page.waitForTimeout(1_500);
+      const texts = await page.evaluate(() => {
+        const box = (element: Element) => {
+          const r = element.getBoundingClientRect();
+          return { x: Math.max(0, r.left + window.scrollX), y: r.top + window.scrollY, width: Math.max(1, r.width), height: Math.max(1, r.height) };
+        };
+        const named = (name: string, element: Element | null) => (element ? [{ name, ink: getComputedStyle(element).color, ...box(element) }] : []);
+        const contacto = document.querySelector('#contacto');
+        const pie = document.querySelector('footer');
+        const label = contacto?.querySelector('.contact-label') ?? null;
+        const pill = contacto?.querySelector('.contact-big') ?? null;
+        return {
+          sobreFondo: [
+            ...named('contacto kicker', contacto?.querySelector('.kicker') ?? null),
+            ...named('contacto lead', contacto?.querySelector(':scope > .lead') ?? null),
+            ...Array.from(pie?.querySelectorAll('span, a') ?? []).flatMap((element, i) => named(`pie ${element.tagName.toLowerCase()} ${i}`, element)),
+          ],
+          pildora: label && pill ? { ink: getComputedStyle(label).color, fondo: getComputedStyle(pill).backgroundColor } : null,
+        };
+      });
+      expect(texts.sobreFondo.length).toBeGreaterThanOrEqual(6);
+      expect(texts.pildora, 'the link pill').not.toBeNull();
+      const failures: string[] = [];
+      if (texts.pildora) {
+        const ratio = contrast(texts.pildora.ink, texts.pildora.fondo);
+        if (ratio < 4.5) failures.push(`contacto link ${texts.pildora.ink} on ${texts.pildora.fondo}: ${ratio.toFixed(2)}`);
+      }
+      await page.addStyleTag({ content: '#contacto *, footer * { color: transparent !important; text-shadow: none !important; }' });
+      for (const text of texts.sobreFondo) {
+        const png = await page.screenshot({ fullPage: true, clip: { x: text.x, y: text.y, width: text.width, height: text.height }, animations: 'disabled' });
+        const [low, high] = await page.evaluate(async (base64) => {
+          const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+          const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+          if (!context) throw new Error('no 2d context');
+          context.drawImage(bitmap, 0, 0);
+          const data = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+          const lum = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          const pixels = Array.from({ length: data.length / 4 }, (_, i) => [data[i * 4] ?? 0, data[i * 4 + 1] ?? 0, data[i * 4 + 2] ?? 0] as const).sort((a, b) => lum(...a) - lum(...b));
+          const at = (fraction: number) => pixels[Math.min(pixels.length - 1, Math.floor(pixels.length * fraction))] ?? [0, 0, 0];
+          return [at(0.02), at(0.98)];
+        }, png.toString('base64'));
+        for (const pixel of [low, high]) {
+          const background = `rgb(${(pixel ?? []).join(', ')})`;
+          const ratio = contrast(text.ink, background);
+          if (ratio < 4.5) failures.push(`${text.name} ${text.ink} on ${background}: ${ratio.toFixed(2)}`);
+        }
+      }
+      expect(failures).toEqual([]);
+    });
+  }
+
   // Integration findings 2–3: at the transition hours the band met its neighbour with a visible step (06:30 and 20:00: the iglesia band
   // ended in the base colour and the faro began in the end colour, and the lantern's veil tinted the faro's top edge). Every edge of
   // every band must meet the surface on its other side: its colours come from the same single-hour section colours.
