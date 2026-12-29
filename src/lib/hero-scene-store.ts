@@ -8,8 +8,7 @@ import type { WeatherState } from '@/lib/weather';
 
 /**
  * `minutes` is the Ancud minute of the day the visitor put the scene at (explorer mode, G-2 D6); absent in «Tiempo real», where the scene is the real clock.
- * `clockMinutes` is the minute the arc clock shows in both modes and `sunrise`/`sunset` the sun hours it uses (decimal, Ancud): the page walk of
- * the home sections follows them (secciones-walk.ts).
+ * `clockMinutes` is the minute the arc clock shows in both modes: the single visual hour of the home sections travels to it (atmosfera-store.ts).
  */
 export type HeroSceneState = {
   t: number;

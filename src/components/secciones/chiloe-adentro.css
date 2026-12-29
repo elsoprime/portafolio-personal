@@ -1,0 +1,15 @@
+/*
+ * Chiloé adentro (banda1, T4a): the still fills the band like the old palafitos painting did — the band is 42.9 vw tall on desktop
+ * (the 1440 × 618 aspect of the painting) and 320 px on a phone. The canvas of T4c draws inside this wrapper.
+ */
+#contenido > .band[data-banda='banda1'] {
+  --ox: 0.5;
+  --oy: 0.48;
+  height: clamp(420px, 42.9vw, 640px);
+}
+@media (max-width: 900px) {
+  #contenido > .band[data-banda='banda1'] {
+    height: 320px;
+    --oy: 0.5;
+  }
+}

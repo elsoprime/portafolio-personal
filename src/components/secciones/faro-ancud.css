@@ -1,0 +1,14 @@
+/*
+ * Faro de Ancud (contacto y pie, T4a): the still is taller than the bands — the 1440 × 810 aspect of the section composition — so
+ * the lighthouse and the bay read whole above the footer. The canvas of T4d draws inside this wrapper.
+ */
+#contenido > .band[data-banda='faro'] {
+  --ox: 0.5;
+  --oy: 0.5;
+  height: clamp(360px, 56.25vw, 810px);
+}
+@media (max-width: 900px) {
+  #contenido > .band[data-banda='faro'] {
+    height: 380px;
+  }
+}
