@@ -61,6 +61,7 @@
 /* The mist closes the scene into the footer: the lab fades to the sea colour, here to the footer's own first stop (--debajo), so the
    join with the footer's gradient has no seam at any hour. */
 .band[data-banda='faro']::after {
+  --debajo: inherit; /* registered not to inherit (globals.css) */
   z-index: 6;
   background:
     linear-gradient(transparent 76%, var(--debajo) 100%),
