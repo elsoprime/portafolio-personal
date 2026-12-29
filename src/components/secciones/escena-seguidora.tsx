@@ -43,7 +43,7 @@ function pintarBanda(banda: HTMLElement, e: Escena): void {
   const fase = e.fase.toFixed(3);
   if (banda.dataset.fase !== fase) banda.dataset.fase = fase;
   if (banda.dataset.estado !== e.estado) banda.dataset.estado = e.estado;
-  const bordes = bordesBanda(banda.dataset.banda ?? '', e.colores);
+  const bordes = bordesBanda(banda.dataset.banda ?? '', e.colores, banda.dataset.tras === 'banda' ? 'banda' : 'seccion');
   banda.style.setProperty('--encima', bordes.encima);
   banda.style.setProperty('--debajo', bordes.debajo);
 }

@@ -93,8 +93,11 @@ describe('bordesBanda: the colours a band fades into at its two edges (no seam w
     expect(bordesBanda('banda1', colores)).toEqual({ encima: colores.fin, debajo: colores.base });
     expect(bordesBanda('banda2', colores)).toEqual({ encima: colores.fin, debajo: colores.base });
   });
-  it('the faro follows banda2, which ends on the base colour (the Contacto section between them has no background): it starts on it too', () => {
-    expect(bordesBanda('faro', colores)).toEqual({ encima: colores.base, debajo: colores.base });
+  it('the faro after banda2, which ends on the base colour (the Contacto section between them has no background): starts on it too', () => {
+    expect(bordesBanda('faro', colores, 'banda')).toEqual({ encima: colores.base, debajo: colores.base });
+  });
+  it('the faro after Trayectoria, a section that ends on the end colour (Contacto between them has no background): starts on it', () => {
+    expect(bordesBanda('faro', colores, 'seccion')).toEqual({ encima: colores.fin, debajo: colores.base });
   });
 });
 

@@ -1,12 +1,12 @@
 import { cssVars } from '@/lib/css-vars';
-import type { Estado } from '@/lib/atmosfera';
+import type { Estado, Tras } from '@/lib/atmosfera';
 import { anchosDelStill, sizesDelStill, type EscenaRecursos } from '@/lib/secciones-recursos';
 
 /** One state's still of a scene: the scene (the painting name in public/secciones/) and the aspect the img declares. The srcset widths
  *  are those the scene's canvas could also load on each profile (`anchosDelStill`, secciones-recursos.ts). */
 export type ImagenBanda = { nombre: EscenaRecursos; ancho: number; alto: number };
 export type ImagenesBanda = Record<Estado, ImagenBanda>;
-export type BandaProps = { estado: Estado; fase: number; encima: string; debajo: string };
+export type BandaProps = { estado: Estado; fase: number; encima: string; debajo: string; tras?: Tras };
 
 const ESTADOS: readonly Estado[] = ['dia', 'atardecer', 'noche'];
 const MOVIL = '(max-width: 900px)';
@@ -18,13 +18,14 @@ const lista = (nombre: string, anchos: readonly number[], formato: 'avif' | 'web
  * Decorative: `aria-hidden`, `data-banda`/`data-estado`/`data-fase` for the e2e and the scene units, lazy, no layout shift (the img
  * declares the painting's aspect, the band crops it with cover). The scene units (T4b–T4d) mount their canvas over this wrapper.
  */
-export function BandaStill({ id, estado, fase, encima, debajo, imagenes }: BandaProps & { id: string; imagenes: ImagenesBanda }) {
+export function BandaStill({ id, estado, fase, encima, debajo, tras, imagenes }: BandaProps & { id: string; imagenes: ImagenesBanda }) {
   return (
     <div
       className='band'
       data-banda={id}
       data-estado={estado}
       data-fase={fase.toFixed(3)}
+      data-tras={tras}
       aria-hidden='true'
       style={cssVars({ '--encima': encima, '--debajo': debajo })}
     >

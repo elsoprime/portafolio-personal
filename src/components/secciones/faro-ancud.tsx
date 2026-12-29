@@ -17,10 +17,10 @@ const FARO = {
 
 const IMAGENES: ImagenesBanda = { dia: FARO, atardecer: FARO, noche: FARO };
 
-export function FaroAncud({ estado, fase, encima, debajo }: BandaProps) {
+export function FaroAncud({ estado, fase, encima, debajo, tras }: BandaProps) {
   return (
     <>
-      <BandaStill id='faro' estado={estado} fase={fase} encima={encima} debajo={debajo} imagenes={IMAGENES} />
+      <BandaStill id='faro' estado={estado} fase={fase} encima={encima} debajo={debajo} tras={tras} imagenes={IMAGENES} />
       <FaroEscena fase={fase} />
     </>
   );

@@ -11,16 +11,22 @@ test.setTimeout(120_000);
 
 const STRAPI = process.env.STRAPI_URL ?? 'http://localhost:1337';
 const CLAVE = 'retrato-elegido';
-const ALTERNA = /retrato_alterno_prueba/;
+// The two photos' file names come from the CMS itself (set in beforeAll): the page serves them through /_next/image?url=<encoded upload URL>.
+let PRINCIPAL = /^$/;
+let ALTERNA = /^$/;
 const MAREA_MS = 1430;
 
+type Foto = { url: string };
 type Perfil = { displayName: string; dos: boolean; hasPortrait: boolean };
 let perfil: Perfil;
 
 test.beforeAll(async ({ request }) => {
   const respuesta = await request.get(`${STRAPI}/api/profile?populate=*`);
   expect(respuesta.ok(), 'the local CMS answers the profile').toBe(true);
-  const { data } = (await respuesta.json()) as { data: { displayName: string; portrait?: object | null; portraitAlternate?: object | null } };
+  const { data } = (await respuesta.json()) as { data: { displayName: string; portrait?: Foto | null; portraitAlternate?: Foto | null } };
+  const nombre = (foto: Foto): RegExp => new RegExp((foto.url.split('/').pop() ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (data.portrait) PRINCIPAL = nombre(data.portrait);
+  if (data.portraitAlternate) ALTERNA = nombre(data.portraitAlternate);
   perfil = { displayName: data.displayName, hasPortrait: Boolean(data.portrait), dos: Boolean(data.portrait && data.portraitAlternate) };
 });
 
@@ -133,6 +139,7 @@ test.describe('with two photos (portraitAlternate): the portrait block is the co
     await abrir(page);
     await armar(page);
     const principal = await imagen(page).getAttribute('src');
+    expect(principal).toMatch(PRINCIPAL);
     expect(principal).not.toMatch(ALTERNA);
 
     const caja = await boton(page).boundingBox();
@@ -187,7 +194,9 @@ test.describe('with two photos (portraitAlternate): the portrait block is the co
     await expect.poll(() => pseudo(seccion(page), '::before', 'opacity')).toBe('1');
     await expect(figura(page)).not.toHaveAttribute('data-transicion', /.*/, { timeout: 5_000 });
     const colorDespues = await colorFondo(page);
-    expect(distancia(colorAntes, colorDespues), `${colorAntes} → ${colorDespues}`).toBeGreaterThan(40);
+    // The overlay is one fixed colour per tone (not per photo; its exact value is asserted by the clock tests below), so the visible patch depends on the
+    // scene hour: the contract here is that it changes. The same patch is sampled twice, so anything above 3 (of 765) is a real change, not noise.
+    expect(distancia(colorAntes, colorDespues), `${colorAntes} → ${colorDespues}`).toBeGreaterThan(3);
 
     await page.reload();
     await expect(boton(page)).toHaveAttribute('aria-pressed', 'true');
