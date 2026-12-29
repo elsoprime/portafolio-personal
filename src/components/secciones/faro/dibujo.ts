@@ -18,10 +18,10 @@ import {
  * Path2D moves: the lighthouse and the land are never redrawn after the mix.
  */
 
-/** The coast canvas of the lab (`coast.width=1050; coast.height=591`). */
-export const COSTA = { ancho: 1050, alto: 591 } as const;
-/** The water canvas backing store (`.surf` width/height attributes): twice the logical 620 × 349 space. */
-export const SUPERFICIE = { ancho: AGUA.ancho * AGUA.escala, alto: AGUA.alto * AGUA.escala } as const;
+/** The coast canvas: the trio's frame at the chosen source width, 16:9 like the lab's 1050 × 591 (`coast`). */
+export const dimensionesCosta = (ancho: number): { ancho: number; alto: number } => ({ ancho, alto: Math.round((ancho * 9) / 16) });
+/** The water canvas backing store (`.surf` width/height attributes): the logical 620 × 349 space at `escala` pixels per unit. */
+export const superficieAgua = (escala: number): { ancho: number; alto: number } => ({ ancho: Math.round(AGUA.ancho * escala), alto: Math.round(AGUA.alto * escala) });
 
 /** The lab's `landscapeMix`: the trio's `base` painting opaque, then the next one at `alpha`. The trio order is day, atardecer, night. */
 export function mezclarCosta(g: CanvasRenderingContext2D, trio: ReadonlyArray<CanvasImageSource | null>, mezcla: MezclaTrio): boolean {
@@ -29,10 +29,11 @@ export function mezclarCosta(g: CanvasRenderingContext2D, trio: ReadonlyArray<Ca
   const encima = trio[mezcla.base + 1];
   if (!base || (mezcla.alpha > 0 && !encima)) return false;
   g.globalAlpha = 1;
-  g.drawImage(base, 0, 0, COSTA.ancho, COSTA.alto);
+  const { width, height } = g.canvas;
+  g.drawImage(base, 0, 0, width, height);
   if (mezcla.alpha > 0 && encima) {
     g.globalAlpha = mezcla.alpha;
-    g.drawImage(encima, 0, 0, COSTA.ancho, COSTA.alto);
+    g.drawImage(encima, 0, 0, width, height);
     g.globalAlpha = 1;
   }
   return true;
@@ -92,8 +93,9 @@ export function pintarAgua(
   mar: Path2D,
   gotas: readonly Semilla[],
   estado: EstadoAgua,
+  escala: number,
 ): void {
-  g.setTransform(AGUA.escala, 0, 0, AGUA.escala, 0, 0);
+  g.setTransform(escala, 0, 0, escala, 0, 0);
   g.clearRect(0, 0, AGUA.ancho, AGUA.alto);
   g.save();
   g.clip(mar);
@@ -121,7 +123,7 @@ export function pintarAgua(
 }
 
 /** Clears the water canvas (reduced motion, or a scene that is being released). */
-export function limpiarAgua(g: CanvasRenderingContext2D): void {
-  g.setTransform(AGUA.escala, 0, 0, AGUA.escala, 0, 0);
+export function limpiarAgua(g: CanvasRenderingContext2D, escala: number): void {
+  g.setTransform(escala, 0, 0, escala, 0, 0);
   g.clearRect(0, 0, AGUA.ancho, AGUA.alto);
 }

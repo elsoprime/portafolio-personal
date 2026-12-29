@@ -76,9 +76,25 @@ export function elegirAncho({ escena, perfil, anchoNecesario }: { escena: Escena
 /** Physical px a plane of `anchoCss` needs at a density. */
 export const anchoFisico = (anchoCss: number, dpr: number): number => anchoCss * Math.min(DPR_MAXIMO, Math.max(1, dpr));
 
+/**
+ * Width in css px a painting of `aspecto` (width / height) takes when it covers a box, the frame every layer of a scene shares: the
+ * stills (`object-fit: cover`), the canvases (the same property, same `object-position`) and the file the scene needs.
+ */
+export const anchoCubierto = (caja: { w: number; h: number }, aspecto: number): number => Math.max(caja.w, caja.h * aspecto);
+
 /** Pixels of the chosen source per unit of the scene's lab space: the one factor every mask, patch, shore and reef is scaled by. */
 export const escalaDeFuente = (escena: EscenaRecursos, ancho: number): number => ancho / ESPACIO[escena].w;
 
 /** The public URL of a still. */
 export const rutaDeFuente = (escena: EscenaRecursos, estado: EstadoRecursos, ancho: number, formato: 'avif' | 'webp'): string =>
   `/secciones/${escena}-${estado}-${ancho}.${formato}`;
+
+/**
+ * The `sizes` of a scene's server still, so the browser asks for the very file its canvas will pick (same need, same 5 % tolerance):
+ * on a phone the painting is wider than the viewport — the woodland plane 1.77×, the iglesia's band is 320 px tall so its painting covers it 745 px wide,
+ * the faro stage is at least 640 px — and on a desktop it is the viewport (the woodland's 4.6 % bleed is inside the tolerance).
+ */
+export const sizesDelStill = (escena: EscenaRecursos): string => {
+  const movil = { bosque: `${Math.round(1.77 * TOLERANCIA * 100)}vw`, iglesia: `max(${Math.round(745 * TOLERANCIA)}px, ${100 * TOLERANCIA}vw)`, faro: `max(${640 * TOLERANCIA}px, ${100 * TOLERANCIA}vw)` }[escena];
+  return `(max-width: 900px) ${movil}, 100vw`;
+};

@@ -1,7 +1,8 @@
 /*
  * Iglesia y bahía (banda2, T4b — «Marea de luz»): the still fills the band like the old church painting did — 42.9 vw
- * tall on desktop, 320 px on a phone. The phone crop keeps the church in view (the same --ox: .2 the old painting used,
- * L30): the bay where the sun rests stays in the frame. The scene unit (iglesia/marea-de-luz.tsx) paints its four
+ * tall on desktop, 320 px on a phone. The phone crop keeps the church in view (--ox: .37, the centre of the lab's 753-wide slice): the
+ * bay where the sun rests stays in the frame. ONE frame per layer (T2c): the stills and the sky and coast canvases all cover the band with
+ * the same `object-fit` and `object-position` (--ox/--oy), so the painting never shows twice with different framing. The scene unit (iglesia/marea-de-luz.tsx) paints its four
  * canvases inside this wrapper, above the stills and below the leaves; the lab's stack is sky, far bruma, coast, near
  * bruma, leaves. The coast carries the band's pointer parallax (--px/--py ±7/±3.5 px), the canvases fade in when the
  * trio has composed, and nothing here ever blocks clicks, vertical scroll or touch navigation (touch-action: pan-y).
@@ -17,6 +18,11 @@
 #contenido > .band[data-banda='banda2'][data-noche='true'] {
   --leaf: #52bbb4;
   --tip: #b6dfad;
+}
+#contenido > .band[data-banda='banda2'] > canvas.cielo,
+#contenido > .band[data-banda='banda2'] > canvas.costa {
+  object-fit: cover;
+  object-position: calc(var(--ox) * 100%) calc(var(--oy) * 100%);
 }
 #contenido > .band[data-banda='banda2'] > canvas {
   position: absolute;
@@ -95,6 +101,6 @@
   #contenido > .band[data-banda='banda2'] {
     height: 320px;
     --oy: 0.5;
-    --ox: 0.2;
+    --ox: 0.37;
   }
 }

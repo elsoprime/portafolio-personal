@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ANCHOS_DE_FUENTE,
+  anchoCubierto,
   anchosDelStill,
   bytesDeBuferes,
   elegirAncho,
@@ -8,6 +9,7 @@ import {
   ESPACIO,
   PRESUPUESTO_BYTES,
   rutaDeFuente,
+  sizesDelStill,
   topeDeAncho,
 } from './secciones-recursos';
 
@@ -76,6 +78,14 @@ describe('escalaDeFuente: the one factor from the lab space to the chosen source
   });
 });
 
+describe('anchoCubierto: the frame every layer of a scene shares (cover)', () => {
+  it('is the box width when the box is wider than the painting, else the height scaled by the aspect', () => {
+    expect(anchoCubierto({ w: 2560, h: 640 }, 1440 / 618)).toBe(2560);
+    expect(anchoCubierto({ w: 390, h: 320 }, 1440 / 618)).toBeCloseTo(745.6, 1);
+    expect(anchoCubierto({ w: 1440, h: 618 }, 1440 / 618)).toBe(1440);
+  });
+});
+
 describe('rutaDeFuente and anchosDelStill', () => {
   it('names the files the generator writes', () => {
     expect(rutaDeFuente('faro', 'noche', 2560, 'avif')).toBe('/secciones/faro-noche-2560.avif');
@@ -85,5 +95,22 @@ describe('rutaDeFuente and anchosDelStill', () => {
     expect(anchosDelStill('bosque', 'desktop')).toEqual([780, 1200, 1440, 1920, 2560, 2880]);
     expect(anchosDelStill('bosque', 'mobile')).toEqual([780, 1200, 1440, 1920]);
     expect(anchosDelStill('iglesia', 'desktop')).toEqual([...ANCHOS_DE_FUENTE]);
+  });
+});
+
+describe('sizesDelStill: the browser asks for the file the canvas will pick', () => {
+  it('a phone reads the painting wider than the viewport, a desktop the viewport', () => {
+    expect(sizesDelStill('bosque')).toBe('(max-width: 900px) 168vw, 100vw');
+    expect(sizesDelStill('iglesia')).toBe('(max-width: 900px) max(708px, 95vw), 100vw');
+    expect(sizesDelStill('faro')).toBe('(max-width: 900px) max(608px, 95vw), 100vw');
+  });
+
+  it('at 390 css px and density 2 each lands on the same width elegirAncho picks for the canvas', () => {
+    const vw = 390;
+    const pixeles = { bosque: 1.68 * vw * 2, iglesia: Math.max(708, 0.95 * vw) * 2, faro: Math.max(608, 0.95 * vw) * 2 };
+    const archivo = (escena: 'bosque' | 'iglesia' | 'faro') => anchosDelStill(escena, 'mobile').find((a) => a >= pixeles[escena]);
+    expect(archivo('bosque')).toBe(elegirAncho({ escena: 'bosque', perfil: 'mobile', anchoNecesario: 1.77 * vw * 2 }));
+    expect(archivo('iglesia')).toBe(elegirAncho({ escena: 'iglesia', perfil: 'mobile', anchoNecesario: anchoCubierto({ w: vw, h: 320 }, 1440 / 618) * 2 }));
+    expect(archivo('faro')).toBe(elegirAncho({ escena: 'faro', perfil: 'mobile', anchoNecesario: 640 * 2 }));
   });
 });

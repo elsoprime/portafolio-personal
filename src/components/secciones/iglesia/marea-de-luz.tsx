@@ -17,7 +17,6 @@ import {
   crearRuido,
   esNoche,
   posicionBanco,
-  recorte,
   tinteCielo,
   type BancoBruma,
 } from '@/lib/marea-cielo';
@@ -34,6 +33,7 @@ import {
   type Hoja,
   type PuntoRafaga,
 } from '@/lib/marea-hojas';
+import { anchoCubierto, anchoFisico, elegirAncho, escalaDeFuente } from '@/lib/secciones-recursos';
 import { useEscenaAnimable } from '@/components/secciones/use-escena-animable';
 
 /**
@@ -95,6 +95,21 @@ function crearPluma(semilla: number, ruido: (x: number, y: number) => number, co
 
 function crearMotor(banda: HTMLElement): MotorMarea {
   const { w: W, h: H } = LIENZO.lienzo.iglesia;
+  const medio = window.matchMedia('(max-width: 900px)');
+  let movil = medio.matches;
+  // The file by what the painting takes on screen (the band covered by the 1440 × 618 painting, × density) within the memory cap, and the
+  // ONE factor from the lab's 1440 × 618 to that file (T2c). Every canvas of the lab space is `k` times finer and drawn through a scale of
+  // `k`, so the patches, the shore mask and the feathers keep their lab coordinates. The canvases show the WHOLE painting and the
+  // stylesheet frames it with the same `object-fit: cover` and `object-position` as the stills (iglesia-bahia.css): one frame per layer.
+  const anchoFuente = elegirAncho({
+    escena: 'iglesia',
+    perfil: movil ? 'mobile' : 'desktop',
+    anchoNecesario: anchoFisico(anchoCubierto({ w: banda.clientWidth, h: banda.clientHeight }, W / H), window.devicePixelRatio),
+  });
+  const k = escalaDeFuente('iglesia', anchoFuente);
+  const PW = Math.round(W * k);
+  const PH = Math.round(H * k);
+  banda.dataset.fuente = String(anchoFuente);
 
   const contexto = (lienzo: HTMLCanvasElement): CanvasRenderingContext2D => {
     const g = lienzo.getContext('2d');
@@ -113,13 +128,15 @@ function crearMotor(banda: HTMLElement): MotorMarea {
   };
 
   // The four planes of the lab, in paint order: the sky, the far bruma, the coast, the near bruma (the CSS stacks them).
-  const cielo = crearPlano('cielo', W, H);
+  const cielo = crearPlano('cielo', PW, PH);
   const vaho = crearPlano('vaho', LIENZO_BAHO.w, LIENZO_BAHO.h);
-  const costa = crearPlano('costa', W, H);
+  const costa = crearPlano('costa', PW, PH);
   const vahoCerca = crearPlano('vaho cerca', LIENZO_BAHO.w, LIENZO_BAHO.h);
   const gCielo = contexto(cielo);
   const gVaho = contexto(vaho);
   const gCosta = contexto(costa);
+  gCielo.setTransform(k, 0, 0, k, 0, 0);
+  gCosta.setTransform(k, 0, 0, k, 0, 0);
   const gVahoCerca = contexto(vahoCerca);
 
   // The three paintings with their printed-disk patches (day, night; the atardecer carries none). They compose once;
@@ -132,9 +149,11 @@ function crearMotor(banda: HTMLElement): MotorMarea {
     ] as const
   ).map(({ estado, parche }) => {
     const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
-    return { estado, parche, canvas, ctx: contexto(canvas), lista: false };
+    canvas.width = PW;
+    canvas.height = PH;
+    const ctx = contexto(canvas);
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    return { estado, parche, canvas, ctx, lista: false };
   });
   // mezclaTrio speaks day → atardecer → night over the layer canvases [dia, noche, atardecer].
   const indiceTrio = (base: 0 | 1): { primero: number; encima: number } =>
@@ -160,8 +179,6 @@ function crearMotor(banda: HTMLElement): MotorMarea {
     elementosHoja.push(el);
   }
 
-  const medio = window.matchMedia('(max-width: 900px)');
-  let movil = medio.matches;
   let perfil = RECORRIDO_CHILOE.profiles[perfilPorAncho(window.innerWidth)];
   let caja = movil ? CAJA_HOJAS.movil : CAJA_HOJAS.escritorio;
   let hojas: Hoja[] = [];
@@ -204,17 +221,19 @@ function crearMotor(banda: HTMLElement): MotorMarea {
   const taparDisco = (g: CanvasRenderingContext2D, parche: { x: number; y: number; r: number; dx: number }): void => {
     const { x, y, r, dx: dxNube } = parche;
     const mascara = document.createElement('canvas');
-    mascara.width = r * 2;
-    mascara.height = r * 2;
+    mascara.width = Math.round(r * 2 * k);
+    mascara.height = Math.round(r * 2 * k);
     const m = contexto(mascara);
-    m.drawImage(g.canvas, x - r + dxNube, y - r, r * 2, r * 2, 0, 0, r * 2, r * 2);
+    // The source rectangle is in pixels of the painting canvas (k per lab unit); the feather is drawn in lab units.
+    m.drawImage(g.canvas, (x - r + dxNube) * k, (y - r) * k, r * 2 * k, r * 2 * k, 0, 0, mascara.width, mascara.height);
+    m.scale(k, k);
     m.globalCompositeOperation = 'destination-in';
     const fundido = m.createRadialGradient(r, r, r * 0.47, r, r, r);
     fundido.addColorStop(0, '#fff');
     fundido.addColorStop(1, 'transparent');
     m.fillStyle = fundido;
     m.fillRect(0, 0, r * 2, r * 2);
-    g.drawImage(mascara, x - r, y - r);
+    g.drawImage(mascara, x - r, y - r, r * 2, r * 2);
   };
 
   const desbezado = (g: CanvasRenderingContext2D, frente: boolean): void => {
@@ -226,27 +245,25 @@ function crearMotor(banda: HTMLElement): MotorMarea {
     g.globalCompositeOperation = 'source-over';
   };
 
-  const pintarEscena = (g: CanvasRenderingContext2D, mezcla: MezclaTrio, vista: { ancho: number; desplazamiento: number }): void => {
+  const pintarEscena = (g: CanvasRenderingContext2D, mezcla: MezclaTrio): void => {
     g.clearRect(0, 0, W, H);
     g.globalAlpha = 1;
     const { primero, encima } = indiceTrio(mezcla.base);
     const capaPrimera = capas[primero];
     const capaEncima = capas[encima];
     if (!capaPrimera?.lista || !capaEncima?.lista) return;
-    g.drawImage(capaPrimera.canvas, vista.desplazamiento, 0, vista.ancho, H, 0, 0, W, H);
+    g.drawImage(capaPrimera.canvas, 0, 0, W, H);
     if (mezcla.alpha > 0) {
       g.globalAlpha = mezcla.alpha;
-      g.drawImage(capaEncima.canvas, vista.desplazamiento, 0, vista.ancho, H, 0, 0, W, H);
+      g.drawImage(capaEncima.canvas, 0, 0, W, H);
       g.globalAlpha = 1;
     }
   };
 
-  const pintarAstro = (g: CanvasRenderingContext2D, astro: Astro, tinta: TintaAstro, vista: { ancho: number; desplazamiento: number }): void => {
+  const pintarAstro = (g: CanvasRenderingContext2D, astro: Astro, tinta: TintaAstro): void => {
     if (!astro) return;
-    const escala = W / vista.ancho;
     g.save();
-    g.translate((astro.x - vista.desplazamiento) * escala, astro.y);
-    g.scale(escala, 1);
+    g.translate(astro.x, astro.y);
     g.globalAlpha = astro.alfa;
     const glow = g.createRadialGradient(0, 0, 0, 0, 0, tinta.glow);
     glow.addColorStop(0, tinta.nucleo);
@@ -293,9 +310,8 @@ function crearMotor(banda: HTMLElement): MotorMarea {
     const firma = `${e.hora}|${movil}`;
     if (firma === pintada) return;
     pintada = firma;
-    const vista = recorte(movil);
     // Cielo: the mixed trio, the warm wash, the live sun and moon, the fade into the sections.
-    pintarEscena(gCielo, e.mezcla, vista);
+    pintarEscena(gCielo, e.mezcla);
     const tinte = tinteCielo(e.fase);
     const lavado = gCielo.createLinearGradient(0, 0, 0, TINTE_ALTURA);
     lavado.addColorStop(0, `rgba(${tinte.rgb[0]}, ${tinte.rgb[1]}, ${tinte.rgb[2]}, ${tinte.alfa})`);
@@ -303,8 +319,8 @@ function crearMotor(banda: HTMLElement): MotorMarea {
     gCielo.fillStyle = lavado;
     gCielo.fillRect(0, 0, W, TINTE_ALTURA);
     const { sol, luna } = astros(e.hora, 1);
-    pintarAstro(gCielo, sol, ASTRO.sol, vista);
-    pintarAstro(gCielo, luna, ASTRO.luna, vista);
+    pintarAstro(gCielo, sol, ASTRO.sol);
+    pintarAstro(gCielo, luna, ASTRO.luna);
     // Testable state (T4b): the live astros in canvas coordinates, present only while their alpha is over zero.
     ponerAtributo('data-astro-sol', sol ? `${sol.x.toFixed(1)},${sol.y.toFixed(1)}` : null);
     ponerAtributo('data-astro-luna', luna ? `${luna.x.toFixed(1)},${luna.y.toFixed(1)}` : null);
@@ -316,7 +332,7 @@ function crearMotor(banda: HTMLElement): MotorMarea {
     }
     desbezado(gCielo, false);
     // Costa: the same mixed frame, cropped to the shore, feathered, parallax rides on the CSS transform.
-    pintarEscena(gCosta, e.mezcla, vista);
+    pintarEscena(gCosta, e.mezcla);
     gCosta.globalCompositeOperation = 'destination-in';
     const titulo = gCosta.createLinearGradient(0, 0, 0, H);
     titulo.addColorStop(TITULO_COSTA.desde, 'transparent');
@@ -412,7 +428,7 @@ function crearMotor(banda: HTMLElement): MotorMarea {
   const cargarPinturasUnaVez = (): void => {
     if (cargaIniciada) return;
     cargaIniciada = true;
-    const ancho = movil ? 780 : 1440;
+    const ancho = anchoFuente;
     let vigente = true;
     const imagenes: HTMLImageElement[] = [];
     Promise.all(
@@ -493,7 +509,7 @@ function crearMotor(banda: HTMLElement): MotorMarea {
       banda.removeEventListener('pointerdown', rafagaEvento);
       banda.removeEventListener('pointerleave', alSalir);
       for (const el of [cielo, vaho, costa, vahoCerca, ...elementosHoja]) el.remove();
-      for (const nombre of ['data-astro-sol', 'data-astro-luna', 'data-noche', 'data-hojas', 'data-rafaga', 'data-tick', 'data-lista']) {
+      for (const nombre of ['data-astro-sol', 'data-astro-luna', 'data-noche', 'data-hojas', 'data-rafaga', 'data-tick', 'data-lista', 'data-fuente']) {
         banda.removeAttribute(nombre);
       }
       banda.style.removeProperty('--px');

@@ -11,7 +11,6 @@ import {
   crearRuido,
   esNoche,
   posicionBanco,
-  recorte,
   tinteCielo,
   type BancoBruma,
   type PosicionBanco,
@@ -139,16 +138,6 @@ describe("posicionBanco: age, drift, fall and density of one bank (the lab's for
   });
   it("the bruma planes are the lab's low-res 700 × 216 tiles", () => {
     expect(LIENZO_BAHO).toEqual({ w: 700, h: 216 });
-  });
-});
-
-describe('recorte: the mobile crop that keeps the church in view (the lab paints a 753-wide slice at 37 %)', () => {
-  it('desktop paints the whole 1440-wide canvas', () => {
-    expect(recorte(false)).toEqual({ ancho: 1440, desplazamiento: 0 });
-  });
-  it('mobile samples the 753-wide slice centred on 37 % of the painting', () => {
-    expect(recorte(true).ancho).toBe(753);
-    expect(recorte(true).desplazamiento).toBeCloseTo(254.19, 2);
   });
 });
 

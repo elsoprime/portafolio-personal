@@ -1,6 +1,6 @@
 import { cssVars } from '@/lib/css-vars';
 import type { Estado } from '@/lib/atmosfera';
-import { anchosDelStill, type EscenaRecursos } from '@/lib/secciones-recursos';
+import { anchosDelStill, sizesDelStill, type EscenaRecursos } from '@/lib/secciones-recursos';
 
 /** One state's still of a scene: the scene (the painting name in public/secciones/) and the aspect the img declares. The srcset widths
  *  are those the scene's canvas could also load on each profile (`anchosDelStill`, secciones-recursos.ts). */
@@ -9,8 +9,6 @@ export type ImagenesBanda = Record<Estado, ImagenBanda>;
 export type BandaProps = { estado: Estado; fase: number; encima: string; debajo: string };
 
 const ESTADOS: readonly Estado[] = ['dia', 'atardecer', 'noche'];
-/** Full width on desktop; on a phone the band is 320 px tall, so the painting covers it about 750 px wide. */
-const SIZES = '(max-width: 900px) 750px, 100vw';
 const MOVIL = '(max-width: 900px)';
 const lista = (nombre: string, anchos: readonly number[], formato: 'avif' | 'webp'): string => anchos.map((w) => `/secciones/${nombre}-${w}.${formato} ${w}w`).join(', ');
 
@@ -33,6 +31,7 @@ export function BandaStill({ id, estado, fase, encima, debajo, imagenes }: Banda
       {ESTADOS.map((est) => {
         const imagen = imagenes[est];
         const nombre = `${imagen.nombre}-${est}`;
+        const SIZES = sizesDelStill(imagen.nombre);
         const escritorio = anchosDelStill(imagen.nombre, 'desktop');
         const movil = anchosDelStill(imagen.nombre, 'mobile');
         return (
