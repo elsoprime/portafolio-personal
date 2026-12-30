@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { HERO_V2_ASSETS, HERO_V2_FILES, HERO_V2_SKY_FILES } from '@/lib/hero-v2-assets';
+import { HERO_V2_ASSETS, HERO_V2_SCENE_ASSETS } from '@/lib/hero-v2-assets';
 import { loadSceneOverride } from '@/lib/load-scene-override';
 
 /** Where phones end: the same query as the current hero's picture (hero-image.ts HERO_MEDIA). The new hero is desktop-only (S3: no mobile changes). */
@@ -14,6 +14,10 @@ function subscribeDesktop(onChange: () => void): () => void {
 }
 
 const srcSetOf = (files: Record<number, string>): string => HERO_V2_ASSETS.widths.map((width) => `/hero/v2/${files[width]} ${width}w`).join(', ');
+/** PR 02a derives the six scenes; the hero still shows día parcial until the scene choice of PR 02b. */
+const SCENE = HERO_V2_SCENE_ASSETS['dia-parcial'];
+const HERO_V2_FILES = SCENE.files;
+const HERO_V2_SKY_FILES = SCENE.skyFiles;
 const srcSet = srcSetOf(HERO_V2_FILES);
 const fileOf = (files: Record<number, string>, w: number): string => `/hero/v2/${files[w]}`;
 const skySrcSet = srcSetOf(HERO_V2_SKY_FILES);
@@ -38,7 +42,7 @@ export function HeroV2() {
   const { widths, width, height } = HERO_V2_ASSETS;
   const largest = widths[widths.length - 1] ?? width;
   return (
-    <div className='hero-v2' aria-hidden='true' style={{ backgroundColor: HERO_V2_ASSETS.sky.zenith }}>
+    <div className='hero-v2' aria-hidden='true' style={{ backgroundColor: SCENE.sky.zenith }}>
       <div className='hero-v2-frame' style={{ aspectRatio: `${width} / ${height}` }}>
         <img className='hero-v2-sky' src={fileOf(HERO_V2_SKY_FILES, largest)} srcSet={skySrcSet} sizes='100vw' width={width} height={HERO_V2_ASSETS.sky.height} alt='' decoding='async' draggable={false} />
         <picture>
