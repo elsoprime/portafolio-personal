@@ -7,10 +7,9 @@ export const HERO_V2_ASSETS = {
   "widths": [
     1920,
     2560,
-    3840,
-    4637
+    3840
   ],
-  "masterSha256": "ccc6674727c885a3e480b074cc6288e7a64514cd272e5f22f7b4f0ceaefdd2c2",
+  "masterSha256": "02098b6621086600467532d95adc622adf0fc30ff38763f22c902f3018410fb7",
   "skyLimit": 1099,
   "sky": {
     "height": 1600,
@@ -85,30 +84,26 @@ export const HERO_V2_ASSETS = {
 
 /** File of the derived picture per width under /hero/v2/, named by its content, and its size in bytes. */
 export const HERO_V2_FILES = {
-  "1920": "dia-parcial-1920.493ec757.webp",
-  "2560": "dia-parcial-2560.5a142698.webp",
-  "3840": "dia-parcial-3840.4a51efda.webp",
-  "4637": "dia-parcial-4637.62a978d2.webp"
+  "1920": "dia-parcial-1920.b8ea4e2f.webp",
+  "2560": "dia-parcial-2560.52d6edb4.webp",
+  "3840": "dia-parcial-3840.84a51600.webp"
 } as const;
 
 export const HERO_V2_BYTES = {
-  "1920": 241658,
-  "2560": 338518,
-  "3840": 544998,
-  "4637": 663234
+  "1920": 258552,
+  "2560": 392918,
+  "3840": 680186
 } as const;
 
 /** The sky extension above the master (L5), per width, and its size in bytes. */
 export const HERO_V2_SKY_FILES = {
-  "1920": "dia-parcial-cielo-1920.f732dadf.webp",
-  "2560": "dia-parcial-cielo-2560.d918b0bb.webp",
-  "3840": "dia-parcial-cielo-3840.61f9da22.webp",
-  "4637": "dia-parcial-cielo-4637.4acb8575.webp"
+  "1920": "dia-parcial-cielo-1920.dd65b52c.webp",
+  "2560": "dia-parcial-cielo-2560.cc22ab31.webp",
+  "3840": "dia-parcial-cielo-3840.29ad26a9.webp"
 } as const;
 
 export const HERO_V2_SKY_BYTES = {
-  "1920": 5500,
-  "2560": 8698,
-  "3840": 16742,
-  "4637": 23328
+  "1920": 5520,
+  "2560": 8682,
+  "3840": 16718
 } as const;

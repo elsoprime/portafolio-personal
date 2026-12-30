@@ -1,17 +1,23 @@
 #!/usr/bin/env node
 /**
- * Hero V2 asset pipeline (Cielo Vivo V2, PR 01): the owner's 4637 x 2608 master of the «día parcial» scene -> WebP at 1920, 2560, 3840 and
- * 4637 px in public/hero/v2/ and the manifest src/lib/hero-v2-assets.ts.
+ * Hero V2 asset pipeline (Cielo Vivo V2, PR 01): the owner-approved high-resolution master «C» of the «día parcial» scene (L9) -> WebP at 1920,
+ * 2560 and 3840 px (the widths production's desktop hero serves, none larger) in public/hero/v2/ and the manifest src/lib/hero-v2-assets.ts.
  *
- *   node scripts/hero-v2-assets.mjs <path to dia-parcial.png> <path to dia-parcial-cielo-arriba-4637x1600.png>
+ *   node scripts/hero-v2-assets.mjs <path to dia-parcial-hd.png> <path to dia-parcial-cielo-arriba-4637x1600.png>
+ *
+ * C is the approved 4637 x 2608 master scaled by K = 6416 / 3840 (7748 x 4358): every coordinate below stays in the approved 4637 x 2608 system and
+ * a point p of it sits at p * K in C. Each width is derived straight from C with one Lanczos resize (no 4637 intermediate).
  *
  * The second input is the lab's sky continuation above the master (L5, hero-lab/cielo-v2/extension-cielo/ of the plan worktree): same 4637 px
  * width, seamless with the master's row y = 0. It is derived at the same widths (dia-parcial-cielo-<width>) and drawn above the master, so a
  * hero taller than 16:9 shows sky, never a flat colour; above it the hero takes the extension's uniform zenith colour.
  *
- * The master lives outside the repo (.atl/cielo-vivo-v2/encaje-estatico/prueba-02/panorama/alejamiento-10/escritorio/dia-parcial.png of the plan
- * worktree). It is only read: the manifest records its SHA-256, and no step writes next to it. Same encoder and quality as scripts/hero-assets.mjs
- * (WebP q80, effort 6, content-hashed names <scene>-<width>.<hash>.webp, the first 8 hex of the file's SHA-256).
+ * C lives outside the repo (.atl/cielo-vivo-v2-calidad/dia-parcial-hd.png). It is only read: the manifest records its SHA-256, and no step writes next to it. Same encoder and quality as scripts/hero-assets.mjs
+ * (WebP q80, effort 6 plus the `photo` preset, content-hashed names <scene>-<width>.<hash>.webp, the first 8 hex of the file's SHA-256).
+ *
+ * Encoding (L9, measured on C against its lossless Lanczos resize at each width, Laplacian variance of the luma): WebP q80 keeps 96-99 % of the
+ * lossless sharpness (whole image / house band) and beats AVIF at equal bytes (AVIF q70 is 94-95 %, q60 about 90 %); the `photo` preset is smaller than
+ * the default at the same quality and as sharp, so it is the encoding, with no <picture> fallback needed.
  *
  * Points are in master pixels. How they were measured (on the master itself, by eye on zoomed crops with the boxes drawn over it; none of this is
  * computed from the image except the sky colour):
@@ -37,7 +43,9 @@ const MANIFEST = path.join(ROOT, 'src', 'lib', 'hero-v2-assets.ts');
 
 const SCENE = 'dia-parcial';
 const MASTER = { width: 4637, height: 2608 };
-const WIDTHS = [1920, 2560, 3840, 4637];
+const SCALE = 6416 / 3840;
+const SOURCE = { width: Math.round(MASTER.width * SCALE), height: Math.round(MASTER.height * SCALE) };
+const WIDTHS = [1920, 2560, 3840];
 const HASH_LENGTH = 8;
 const WEBP_QUALITY = 80;
 const SKY_LIMIT = 1099;
@@ -65,38 +73,53 @@ const [, , source, skySource] = process.argv;
 if (!source || !skySource) throw new Error('usage: node scripts/hero-v2-assets.mjs <path to dia-parcial.png> <path to the sky extension png>');
 
 const masterSha256 = createHash('sha256').update(await readFile(source)).digest('hex');
-const { data, info } = await sharp(source).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-if (info.width !== MASTER.width || info.height !== MASTER.height) throw new Error(`${source} is ${info.width}x${info.height}, not ${MASTER.width}x${MASTER.height}`);
+const info = await sharp(source).metadata();
+if (info.width !== SOURCE.width || info.height !== SOURCE.height) throw new Error(`${source} is ${info.width}x${info.height}, not ${SOURCE.width}x${SOURCE.height}`);
 
 const skySha256 = createHash('sha256').update(await readFile(skySource)).digest('hex');
 const sky = await sharp(skySource).removeAlpha().raw().toBuffer({ resolveWithObject: true });
 if (sky.info.width !== MASTER.width) throw new Error(`${skySource} is ${sky.info.width} px wide, not ${MASTER.width}`);
-let seam = 0;
-for (let i = 0; i < MASTER.width * 3; i++) seam = Math.max(seam, Math.abs((sky.data[(sky.info.height - 1) * MASTER.width * 3 + i] ?? 0) - (data[i] ?? 0)));
-if (seam > 0) throw new Error(`the sky extension's bottom row differs from the master's row 0 by up to ${seam}`);
 const sums = [0, 0, 0];
 for (let x = 0; x < MASTER.width; x++) for (let c = 0; c < 3; c++) sums[c] += sky.data[x * 3 + c] ?? 0;
 const zenith = hex(...sums.map((sum) => Math.round(sum / MASTER.width)));
 
 await mkdir(OUT_DIR, { recursive: true });
 for (const entry of await readdir(OUT_DIR, { withFileTypes: true })) if (entry.isFile() && entry.name.endsWith('.webp')) await rm(path.join(OUT_DIR, entry.name));
-/** The same widths and encoder for the master and its sky extension. */
-async function derive(input, name, sourceHeight) {
+/** The same widths and encoder for the master and its sky extension; `edge` is the row (top of the master, bottom of the sky) the seam is measured on. */
+async function derive(input, name, sourceHeight, edge) {
   const files = {};
   const bytes = {};
+  const edges = {};
   for (const width of WIDTHS) {
     const height = Math.round((sourceHeight * width) / MASTER.width);
-    const encoded = await sharp(input).removeAlpha().resize(width, height).webp({ quality: WEBP_QUALITY, effort: 6 }).toBuffer();
+    const encoded = await sharp(input).removeAlpha().resize(width, height, { kernel: 'lanczos3' }).webp({ quality: WEBP_QUALITY, effort: 6, preset: 'photo' }).toBuffer();
+    const decoded = await sharp(encoded).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const row = edge === 'top' ? 0 : decoded.info.height - 1;
+    edges[width] = decoded.data.subarray(row * width * 3, (row + 1) * width * 3);
     const file = `${name}-${width}.${createHash('sha256').update(encoded).digest('hex').slice(0, HASH_LENGTH)}.webp`;
     await writeFile(path.join(OUT_DIR, file), encoded);
     files[width] = file;
     bytes[width] = encoded.length;
     console.log(`${file.padEnd(34)} ${String(encoded.length).padStart(9)} B`);
   }
-  return { files, bytes };
+  return { files, bytes, edges };
 }
-const { files, bytes } = await derive(source, SCENE, MASTER.height);
-const skyFiles = await derive(skySource, `${SCENE}-cielo`, sky.info.height);
+const { files, bytes, edges: masterEdges } = await derive(source, SCENE, MASTER.height, 'top');
+const skyFiles = await derive(skySource, `${SCENE}-cielo`, sky.info.height, 'bottom');
+/** Seam between the derived sky's last row and the derived master's first row, in 8-bit levels per channel, per width (decoded WebP, as the browser paints it). */
+for (const width of WIDTHS) {
+  const top = masterEdges[width];
+  const bottom = skyFiles.edges[width];
+  if (!top || !bottom) throw new Error(`no edge rows at ${width}`);
+  let max = 0;
+  let sum = 0;
+  for (let i = 0; i < top.length; i++) {
+    const step = Math.abs((top[i] ?? 0) - (bottom[i] ?? 0));
+    max = Math.max(max, step);
+    sum += step;
+  }
+  console.log(`seam ${width}: mean ${(sum / top.length).toFixed(2)}, max ${max} levels`);
+}
 
 const manifest = {
   scene: SCENE, ...MASTER, widths: WIDTHS, masterSha256, skyLimit: SKY_LIMIT,

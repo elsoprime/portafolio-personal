@@ -15,6 +15,7 @@ function subscribeDesktop(onChange: () => void): () => void {
 
 const srcSetOf = (files: Record<number, string>): string => HERO_V2_ASSETS.widths.map((width) => `/hero/v2/${files[width]} ${width}w`).join(', ');
 const srcSet = srcSetOf(HERO_V2_FILES);
+const fileOf = (files: Record<number, string>, w: number): string => `/hero/v2/${files[w]}`;
 const skySrcSet = srcSetOf(HERO_V2_SKY_FILES);
 const x = (value: number): string => `${(value / HERO_V2_ASSETS.width) * 100}%`;
 const y = (value: number): string => `${(value / HERO_V2_ASSETS.height) * 100}%`;
@@ -39,9 +40,9 @@ export function HeroV2() {
   return (
     <div className='hero-v2' aria-hidden='true' style={{ backgroundColor: HERO_V2_ASSETS.sky.zenith }}>
       <div className='hero-v2-frame' style={{ aspectRatio: `${width} / ${height}` }}>
-        <img className='hero-v2-sky' src={`/hero/v2/${HERO_V2_SKY_FILES[largest]}`} srcSet={skySrcSet} sizes='100vw' width={width} height={HERO_V2_ASSETS.sky.height} alt='' decoding='async' draggable={false} />
+        <img className='hero-v2-sky' src={fileOf(HERO_V2_SKY_FILES, largest)} srcSet={skySrcSet} sizes='100vw' width={width} height={HERO_V2_ASSETS.sky.height} alt='' decoding='async' draggable={false} />
         <picture>
-          <img className='hero-v2-master' src={`/hero/v2/${HERO_V2_FILES[largest]}`} srcSet={srcSet} sizes='100vw' width={width} height={height} alt='' decoding='async' fetchPriority='high' draggable={false} />
+          <img className='hero-v2-master' src={fileOf(HERO_V2_FILES, largest)} srcSet={srcSet} sizes='100vw' width={width} height={height} alt='' decoding='async' fetchPriority='high' draggable={false} />
         </picture>
         {HERO_V2_ASSETS.houses.map((box, i) => (
           <i key={i} className='hero-v2-house' data-house-box={i} style={{ left: x(box.x), top: y(box.y), width: x(box.width), height: y(box.height) }} />
