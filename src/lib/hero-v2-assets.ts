@@ -12,7 +12,11 @@ export const HERO_V2_ASSETS = {
   ],
   "masterSha256": "ccc6674727c885a3e480b074cc6288e7a64514cd272e5f22f7b4f0ceaefdd2c2",
   "skyLimit": 1099,
-  "skyTop": "#1363ac",
+  "sky": {
+    "height": 1600,
+    "sha256": "fafda3a52b7ac6db87fc32341225f375c243cd3f921f406afb95a6d3e03ef6ab",
+    "zenith": "#115695"
+  },
   "houses": [
     {
       "x": 1700,
@@ -92,4 +96,19 @@ export const HERO_V2_BYTES = {
   "2560": 338518,
   "3840": 544998,
   "4637": 663234
+} as const;
+
+/** The sky extension above the master (L5), per width, and its size in bytes. */
+export const HERO_V2_SKY_FILES = {
+  "1920": "dia-parcial-cielo-1920.f732dadf.webp",
+  "2560": "dia-parcial-cielo-2560.d918b0bb.webp",
+  "3840": "dia-parcial-cielo-3840.61f9da22.webp",
+  "4637": "dia-parcial-cielo-4637.4acb8575.webp"
+} as const;
+
+export const HERO_V2_SKY_BYTES = {
+  "1920": 5500,
+  "2560": 8698,
+  "3840": 16742,
+  "4637": 23328
 } as const;

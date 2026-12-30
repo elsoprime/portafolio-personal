@@ -21,7 +21,9 @@ async function openV2(page: Page, size: readonly [number, number], query = ''): 
   await page.goto(`/?hero=v2${query}`);
   await expect(page.locator('html')).toHaveAttribute('data-hero-tone', /.+/);
   await expect(page.locator('#hero .hero-v2')).toBeAttached({ timeout: 30_000 });
-  await expect.poll(() => page.locator('.hero-v2 img').evaluate((img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0), { timeout: 30_000 }).toBe(true);
+  for (const selector of ['.hero-v2-master', '.hero-v2-sky']) {
+    await expect.poll(() => page.locator(selector).evaluate((img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0), { timeout: 30_000 }).toBe(true);
+  }
 }
 
 const near = (actual: Box | { x: number; y: number }, expected: { x: number; y: number }) => {
@@ -46,7 +48,7 @@ test.describe('hero v2 on desktop', () => {
       };
 
       // C3: full width, resting on the bottom edge, less than 1 px from the formula.
-      const image = await rect(page, '.hero-v2 img');
+      const image = await rect(page, '.hero-v2-master');
       near(image, at(0, 0));
       expect(Math.abs(image.width - hero.width)).toBeLessThan(1);
       expect(Math.abs(image.y + image.height - (hero.y + hero.height))).toBeLessThan(1);
@@ -73,21 +75,16 @@ test.describe('hero v2 on desktop', () => {
         inView(at(community.x1, community.y1));
       }
 
-      // C4: the sky limit and all that lies below it is in view; up to 16:9 the master is whole and the band above it has the sky's colour.
+      // C4: the sky limit and all that lies below it is in view; up to 16:9 the master is whole and the band above it is the lab's sky
+      // continuation (L5), same scale and width, touching the master with no gap: never a flat colour where it can reach.
       expect(layout.point(0, A.skyLimit).y).toBeGreaterThanOrEqual(0);
+      const sky = await rect(page, '.hero-v2-sky');
+      expect(Math.abs(sky.width - hero.width)).toBeLessThan(1);
+      expect(Math.abs(sky.height - A.sky.height * layout.scale)).toBeLessThan(1);
+      expect(Math.abs(sky.y + sky.height - image.y)).toBeLessThan(1);
       if (layout.top > 0) {
-        expect(hero.y + layout.skyBand).toBeLessThanOrEqual(image.y + 1);
         expect(layout.skyBand).toBeGreaterThan(0);
-        const buffer = await page.screenshot({ clip: { x: hero.width * 0.75, y: hero.y + layout.skyBand / 2, width: 4, height: 4 } });
-        const rgb = await page.evaluate(async (base64) => {
-          const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
-          const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-          const context = canvas.getContext('2d');
-          context?.drawImage(bitmap, 0, 0);
-          return Array.from(context?.getImageData(1, 1, 1, 1).data.slice(0, 3) ?? []);
-        }, buffer.toString('base64'));
-        const expected = [1, 3, 5].map((i) => parseInt(A.skyTop.slice(i, i + 2), 16));
-        rgb.forEach((channel, i) => expect(Math.abs(channel - (expected[i] ?? 0))).toBeLessThanOrEqual(3));
+        expect(sky.y).toBeLessThanOrEqual(hero.y + 0.5);
       }
     });
   }

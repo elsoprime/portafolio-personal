@@ -3,7 +3,11 @@
  * Hero V2 asset pipeline (Cielo Vivo V2, PR 01): the owner's 4637 x 2608 master of the «día parcial» scene -> WebP at 1920, 2560, 3840 and
  * 4637 px in public/hero/v2/ and the manifest src/lib/hero-v2-assets.ts.
  *
- *   node scripts/hero-v2-assets.mjs <path to dia-parcial.png>
+ *   node scripts/hero-v2-assets.mjs <path to dia-parcial.png> <path to dia-parcial-cielo-arriba-4637x1600.png>
+ *
+ * The second input is the lab's sky continuation above the master (L5, hero-lab/cielo-v2/extension-cielo/ of the plan worktree): same 4637 px
+ * width, seamless with the master's row y = 0. It is derived at the same widths (dia-parcial-cielo-<width>) and drawn above the master, so a
+ * hero taller than 16:9 shows sky, never a flat colour; above it the hero takes the extension's uniform zenith colour.
  *
  * The master lives outside the repo (.atl/cielo-vivo-v2/encaje-estatico/prueba-02/panorama/alejamiento-10/escritorio/dia-parcial.png of the plan
  * worktree). It is only read: the manifest records its SHA-256, and no step writes next to it. Same encoder and quality as scripts/hero-assets.mjs
@@ -17,8 +21,8 @@
  *    (1703) and the green rail (3867) with 3 px of margin. Each box must contain the lab's rail span at y 1593 (RAILS): this script asserts it.
  *  - SUMMIT: the Corcovado's highest snow, (4085, 1138).
  *  - COMMUNITIES: the bounding box of the houses of each shore village: left x 617-1672 (y 1494-1681), right x 3862-4198 (y 1545-1668).
- *  - SKY: the lab's fixed skies are 4637 x 1099 (RELEVO-B.md), so y = 1099 is the limit of what a screen wider than 16:9 may crop. `skyTop` is the
- *    mean colour of the master's top 4 rows: the band above the picture on screens taller than 16:9 continues it.
+ *  - SKY: the lab's fixed skies are 4637 x 1099 (RELEVO-B.md), so y = 1099 is the limit of what a screen wider than 16:9 may crop. `zenith` is the
+ *    mean colour of the extension's top row (uniform by its recipe): the hero's colour above the extension.
  *  - ANCHORS: RELEVO-B.md «Flota aprobada» (centre of each waterline, and the side of its square canvas).
  */
 import { createHash } from 'node:crypto';
@@ -57,38 +61,57 @@ houses.forEach((box, i) => {
   if (box.x > from || box.x + box.width < to) throw new Error(`house ${i}: box x ${box.x}-${box.x + box.width} does not contain its rail ${from}-${to}`);
 });
 
-const source = process.argv[2];
-if (!source) throw new Error('usage: node scripts/hero-v2-assets.mjs <path to dia-parcial.png>');
+const [, , source, skySource] = process.argv;
+if (!source || !skySource) throw new Error('usage: node scripts/hero-v2-assets.mjs <path to dia-parcial.png> <path to the sky extension png>');
 
 const masterSha256 = createHash('sha256').update(await readFile(source)).digest('hex');
 const { data, info } = await sharp(source).removeAlpha().raw().toBuffer({ resolveWithObject: true });
 if (info.width !== MASTER.width || info.height !== MASTER.height) throw new Error(`${source} is ${info.width}x${info.height}, not ${MASTER.width}x${MASTER.height}`);
 
+const skySha256 = createHash('sha256').update(await readFile(skySource)).digest('hex');
+const sky = await sharp(skySource).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+if (sky.info.width !== MASTER.width) throw new Error(`${skySource} is ${sky.info.width} px wide, not ${MASTER.width}`);
+let seam = 0;
+for (let i = 0; i < MASTER.width * 3; i++) seam = Math.max(seam, Math.abs((sky.data[(sky.info.height - 1) * MASTER.width * 3 + i] ?? 0) - (data[i] ?? 0)));
+if (seam > 0) throw new Error(`the sky extension's bottom row differs from the master's row 0 by up to ${seam}`);
 const sums = [0, 0, 0];
-for (let y = 0; y < 4; y++) for (let x = 0; x < info.width; x++) for (let c = 0; c < 3; c++) sums[c] += data[(y * info.width + x) * 3 + c] ?? 0;
-const skyTop = hex(...sums.map((sum) => Math.round(sum / (4 * info.width))));
+for (let x = 0; x < MASTER.width; x++) for (let c = 0; c < 3; c++) sums[c] += sky.data[x * 3 + c] ?? 0;
+const zenith = hex(...sums.map((sum) => Math.round(sum / MASTER.width)));
 
 await mkdir(OUT_DIR, { recursive: true });
 for (const entry of await readdir(OUT_DIR, { withFileTypes: true })) if (entry.isFile() && entry.name.endsWith('.webp')) await rm(path.join(OUT_DIR, entry.name));
-const files = {};
-const bytes = {};
-for (const width of WIDTHS) {
-  const height = Math.round((MASTER.height * width) / MASTER.width);
-  const encoded = await sharp(source).removeAlpha().resize(width, height).webp({ quality: WEBP_QUALITY, effort: 6 }).toBuffer();
-  const file = `${SCENE}-${width}.${createHash('sha256').update(encoded).digest('hex').slice(0, HASH_LENGTH)}.webp`;
-  await writeFile(path.join(OUT_DIR, file), encoded);
-  files[width] = file;
-  bytes[width] = encoded.length;
-  console.log(`${file.padEnd(34)} ${String(encoded.length).padStart(9)} B`);
+/** The same widths and encoder for the master and its sky extension. */
+async function derive(input, name, sourceHeight) {
+  const files = {};
+  const bytes = {};
+  for (const width of WIDTHS) {
+    const height = Math.round((sourceHeight * width) / MASTER.width);
+    const encoded = await sharp(input).removeAlpha().resize(width, height).webp({ quality: WEBP_QUALITY, effort: 6 }).toBuffer();
+    const file = `${name}-${width}.${createHash('sha256').update(encoded).digest('hex').slice(0, HASH_LENGTH)}.webp`;
+    await writeFile(path.join(OUT_DIR, file), encoded);
+    files[width] = file;
+    bytes[width] = encoded.length;
+    console.log(`${file.padEnd(34)} ${String(encoded.length).padStart(9)} B`);
+  }
+  return { files, bytes };
 }
+const { files, bytes } = await derive(source, SCENE, MASTER.height);
+const skyFiles = await derive(skySource, `${SCENE}-cielo`, sky.info.height);
 
-const manifest = { scene: SCENE, ...MASTER, widths: WIDTHS, masterSha256, skyLimit: SKY_LIMIT, skyTop, houses, anchors: ANCHORS, summit: SUMMIT, communities: COMMUNITIES };
+const manifest = {
+  scene: SCENE, ...MASTER, widths: WIDTHS, masterSha256, skyLimit: SKY_LIMIT,
+  sky: { height: sky.info.height, sha256: skySha256, zenith },
+  houses, anchors: ANCHORS, summit: SUMMIT, communities: COMMUNITIES,
+};
 await writeFile(
   MANIFEST,
   `// Generated by scripts/hero-v2-assets.mjs. Do not edit by hand. Coordinates are master pixels (${MASTER.width} x ${MASTER.height}).\n\n` +
     `export const HERO_V2_ASSETS = ${JSON.stringify(manifest, null, 2)} as const;\n\n` +
     `/** File of the derived picture per width under /hero/v2/, named by its content, and its size in bytes. */\n` +
     `export const HERO_V2_FILES = ${JSON.stringify(files, null, 2)} as const;\n\n` +
-    `export const HERO_V2_BYTES = ${JSON.stringify(bytes, null, 2)} as const;\n`,
+    `export const HERO_V2_BYTES = ${JSON.stringify(bytes, null, 2)} as const;\n\n` +
+    `/** The sky extension above the master (L5), per width, and its size in bytes. */\n` +
+    `export const HERO_V2_SKY_FILES = ${JSON.stringify(skyFiles.files, null, 2)} as const;\n\n` +
+    `export const HERO_V2_SKY_BYTES = ${JSON.stringify(skyFiles.bytes, null, 2)} as const;\n`,
 );
-console.log(`master sha256 ${masterSha256}, sky ${skyTop}, houses ${JSON.stringify(houses)}`);
+console.log(`master sha256 ${masterSha256}, sky ${skySha256} (zenith ${zenith}), houses ${JSON.stringify(houses)}`);
