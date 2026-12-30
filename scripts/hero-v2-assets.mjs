@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+/**
+ * Hero V2 asset pipeline (Cielo Vivo V2, PR 01): the owner's 4637 x 2608 master of the «día parcial» scene -> WebP at 1920, 2560, 3840 and
+ * 4637 px in public/hero/v2/ and the manifest src/lib/hero-v2-assets.ts.
+ *
+ *   node scripts/hero-v2-assets.mjs <path to dia-parcial.png>
+ *
+ * The master lives outside the repo (.atl/cielo-vivo-v2/encaje-estatico/prueba-02/panorama/alejamiento-10/escritorio/dia-parcial.png of the plan
+ * worktree). It is only read: the manifest records its SHA-256, and no step writes next to it. Same encoder and quality as scripts/hero-assets.mjs
+ * (WebP q80, effort 6, content-hashed names <scene>-<width>.<hash>.webp, the first 8 hex of the file's SHA-256).
+ *
+ * Points are in master pixels. How they were measured (on the master itself, by eye on zoomed crops with the boxes drawn over it; none of this is
+ * computed from the image except the sky colour):
+ *  - HOUSES: each box runs from the chimney tops (y 1105) to the deck's top beam (y 1700, 595 high). The cuts between houses sit where the
+ *    neighbouring annexes meet (the red shed ends at x 2297 and the yellow roof starts at 2275: cut 2283; yellow shed 2817 / turquoise roof 2800:
+ *    cut 2808; turquoise roof 3287 / green awning 3255: cut 3270), so no box covers part of the next house; the outer edges are the red awning
+ *    (1703) and the green rail (3867) with 3 px of margin. Each box must contain the lab's rail span at y 1593 (RAILS): this script asserts it.
+ *  - SUMMIT: the Corcovado's highest snow, (4085, 1138).
+ *  - COMMUNITIES: the bounding box of the houses of each shore village: left x 617-1672 (y 1494-1681), right x 3862-4198 (y 1545-1668).
+ *  - SKY: the lab's fixed skies are 4637 x 1099 (RELEVO-B.md), so y = 1099 is the limit of what a screen wider than 16:9 may crop. `skyTop` is the
+ *    mean colour of the master's top 4 rows: the band above the picture on screens taller than 16:9 continues it.
+ *  - ANCHORS: RELEVO-B.md «Flota aprobada» (centre of each waterline, and the side of its square canvas).
+ */
+import { createHash } from 'node:crypto';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const OUT_DIR = path.join(ROOT, 'public', 'hero', 'v2');
+const MANIFEST = path.join(ROOT, 'src', 'lib', 'hero-v2-assets.ts');
+
+const SCENE = 'dia-parcial';
+const MASTER = { width: 4637, height: 2608 };
+const WIDTHS = [1920, 2560, 3840, 4637];
+const HASH_LENGTH = 8;
+const WEBP_QUALITY = 80;
+const SKY_LIMIT = 1099;
+const HOUSE_TOP = 1105;
+const HOUSE_BOTTOM = 1700;
+const HOUSE_CUTS = [1700, 2283, 2808, 3270, 3870];
+const RAILS = [[1707, 1971], [2456, 2649], [3087, 3260], [3646, 3828]];
+const ANCHORS = [
+  { name: 'amarilla', x: 634, y: 2320, side: 1100 },
+  { name: 'ancud', x: 4038, y: 2065, side: 830 },
+  { name: 'velero', x: 1455, y: 1785, side: 552 },
+];
+const SUMMIT = { x: 4085, y: 1138 };
+const COMMUNITIES = { left: { x0: 617, y0: 1494, x1: 1672, y1: 1681 }, right: { x0: 3862, y0: 1545, x1: 4198, y1: 1668 } };
+
+const hex = (r, g, b) => `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+
+const houses = HOUSE_CUTS.slice(0, 4).map((x, i) => ({ x, y: HOUSE_TOP, width: (HOUSE_CUTS[i + 1] ?? x) - x, height: HOUSE_BOTTOM - HOUSE_TOP }));
+houses.forEach((box, i) => {
+  const [from, to] = RAILS[i] ?? [0, 0];
+  if (box.x > from || box.x + box.width < to) throw new Error(`house ${i}: box x ${box.x}-${box.x + box.width} does not contain its rail ${from}-${to}`);
+});
+
+const source = process.argv[2];
+if (!source) throw new Error('usage: node scripts/hero-v2-assets.mjs <path to dia-parcial.png>');
+
+const masterSha256 = createHash('sha256').update(await readFile(source)).digest('hex');
+const { data, info } = await sharp(source).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+if (info.width !== MASTER.width || info.height !== MASTER.height) throw new Error(`${source} is ${info.width}x${info.height}, not ${MASTER.width}x${MASTER.height}`);
+
+const sums = [0, 0, 0];
+for (let y = 0; y < 4; y++) for (let x = 0; x < info.width; x++) for (let c = 0; c < 3; c++) sums[c] += data[(y * info.width + x) * 3 + c] ?? 0;
+const skyTop = hex(...sums.map((sum) => Math.round(sum / (4 * info.width))));
+
+await mkdir(OUT_DIR, { recursive: true });
+for (const entry of await readdir(OUT_DIR, { withFileTypes: true })) if (entry.isFile() && entry.name.endsWith('.webp')) await rm(path.join(OUT_DIR, entry.name));
+const files = {};
+const bytes = {};
+for (const width of WIDTHS) {
+  const height = Math.round((MASTER.height * width) / MASTER.width);
+  const encoded = await sharp(source).removeAlpha().resize(width, height).webp({ quality: WEBP_QUALITY, effort: 6 }).toBuffer();
+  const file = `${SCENE}-${width}.${createHash('sha256').update(encoded).digest('hex').slice(0, HASH_LENGTH)}.webp`;
+  await writeFile(path.join(OUT_DIR, file), encoded);
+  files[width] = file;
+  bytes[width] = encoded.length;
+  console.log(`${file.padEnd(34)} ${String(encoded.length).padStart(9)} B`);
+}
+
+const manifest = { scene: SCENE, ...MASTER, widths: WIDTHS, masterSha256, skyLimit: SKY_LIMIT, skyTop, houses, anchors: ANCHORS, summit: SUMMIT, communities: COMMUNITIES };
+await writeFile(
+  MANIFEST,
+  `// Generated by scripts/hero-v2-assets.mjs. Do not edit by hand. Coordinates are master pixels (${MASTER.width} x ${MASTER.height}).\n\n` +
+    `export const HERO_V2_ASSETS = ${JSON.stringify(manifest, null, 2)} as const;\n\n` +
+    `/** File of the derived picture per width under /hero/v2/, named by its content, and its size in bytes. */\n` +
+    `export const HERO_V2_FILES = ${JSON.stringify(files, null, 2)} as const;\n\n` +
+    `export const HERO_V2_BYTES = ${JSON.stringify(bytes, null, 2)} as const;\n`,
+);
+console.log(`master sha256 ${masterSha256}, sky ${skyTop}, houses ${JSON.stringify(houses)}`);
