@@ -118,12 +118,16 @@ test.describe('hero v2 on a phone', () => {
   test.skip(({ viewport }) => (viewport?.width ?? 0) > 900, 'phone only');
 
   test('?hero=v2 changes nothing: the same DOM and no new hero (C2)', async ({ page }) => {
+    // Both loads at the same instant: the HUD notch turns with the real clock, so two loads a few seconds apart differ by a tenth of a degree.
+    await page.clock.setFixedTime(new Date('2026-12-15T15:00:00Z'));
     const open = async (query: string): Promise<string> => {
       await page.goto(`/?${query}hora=dia&clima=despejado&hud=plegado`);
       await expect(page.locator('html')).toHaveAttribute('data-hero-tone', /.+/);
       await expect(hud(page)).toHaveAttribute('data-scene-mode', 'manual', { timeout: 30_000 });
       await expect(page.locator('#hero .hotspot')).toHaveCount(4);
       await expect(page.locator('.hero-v2')).toHaveCount(0);
+      // The water decides its state by itself after measuring the frame rate: compare both loads once it settled.
+      await expect(page.locator('.water-host')).toHaveAttribute('data-state', /^(on|fallback|unsupported)$/, { timeout: 90_000 });
       // Without what moves by itself: the swans' pose, and the clock of the visitor's own minute.
       const html = await page.locator('#hero').evaluate((node) => node.outerHTML);
       return html.replace(/ data-(?:pose|clock|visitor)="[^"]*"/g, '');
