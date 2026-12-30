@@ -9,6 +9,7 @@ const BIRD_KEYS = ['gaviota', 'yeco', 'posarse', 'imperial', 'zarapitos'] as con
  * Development-only way to force the scene's time of day and weather (`?hora=noche&clima=lluvia`),
  * used by the e2e screenshots, and the birds' random seed and speed (`?aves=<seed>&avesx=<speed>`, plus `&avesk=<species>` to offer only that one).
  * `?hud=abierto` starts the arc clock open and never folds it (the e2e specs use it; `plegado` starts it folded, as in production), and the
+ * `?hero=v2` picks the new desktop hero (Cielo Vivo V2, hero-v2.tsx; phones keep the current one), and the
  * clock reads the moon phase `?luna` forces on the moon layer (`parseMoonPhase`). Parsed with Zod; production builds ignore it.
  */
 
@@ -28,6 +29,7 @@ const OverrideSchema = z.object({
   avesx: z.coerce.number().min(1).max(30).optional().catch(1),
   avesk: z.enum(BIRD_KEYS).optional().catch(undefined),
   hud: normalized.pipe(z.enum(['abierto', 'plegado'])).optional().catch(undefined),
+  hero: normalized.pipe(z.literal('v2')).optional().catch(undefined),
 });
 
 export type SceneOverride = {
@@ -35,6 +37,7 @@ export type SceneOverride = {
   weather?: WeatherState;
   aves?: { seed: number; speed: number; only?: (typeof BIRD_KEYS)[number] };
   hud?: 'abierto' | 'plegado';
+  hero?: 'v2';
   moon?: number;
 };
 
@@ -47,6 +50,7 @@ export function parseSceneOverride(search: string, isDevelopment: boolean): Scen
   if (parsed.data.clima) override.weather = parsed.data.clima;
   if (parsed.data.aves !== undefined) override.aves = { seed: parsed.data.aves, speed: parsed.data.avesx ?? 1, ...(parsed.data.avesk ? { only: parsed.data.avesk } : {}) };
   if (parsed.data.hud) override.hud = parsed.data.hud;
+  if (parsed.data.hero) override.hero = parsed.data.hero;
   const moon = parseMoonPhase(search, true);
   if (moon !== undefined) override.moon = moon;
   return override;

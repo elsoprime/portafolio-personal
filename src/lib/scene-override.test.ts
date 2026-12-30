@@ -23,3 +23,21 @@ describe('?hud (development only)', () => {
     expect(parseSceneOverride('?hud=abierto&luna=llena', false)).toEqual({});
   });
 });
+
+describe('?hero=v2 (development only)', () => {
+  it('selects the new desktop hero', () => {
+    expect(parseSceneOverride('?hero=v2', true).hero).toBe('v2');
+    expect(parseSceneOverride('?hero=V2&hora=noche', true)).toMatchObject({ hero: 'v2', time: { phase: 'noche' } });
+  });
+
+  it('ignores any other value, and leaves the rest of the override alone', () => {
+    expect(parseSceneOverride('?hero=v3', true).hero).toBeUndefined();
+    expect(parseSceneOverride('?hero=', true).hero).toBeUndefined();
+    expect(parseSceneOverride('?hero=v3&hud=abierto', true).hud).toBe('abierto');
+    expect(parseSceneOverride('?hora=noche', true).hero).toBeUndefined();
+  });
+
+  it('is ignored in production', () => {
+    expect(parseSceneOverride('?hero=v2', false)).toEqual({});
+  });
+});
