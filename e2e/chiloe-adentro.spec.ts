@@ -32,6 +32,19 @@ async function desplazamientos(page: Page): Promise<number[]> {
   });
 }
 
+/** Offsets of the planes once the pointer's exponential easing has arrived: two reads 250 ms apart agree. A fixed wait is not proof of it
+ *  (under load the easing advances slower in wall-clock time). */
+async function desplazamientosEstables(page: Page): Promise<number[]> {
+  let previo = await desplazamientos(page);
+  for (let i = 0; i < 40; i++) {
+    await page.waitForTimeout(250);
+    const ahora = await desplazamientos(page);
+    if (ahora.every((v, k) => Math.abs(v - (previo[k] ?? Number.NaN)) < 0.02)) return ahora;
+    previo = ahora;
+  }
+  throw new Error('the parallax did not settle');
+}
+
 const dato = async (target: Locator, nombre: string) => Number(await target.getAttribute(nombre));
 
 test.describe('Chiloé adentro', () => {
@@ -118,18 +131,33 @@ test.describe('Chiloé adentro', () => {
     const y = caja.y + caja.height / 2;
     await page.mouse.move(caja.x + caja.width * 0.98, y, { steps: 4 });
     await expect.poll(async () => Math.abs((await desplazamientos(page))[4] ?? 0)).toBeGreaterThan(1.5);
-    await page.waitForTimeout(1500);
-    const derecha = await desplazamientos(page);
+    const derecha = await desplazamientosEstables(page);
     await page.mouse.move(caja.x + caja.width * 0.02, y, { steps: 4 });
-    await page.waitForTimeout(2500);
-    const izquierda = await desplazamientos(page);
+    const izquierda = await desplazamientosEstables(page);
     const recorrido = derecha.map((d, i) => Math.abs(d - (izquierda[i] ?? 0))); // back to front: bay, forest, pudú, vegetation, glass
     for (let i = 1; i < recorrido.length; i++) expect(recorrido[i], `plane ${ORDEN[i]} moves more than ${ORDEN[i - 1]}`).toBeGreaterThan(recorrido[i - 1] ?? 0);
     expect(recorrido[4]).toBeGreaterThan(2);
     // Leaving the box lets the automatic sway take over again, from where the pointer left it (no jump).
+    // The offsets are read inside the `pointerleave` task itself, before the next frame: the sway then eases the planes toward its own
+    // target at a speed that depends on the frame time (a slow frame under load moves them several percent), so a read after the
+    // round trip of the mouse move would measure the machine's load, not whether the exit jumps.
+    await ventana(page).evaluate((caja) => {
+      const x = (c: Element): number => new DOMMatrix(getComputedStyle(c).transform).e;
+      const win = window as unknown as { __salida?: number };
+      caja.addEventListener(
+        'pointerleave',
+        () => {
+          const cerca = caja.querySelectorAll('canvas[data-plane]')[4];
+          const base = caja.querySelector('canvas[data-base]');
+          if (cerca && base) win.__salida = ((x(cerca) - x(base)) / parseFloat(getComputedStyle(cerca).width)) * 100;
+        },
+        { once: true },
+      );
+    });
     await page.mouse.move(caja.x - 40, caja.y - 40);
-    const salida = await desplazamientos(page);
-    expect(Math.abs((salida[4] ?? 0) - (izquierda[4] ?? 0))).toBeLessThan(1);
+    const salida = await page.evaluate(() => (window as unknown as { __salida?: number }).__salida);
+    expect(salida).toBeDefined();
+    expect(Math.abs((salida ?? Number.NaN) - (izquierda[4] ?? 0))).toBeLessThan(1);
   });
 
   test('touch does not block the vertical scroll and a horizontal drag moves the planes', async ({ page, hasTouch }) => {

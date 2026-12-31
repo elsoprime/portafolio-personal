@@ -185,17 +185,22 @@ for (const { viewport, dpr, project } of [
       test.skip(testInfo.project.name !== project, 'one project per size');
       await page.addInitScript(() => {
         Reflect.set(window, '__cls', 0);
+        Reflect.set(window, '__shifts', []);
         new PerformanceObserver((list) => {
           for (const entry of list.getEntries()) {
-            const shift = entry as PerformanceEntry & { value?: number; hadRecentInput?: boolean };
-            if (!shift.hadRecentInput) Reflect.set(window, '__cls', Number(Reflect.get(window, '__cls')) + (shift.value ?? 0));
+            const shift = entry as PerformanceEntry & { value?: number; hadRecentInput?: boolean; sources?: { node: Node | null; previousRect: DOMRect; currentRect: DOMRect }[] };
+            if (shift.hadRecentInput) continue;
+            Reflect.set(window, '__cls', Number(Reflect.get(window, '__cls')) + (shift.value ?? 0));
+            const who = (shift.sources ?? []).map((s) => (s.node instanceof Element ? `${s.node.tagName.toLowerCase()}.${s.node.className}` : `(gone ${JSON.stringify(s.previousRect)} -> ${JSON.stringify(s.currentRect)})`));
+            (Reflect.get(window, '__shifts') as string[]).push(`${Math.round(shift.startTime)}ms ${shift.value}: ${who.join(', ')}`);
           }
         }).observe({ type: 'layout-shift', buffered: true });
       });
       await openHero(page);
       await expect.poll(() => lcp(page).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { timeout: 30_000 }).toBe(true);
       await page.waitForTimeout(1500);
-      expect(await page.evaluate(() => Number(Reflect.get(window, '__cls')))).toBe(0);
+      const shifts = await page.evaluate(() => (Reflect.get(window, '__shifts') as string[]).join('\n'));
+      expect(await page.evaluate(() => Number(Reflect.get(window, '__cls'))), shifts).toBe(0);
     });
   });
 }
