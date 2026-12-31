@@ -1012,4 +1012,29 @@ kbd { font: .85em var(--font-mono), ui-monospace, monospace; padding: 1px 6px; b
   .hero-v2-water { position: absolute; left: 0; width: 100%; pointer-events: none; }
   .hero-v2-water > canvas { display: block; width: 100%; height: 100%; visibility: hidden; }
   .hero-v2-water[data-state='on'] > canvas { visibility: visible; }
+  /* The sun, the moon and the shooting stars of the V2 hero (hero-v2-sun.tsx, hero-v2-moon.tsx, PR 02d). They sit in the PR 01 frame, so --x/--y are percentages of the master (x / 4637, y / 2608) and sizes
+     are shares of its width, like production's (.026 disc, .1092 halo). The sun and the moon layers are cut by the scene's relief (an inline clip-path from hero-v2-sky.ts), so they set and rise behind the hills,
+     the houses and the Corcovado; the clouds of PR 06 will go over them. container-type gives cqw to the glow. Production's rules (.sun, .moon, .meteors) are untouched. */
+  .hero-v2-sun, .hero-v2-moon { position: absolute; inset: 0; container-type: size; pointer-events: none; }
+  .hero-v2-sun i, .hero-v2-moon-glow { position: absolute; display: block; left: calc(var(--x) * 1%); top: calc(var(--y) * 1%); aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; transition: left .9s linear, top .9s linear; }
+  /* The halo and the warm colour by altitude are production's (G-2); the disc has a soft edge, so it reads as light and not as a sticker. */
+  .hero-v2-sun-disc { width: 2.6%; background: radial-gradient(closest-side, rgb(255 calc(247 - 71 * var(--warm)) calc(214 - 122 * var(--warm))) 86%, rgb(255 calc(247 - 71 * var(--warm)) calc(214 - 122 * var(--warm)) / 0) 100%); opacity: var(--disc); }
+  .hero-v2-sun-halo { width: 10.92%; background: radial-gradient(closest-side, rgb(255 calc(230 - 90 * var(--warm)) calc(150 - 90 * var(--warm)) / calc(.75 * var(--halo))) 9.5%, rgb(255 calc(230 - 90 * var(--warm)) calc(150 - 90 * var(--warm)) / 0) 100%); }
+  /* The moon: the photo (luna.webp, already in production) under the phase mask, with a glow that follows the lit shape and grows with --lit (phase x altitude x weather); --sight is the disc's opacity. */
+  .hero-v2-moon-glow { width: calc(var(--d) * 1%); opacity: var(--sight); filter: drop-shadow(0 0 .365cqw rgb(190 212 255 / calc(.2 + var(--lit) * .5))); }
+  .hero-v2-moon-disc { position: absolute; display: block; inset: 0; background: url(/hero/marea/luna.webp) center / 100% 100% no-repeat; background-image: image-set(url(/hero/marea/luna.avif) type('image/avif'), url(/hero/marea/luna.webp) type('image/webp')); mask-size: 100% 100%; -webkit-mask-size: 100% 100%; }
+  /* The Voladora (production's full-moon crossing, C6/C11): one 9 s pass every 3 minutes inside the disc, only on a full moon (the component renders it only then); reduced motion and the pauses stop it. */
+  .hero-v2-moon-crossing { position: absolute; display: block; inset: 0; border-radius: 50%; overflow: hidden; }
+  .hero-v2-moon-voladora { position: absolute; display: block; left: 10%; top: 22%; width: 80%; aspect-ratio: 112 / 64; background: url(/hero/marea/voladora-silueta.svg) center / contain no-repeat; transform: translate(-125%, 30%); animation: moon-pass 180s linear infinite; }
+  /* Shooting stars: production's two streaks and its 420 s cycle (first at 30 s, the second 3 minutes later, 1.2 s each), at night with a clear or windy sky and no reduced motion. The lanes (frame percentages)
+     are measured in free sky above every scene's relief (METEOR_LANES in hero-v2-sky.ts keeps both equal). The `meteor` keyframes are production's. */
+  .hero-v2-meteors { position: absolute; inset: 0; display: none; pointer-events: none; opacity: var(--myth, 0); }
+  @media (prefers-reduced-motion: no-preference) {
+    .hero[data-fx~='myth']:is([data-weather='despejado'], [data-weather='viento']) .hero-v2-meteors { display: block; }
+  }
+  .hero-v2-meteors i { position: absolute; display: block; left: var(--x); top: var(--y); width: var(--l); height: 1.5px; border-radius: 1px; opacity: 0; transform-origin: 0 50%; background: linear-gradient(90deg, transparent, rgb(190 212 255) 85%, #fff); animation: meteor 420s linear 30s infinite; }
+  .hero-v2-meteors i:nth-child(1) { --x: 94.889%; --y: 12.653%; --a: 145deg; --l: 7.009%; }
+  .hero-v2-meteors i:nth-child(2) { --x: 64.696%; --y: 11.503%; --a: 35deg; --l: 5.995%; animation-delay: 210s; }
+  .hero[data-motion='paused'] :is(.hero-v2-meteors, .hero-v2-moon) *, .hero[data-offscreen='true'] :is(.hero-v2-meteors, .hero-v2-moon) * { animation-play-state: paused !important; }
+  @media (prefers-reduced-motion: reduce) { .hero-v2-sun i, .hero-v2-moon-glow { transition: none; } .hero-v2-moon-voladora { display: none; } }
 }

@@ -139,9 +139,11 @@ export type WaterInput = {
   age: number;
   hit: { x: number; y: number };
   cursor: { x: number; y: number };
+  /** The sun's glint and the moon's path (`v2WaterLight`, hero-v2-sky.ts); absent when frozen, which keeps them at 0. */
+  light?: { sunGlint: readonly [number, number, number]; moonPath: readonly [number, number, number]; sunWarm: number };
 };
 
-/** The values of every uniform but the textures, for one frame. `sunGlint` and `moonPath` (x, brightness, width) are reserved for 02d and 0 here. */
+/** The values of every uniform but the textures, for one frame. `sunGlint` and `moonPath` (x, brightness, width in band uv) come from the sky (PR 02d) and are 0 without `light`. */
 export function waterUniforms(input: WaterInput) {
   const geometry = waterGeometry(input.scene);
   const waves = waveParams(input.energy);
@@ -163,8 +165,9 @@ export function waterUniforms(input: WaterInput) {
     rampUv: WAVES.rampPx / geometry.height,
     waterline: waterlineUniform(input.scene),
     zones: zoneUniform(input.scene),
-    sunGlint: [0, 0, 0] as const,
-    moonPath: [0, 0, 0] as const,
+    sunGlint: input.light?.sunGlint ?? ([0, 0, 0] as const),
+    moonPath: input.light?.moonPath ?? ([0, 0, 0] as const),
+    sunWarm: input.light?.sunWarm ?? 0,
   };
 }
 
@@ -193,8 +196,9 @@ uniform vec2 hit, cursor, amp, rippleAmp;
 uniform vec4 zones[${ZONES}];
 // Where the water starts, per column of the grid (WATERLINE_GRID), in band uv: the piles' waterline under the houses, 0 (the horizon) elsewhere. Packed four to a vec4.
 uniform vec4 waterline[${WATERLINE_GRID.count / 4}];
-// Reserved for 02d (x, brightness, width in band uv): the sun's glint and the moon's path. 0 in this PR, so they never enter.
+// The sun's glint and the moon's path (x, brightness, width in band uv; PR 02d): 0 when frozen or while nothing shines, so they never enter. sunWarm tints the glint like the sun's halo.
 uniform vec3 sunGlint, moonPath;
+uniform float sunWarm;
 in vec2 uv;
 out vec4 pixel;
 float hash(vec2 p){
@@ -244,12 +248,14 @@ void main(){
  float w=wave+${glf(WAVES.crest)}*crest+${glf(WAVES.fine)}*fine;
  // Reflections move inside their zones: the vertical swing stretches with the distance to the zone's waterline.
  float stretch=1.;
+ float boat=0.;
  for(int i=0;i<${ZONES};i++){
   vec4 z=zones[i];
   float feather=.12*(z.z-z.x);
   float inside=smoothstep(z.x,z.x+feather,uv.x)*(1.-smoothstep(z.z-feather,z.z,uv.x));
   float down=(uv.y-z.y)/max(z.w-z.y,.001);
   inside*=smoothstep(0.,.04,down)*(1.-smoothstep(.85,1.,down));
+  boat=max(boat,inside);
   stretch=max(stretch,1.+${glf(WAVES.reflectGain)}*down*inside);
  }
  // The pointer: a ring expands from the press and a wake follows it (production's ripples). The x is squeezed by the band's aspect so the rings stay round.
@@ -267,13 +273,15 @@ void main(){
  col+=gloss*(1.-.64*night);
  // Fresnel: the far water gives back more of the sky above it (only when it moves).
  col=mix(col,horizon,${glf(FRESNEL.skyMix)}*F*min(1.,energy)*d);
+ // Both are added through d (0 above the piles' waterline and the horizon: the master there is untouched) and give way over the boats' reflections, which keep their painted light.
+ float lit=1.-.5*boat;
  if(sunGlint.y>0.){
   float off=(uv.x-sunGlint.x)/sunGlint.z;
-  col+=sunGlint.y*d*vec3(1.,.82,.55)*exp(-off*off*14.)*(.25+.75*smoothstep(-.2,.3,w));
+  col+=sunGlint.y*d*mix(vec3(1.,.96,.84),vec3(1.,.68,.36),sunWarm)*exp(-off*off*14.)*(.25+.75*smoothstep(-.2,.3,w))*lit;
  }
  if(moonPath.y>0.){
   float off=(uv.x-moonPath.x)/moonPath.z;
-  col+=moonPath.y*d*vec3(.8,.9,1.05)*exp(-off*off*14.)*(.25+.75*smoothstep(-.2,.3,w));
+  col+=moonPath.y*d*vec3(.8,.9,1.05)*exp(-off*off*14.)*(.25+.75*smoothstep(-.2,.3,w))*lit;
  }
  if(mist>0.){
   vec2 b=vec2(uv.x*6.,v*9.4)-vec2(time*.037,0.);

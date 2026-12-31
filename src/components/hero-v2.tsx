@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { HeroV2Moon, HeroV2Meteors } from '@/components/hero-v2-moon';
+import { HeroV2Sun } from '@/components/hero-v2-sun';
 import { HeroV2Water } from '@/components/hero-v2-water';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { HERO_V2_ASSETS } from '@/lib/hero-v2-assets';
@@ -72,6 +74,8 @@ function SceneLayer({ layer, fading, onReady }: { layer: Layer; fading: boolean;
  * requested only then: no preload of the other scenes), fades in over the outgoing one for a second and the outgoing one leaves the DOM, so at most two scenes
  * exist at once (a third change during the fade drops the oldest). With `prefers-reduced-motion` the swap is direct.
  *
+ * PR 02d: in the same frame, after the water, the sun, the moon and the shooting stars of the active scene (hero-v2-sun.tsx, hero-v2-moon.tsx), cut by that scene's relief; the glint and the moon's path go on the water in its shader.
+ *
  * PR 02c: over the water band of the active scene sits the V2 water canvas (hero-v2-water.tsx), which gets the outgoing scene, the incoming one and the instant the
  * fade started, and replaces the water of the current hero (the stage is hidden above).
  */
@@ -110,6 +114,9 @@ export function HeroV2() {
       ))}
       <div className='hero-v2-frame' style={{ aspectRatio: `${HERO_V2_ASSETS.width} / ${HERO_V2_ASSETS.height}` }}>
         {newest && <HeroV2Water outgoing={replacing ? (layers[0]?.scene ?? null) : null} incoming={newest.scene} fadeStart={replacing ? newest.readyAt : null} />}
+        {newest && <HeroV2Sun scene={newest.scene} />}
+        {newest && <HeroV2Moon scene={newest.scene} />}
+        <HeroV2Meteors />
         {HERO_V2_ASSETS.houses.map((box, i) => (
           <i key={i} className='hero-v2-house' data-house-box={i} style={{ left: x(box.x), top: y(box.y), width: x(box.width), height: y(box.height) }} />
         ))}

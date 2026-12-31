@@ -1,0 +1,380 @@
+import { expect, test, type Page } from '@playwright/test';
+import sharp from 'sharp';
+import usno from '../src/lib/__fixtures__/usno-ancud.json';
+import { HERO_V2_ASSETS } from '../src/lib/hero-v2-assets';
+import { reliefAt } from '../src/lib/hero-v2-relief';
+import { paintedRho, v2SkyPoint, v2SkyState, v2Sun } from '../src/lib/hero-v2-sky';
+
+// Cielo Vivo V2, PR 02d (odd/tasks/cielo-vivo-v2-pr02d-sol-luna.md; C1 is covered by the existing specs, which this PR does not edit): the sun, the moon, the shooting stars and the light on the water
+// of the new desktop hero, drawn only with `?hero=v2` on desktop.
+//
+// The page's clock is fixed (`page.clock.setFixedTime`, as hero-sun.spec.ts): the sun is the one of that instant unless the scene minute is forced, the moon is the real one unless `?luna` forces it at the
+// apex of its arc. What each test expects is computed with `hero-v2-sky.ts`, whose own tests check it against the USNO; here the page must agree with it. The water is the live one (fake frame timestamps,
+// as hero-v2-agua.spec.ts) except where a test asks for `?agua=quieta`.
+//
+// NOT RUN when written (another session owned the machine's ports and Strapi): run it with the rest of PT-1 (C10).
+
+test.setTimeout(180_000);
+test.skip(({ viewport }) => (viewport?.width ?? 0) < 901, 'desktop only (the new hero does not exist on a phone)');
+
+const { width: W, height: H } = HERO_V2_ASSETS;
+const MINUTE = 6e4;
+const day = (date: string) => {
+  const found = usno.days.find((d) => d.date === date);
+  if (!found) throw new Error(`no ${date}`);
+  return { rise: new Date(`${date}T${found.sun.rise}:00Z`), transit: new Date(`${date}T${found.sun.transit}:00Z`) };
+};
+const DECEMBER = day('2026-12-21');
+/** 01:00 local in Ancud: the sun is 24 degrees down, so the moon has the whole night's light. */
+const NIGHT = new Date('2026-12-22T04:00:00Z');
+const shift = (date: Date, minutes: number): Date => new Date(date.getTime() + minutes * MINUTE);
+
+async function open(page: Page, instant: Date, query: string): Promise<void> {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.clock.setFixedTime(instant);
+  await page.goto(`/?hero=v2&${query}&hud=abierto`);
+  await expect(page.locator('html')).toHaveAttribute('data-hero-tone', /.+/);
+  await expect.poll(() => page.locator('.hero-v2-master').first().evaluate((img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0), { timeout: 30_000 }).toBe(true);
+}
+
+const frameRect = (page: Page) => page.locator('.hero-v2 > .hero-v2-frame').evaluate((el) => {
+  const r = el.getBoundingClientRect();
+  return { left: r.left, top: r.top, width: r.width, height: r.height };
+});
+
+/** Centre of an element in master pixels. */
+async function centre(page: Page, selector: string): Promise<{ x: number; y: number; px: { x: number; y: number } } | null> {
+  const box = await page.locator(selector).first().boundingBox();
+  if (!box) return null;
+  const f = await frameRect(page);
+  const px = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  return { x: ((px.x - f.left) / f.width) * W, y: ((px.y - f.top) / f.height) * H, px };
+}
+
+const cssVar = (page: Page, selector: string, name: string): Promise<number> => page.locator(selector).first().evaluate((el, n) => Number((el as HTMLElement).style.getPropertyValue(n)), name);
+
+/** A small square of the screen around a page point, as raw bytes. */
+async function pixels(page: Page, at: { x: number; y: number }, half = 6): Promise<Buffer> {
+  return page.screenshot({ clip: { x: Math.max(0, at.x - half), y: Math.max(0, at.y - half), width: 2 * half, height: 2 * half } });
+}
+
+/** True when hiding `css`'s selector changes the pixels around `at` (that is, the element draws something there). */
+async function draws(page: Page, css: string, at: { x: number; y: number }, half = 6): Promise<boolean> {
+  const before = await pixels(page, at, half);
+  await page.addStyleTag({ content: `${css} { display: none !important; }` });
+  await page.waitForTimeout(200);
+  const after = await pixels(page, at, half);
+  await page.evaluate(() => document.head.lastElementChild?.remove());
+  return !before.equals(after);
+}
+
+test.describe('C2 · the sun is where hero-v2-sky puts it', () => {
+  for (const date of ['2026-03-20', '2026-06-21', '2026-09-23', '2026-12-21']) {
+    test(`${date}, at noon: the disc is at the projected point (±8 master px) and the scene shows the sun`, async ({ page }) => {
+      const { transit } = day(date);
+      await open(page, transit, 'hora=dia&clima=despejado');
+      const expected = v2Sun(transit, { scene: 'dia-parcial', weather: 'despejado' });
+      if (!expected) throw new Error('no sun');
+      await expect.poll(async () => {
+        const c = await centre(page, '.hero-v2-sun-disc');
+        return c ? Math.max(Math.abs(c.x - expected.x), Math.abs(c.y - expected.y)) : 99_999;
+      }).toBeLessThanOrEqual(8);
+      await expect(page.locator('.hero-v2-sun')).toHaveCount(1);
+    });
+  }
+
+  test('rises behind the Corcovado: at the rise the sun is hidden (the screen is the picture without it) and it sets to the left', async ({ page }) => {
+    const at = shift(DECEMBER.rise, 3);
+    await open(page, at, 'hora=dia&clima=despejado');
+    const point = v2SkyPoint('dia-parcial', 'sun', at);
+    expect(point.hidden).toBe(true);
+    expect(point.x).toBeGreaterThan(3880);
+    const c = await centre(page, '.hero-v2-sun-disc');
+    if (!c) throw new Error('no sun layer');
+    expect(await draws(page, '.hero-v2-sun', c.px)).toBe(false);
+    const set = v2SkyPoint('dia-parcial', 'sun', shift(DECEMBER.transit, 420));
+    expect(set.x).toBeLessThan(point.x - 2000);
+  });
+});
+
+test.describe('C3 · no doubles (D1)', () => {
+  test('in free sky the disc is drawn; where the master paints its light only the halo is, and never two discs', async ({ page }) => {
+    // The instant of Dec 21 at which the real sun sits deepest inside the painted flare of `dia-parcial` while above the roofs.
+    let inside = DECEMBER.transit;
+    let best = Infinity;
+    for (let m = -420; m <= 0; m += 2) {
+      const at = shift(DECEMBER.transit, m);
+      const p = v2SkyPoint('dia-parcial', 'sun', at);
+      const rho = paintedRho('dia-parcial', p.x, p.y);
+      if (!p.hidden && rho < best) [best, inside] = [rho, at];
+    }
+    expect(best).toBeLessThan(1);
+    await open(page, inside, 'hora=dia&clima=despejado');
+    await expect(page.locator('.hero-v2-sun')).toHaveCount(1);
+    await expect.poll(() => cssVar(page, '.hero-v2-sun', '--disc')).toBe(0);
+    expect(await cssVar(page, '.hero-v2-sun', '--halo')).toBeGreaterThan(0);
+    const c = await centre(page, '.hero-v2-sun-disc');
+    if (!c) throw new Error('no sun');
+    expect(await draws(page, '.hero-v2-sun-disc', c.px, 10)).toBe(false);
+
+    await open(page, DECEMBER.transit, 'hora=dia&clima=despejado');
+    await expect.poll(() => cssVar(page, '.hero-v2-sun', '--disc')).toBeGreaterThan(0);
+    const free = await centre(page, '.hero-v2-sun-disc');
+    if (!free) throw new Error('no sun');
+    expect(await draws(page, '.hero-v2-sun-disc', free.px, 10)).toBe(true);
+  });
+
+  test('the sun and the moon of production are gone from the page and there is one moon, never two', async ({ page }) => {
+    await open(page, NIGHT, 'hora=noche&clima=despejado&luna=0.5');
+    await expect(page.locator('.hero-v2-moon-disc')).toHaveCount(1);
+    await expect(page.locator('#escena .moon-disc')).toBeHidden();
+    await expect(page.locator('#escena .sun-disc')).toHaveCount(0);
+  });
+});
+
+test.describe('C4 · the moon: phase, altitude, weather and the Voladora', () => {
+  const full = 'hora=noche&clima=despejado&luna=0.5';
+
+  test('a full moon (?luna=0.5) is lit with phase x altitude and the Voladora crosses it (fraction >= .97)', async ({ page }) => {
+    await open(page, NIGHT, full);
+    const expected = v2SkyState(NIGHT, { scene: 'noche-parcial', weather: 'despejado', t: 1, phase: 0.5 }).moon;
+    if (!expected) throw new Error('no moon');
+    await expect(page.locator('.hero-v2-moon-disc')).toHaveCount(1);
+    await expect.poll(() => cssVar(page, '.hero-v2-moon', '--lit')).toBeCloseTo(expected.lit, 2);
+    await expect(page.locator('.hero-v2-moon-voladora')).toHaveCount(1);
+    const c = await centre(page, '.hero-v2-moon-glow');
+    expect(Math.abs((c?.x ?? 0) - expected.x)).toBeLessThanOrEqual(8);
+    expect(Math.abs((c?.y ?? 0) - expected.y)).toBeLessThanOrEqual(8);
+  });
+
+  test('a quarter (?luna=0.25) is dimmer than the full moon, lit on the left, with no Voladora; the new moon (?luna=0) is not drawn', async ({ page }) => {
+    await open(page, NIGHT, full);
+    await expect.poll(() => cssVar(page, '.hero-v2-moon', '--lit')).toBeGreaterThan(0.5);
+    const fullLit = await cssVar(page, '.hero-v2-moon', '--lit');
+    await open(page, NIGHT, 'hora=noche&clima=despejado&luna=0.25');
+    await expect(page.locator('.hero-v2-moon-disc')).toHaveCount(1);
+    await expect(page.locator('.hero-v2-moon-voladora')).toHaveCount(0);
+    expect(await cssVar(page, '.hero-v2-moon', '--lit')).toBeLessThan(fullLit);
+    await open(page, NIGHT, 'hora=noche&clima=despejado&luna=0');
+    await expect(page.locator('.hero-v2-moon')).toHaveCount(0);
+  });
+
+  test('only at night and only when the sky lets it through: none by day, none in rain, dimmed by the production table with a cloudy sky', async ({ page }) => {
+    await open(page, NIGHT, 'hora=dia&clima=despejado&luna=0.5');
+    await expect(page.locator('.hero-v2-moon')).toHaveCount(0);
+    await open(page, NIGHT, 'hora=noche&clima=lluvia&luna=0.5');
+    await expect(page.locator('.hero-v2-moon')).toHaveCount(0);
+    await open(page, NIGHT, 'hora=noche&clima=nublado&luna=0.5');
+    const cloudy = v2SkyState(NIGHT, { scene: 'noche-cubierto', weather: 'nublado', t: 1, phase: 0.5 }).moon;
+    await expect(page.locator('.hero-v2-moon-disc')).toHaveCount(1);
+    await expect.poll(() => cssVar(page, '.hero-v2-moon', '--sight')).toBeCloseTo(cloudy?.sight ?? NaN, 2);
+  });
+
+  test('with reduced motion the Voladora is not drawn', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page, NIGHT, full);
+    await expect(page.locator('.hero-v2-moon-voladora')).toHaveCount(1);
+    await expect(page.locator('.hero-v2-moon-voladora')).toBeHidden();
+  });
+});
+
+/** The water's uniforms the last frame set, by name, and whether the glint is switched off for a comparison (`__noLight`). */
+async function instrument(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window);
+    let fake = 0;
+    window.requestAnimationFrame = (callback: FrameRequestCallback) =>
+      raf(() => {
+        fake += 16.7;
+        callback(fake);
+      });
+    const names = new WeakMap<object, string>();
+    const values: Record<string, number[]> = {};
+    Reflect.set(window, '__uniforms', values);
+    Reflect.set(window, '__draws', 0);
+    const locate = WebGL2RenderingContext.prototype.getUniformLocation;
+    WebGL2RenderingContext.prototype.getUniformLocation = function (...args: Parameters<typeof locate>) {
+      const location = locate.apply(this, args);
+      if (location) names.set(location, args[1]);
+      return location;
+    };
+    const three = WebGL2RenderingContext.prototype.uniform3f;
+    WebGL2RenderingContext.prototype.uniform3f = function (location: WebGLUniformLocation | null, x: number, y: number, z: number) {
+      const name = location ? (names.get(location) ?? '?') : '?';
+      const off = Reflect.get(window, '__noLight') === true && (name === 'sunGlint' || name === 'moonPath');
+      if (location) values[name] = off ? [0, 0, 0] : [x, y, z];
+      return off ? three.call(this, location, 0, 0, 0) : three.call(this, location, x, y, z);
+    };
+    const draw = WebGL2RenderingContext.prototype.drawArrays;
+    WebGL2RenderingContext.prototype.drawArrays = function (...args: Parameters<typeof draw>) {
+      Reflect.set(window, '__draws', Number(Reflect.get(window, '__draws')) + 1);
+      return draw.apply(this, args);
+    };
+  });
+}
+const uniform = (page: Page, name: string): Promise<number[]> => page.evaluate((n) => Reflect.get(window, '__uniforms')?.[n] ?? [], name);
+const drawCount = (page: Page): Promise<number> => page.evaluate(() => Number(Reflect.get(window, '__draws')));
+async function drawsMore(page: Page, count: number): Promise<void> {
+  const from = await drawCount(page);
+  await expect.poll(() => drawCount(page), { timeout: 30_000 }).toBeGreaterThanOrEqual(from + count);
+}
+
+test.describe('C5 · the glint and the moon path on the water', () => {
+  test('the glint is under the sun (x within 1 % of the width), warm low, wider with the wave, and the path is under the moon', async ({ page }) => {
+    await instrument(page);
+    await open(page, DECEMBER.transit, 'hora=dia&clima=despejado');
+    const sun = v2SkyState(DECEMBER.transit, { scene: 'dia-parcial', weather: 'despejado', t: 0 }).sun;
+    if (!sun) throw new Error('no sun');
+    await expect.poll(async () => (await uniform(page, 'sunGlint'))[1] ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
+    const [x = NaN, , calmWidth = NaN] = await uniform(page, 'sunGlint');
+    expect(Math.abs(x - sun.x / W)).toBeLessThanOrEqual(0.01);
+    expect(await uniform(page, 'moonPath')).toEqual([0, 0, 0]);
+
+    await open(page, DECEMBER.transit, 'hora=dia&clima=viento');
+    await expect.poll(async () => (await uniform(page, 'sunGlint'))[2] ?? 0, { timeout: 30_000 }).toBeGreaterThan(calmWidth);
+
+    await open(page, NIGHT, 'hora=noche&clima=despejado&luna=0.5');
+    const moon = v2SkyState(NIGHT, { scene: 'noche-parcial', weather: 'despejado', t: 1, phase: 0.5 }).moon;
+    if (!moon) throw new Error('no moon');
+    await expect.poll(async () => (await uniform(page, 'moonPath'))[1] ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
+    expect(Math.abs(((await uniform(page, 'moonPath'))[0] ?? NaN) - moon.x / W)).toBeLessThanOrEqual(0.01);
+  });
+
+  test('the light touches the water and nothing above the piles waterline: the picture over it is identical with the glint on and off, and the water under the sun is not', async ({ page }) => {
+    await instrument(page);
+    await open(page, DECEMBER.transit, 'hora=dia&clima=despejado');
+    await expect.poll(async () => (await uniform(page, 'sunGlint'))[1] ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
+    const sun = v2SkyState(DECEMBER.transit, { scene: 'dia-parcial', weather: 'despejado', t: 0 }).sun;
+    if (!sun) throw new Error('no sun');
+    const f = await frameRect(page);
+    const at = (x: number, y: number) => ({ x: f.left + (x / W) * f.width, y: f.top + (y / H) * f.height });
+    // Above the waterline of the piles (the deck's underside, y 1700-1840) and below it (open water under the sun).
+    const above = at(sun.x, 1770);
+    const below = at(sun.x, 2100);
+    const withLight = { above: await pixels(page, above, 40), below: await pixels(page, below, 40) };
+    await page.evaluate(() => Reflect.set(window, '__noLight', true));
+    await drawsMore(page, 3);
+    const withoutLight = { above: await pixels(page, above, 40), below: await pixels(page, below, 40) };
+    expect(withLight.above.equals(withoutLight.above)).toBe(true);
+    expect(withLight.below.equals(withoutLight.below)).toBe(false);
+  });
+
+  test('frozen (`?agua=quieta`) the water has no light at all, so the band stays the master (02c C8)', async ({ page }) => {
+    await instrument(page);
+    await open(page, DECEMBER.transit, 'hora=dia&clima=despejado&agua=quieta');
+    await drawsMore(page, 1);
+    expect(await uniform(page, 'sunGlint')).toEqual([0, 0, 0]);
+    expect(await uniform(page, 'moonPath')).toEqual([0, 0, 0]);
+  });
+});
+
+test.describe('C6 · the halo near the copy does not lower its contrast', () => {
+  /** WCAG contrast of the text colour over the brightest 5 % of the pixels behind the element, with the text itself hidden. */
+  async function contrast(page: Page, selector: string): Promise<number> {
+    const ink = await page.locator(`.hero-copy ${selector}`).first().evaluate((el) => getComputedStyle(el).color);
+    const style = await page.addStyleTag({ content: '.hero-copy, .hero-copy * { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; }' });
+    const box = await page.locator(`.hero-copy ${selector}`).first().boundingBox();
+    if (!box) throw new Error(`no ${selector}`);
+    const { data, info } = await sharp(await page.screenshot({ clip: { x: box.x, y: box.y, width: box.width, height: box.height } })).raw().toBuffer({ resolveWithObject: true });
+    await style.evaluate((el) => el.parentNode?.removeChild(el));
+    const lin = (c: number): number => {
+      const s = c / 255;
+      return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    const lum: number[] = [];
+    for (let i = 0; i < data.length; i += info.channels) lum.push(0.2126 * lin(data[i] ?? 0) + 0.7152 * lin(data[i + 1] ?? 0) + 0.0722 * lin(data[i + 2] ?? 0));
+    lum.sort((a, b) => a - b);
+    const worst = lum[Math.floor(lum.length * 0.95)] ?? 0;
+    const channels = ink.match(/\d+/g)?.map(Number) ?? [248, 250, 252];
+    const text = 0.2126 * lin(channels[0] ?? 248) + 0.7152 * lin(channels[1] ?? 250) + 0.0722 * lin(channels[2] ?? 252);
+    return (Math.max(text, worst) + 0.05) / (Math.min(text, worst) + 0.05);
+  }
+
+  test('at the worst instant of the day (the sun nearest the copy while it is drawn), the title, the kicker and the description are not worse with the sun than without it', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page, DECEMBER.transit, 'hora=dia&clima=despejado');
+    await page.waitForTimeout(1500);
+    const boxes = await page.evaluate(() => {
+      const f = document.querySelector('.hero-v2 > .hero-v2-frame')?.getBoundingClientRect();
+      const out: { x0: number; y0: number; x1: number; y1: number }[] = [];
+      if (!f) return out;
+      for (const s of ['.kicker', '.title', '.headline', '.desc', '.hint']) {
+        const el = document.querySelector(`.hero-copy ${s}`);
+        if (!el) continue;
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) out.push({ x0: (r.left - f.left) / f.width, y0: (r.top - f.top) / f.width, x1: (r.right - f.left) / f.width, y1: (r.bottom - f.top) / f.width });
+      }
+      return out;
+    });
+    expect(boxes.length).toBeGreaterThan(4);
+    let worst = DECEMBER.transit;
+    let nearest = Infinity;
+    for (let m = -420; m <= 420; m += 5) {
+      const at = shift(DECEMBER.transit, m);
+      const sun = v2Sun(at, { scene: 'dia-parcial', weather: 'despejado' });
+      if (!sun || sun.hidden) continue;
+      const d = Math.min(...boxes.map((b) => Math.hypot(sun.x / W - Math.min(Math.max(sun.x / W, b.x0), b.x1), sun.y / W - Math.min(Math.max(sun.y / W, b.y0), b.y1))));
+      if (d < nearest) [nearest, worst] = [d, at];
+    }
+    await open(page, worst, 'hora=dia&clima=despejado');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForTimeout(1500);
+    for (const selector of ['.title', '.kicker', '.desc']) {
+      const withSun = await contrast(page, selector);
+      await page.addStyleTag({ content: '.hero-v2-sun { display: none !important; }' });
+      const withoutSun = await contrast(page, selector);
+      await page.evaluate(() => document.head.lastElementChild?.remove());
+      // G-2's rule: the sun never lowers a text's contrast; where the text is above 4.5:1 without it, it stays there.
+      expect(withSun, selector).toBeGreaterThanOrEqual(Math.min(4.5, withoutSun) - 0.05);
+    }
+  });
+});
+
+test.describe('C7 · shooting stars', () => {
+  const meteors = (page: Page) => page.locator('.hero-v2-meteors');
+  const running = (page: Page): Promise<number> => page.evaluate(() => [...document.querySelectorAll('.hero-v2-meteors i')].flatMap((el) => el.getAnimations()).length);
+
+  test('at a clear night two streaks run on the production cycle; by day, with a cloudy sky or in rain none is shown', async ({ page }) => {
+    await open(page, NIGHT, 'hora=noche&clima=despejado');
+    await expect(meteors(page)).toBeVisible();
+    await expect(page.locator('.hero-v2-meteors i')).toHaveCount(2);
+    expect(await running(page)).toBe(2);
+    const cycle = await page.locator('.hero-v2-meteors i').evaluateAll((nodes) => nodes.map((el) => (el.getAnimations()[0]?.effect?.getComputedTiming().duration ?? 0)));
+    expect(cycle).toEqual([420_000, 420_000]);
+    for (const query of ['hora=dia&clima=despejado', 'hora=noche&clima=nublado', 'hora=noche&clima=lluvia']) {
+      await open(page, NIGHT, query);
+      await expect(meteors(page)).toBeHidden();
+    }
+    await open(page, NIGHT, 'hora=noche&clima=viento');
+    await expect(meteors(page)).toBeVisible();
+  });
+
+  test('every streak stays in free sky above the relief: its whole run, from the lane in the page, is over the silhouette of the scene', async ({ page }) => {
+    await open(page, NIGHT, 'hora=noche&clima=despejado');
+    const f = await frameRect(page);
+    const lanes = await page.locator('.hero-v2-meteors i').evaluateAll((nodes) =>
+      nodes.map((el) => {
+        const s = getComputedStyle(el);
+        return { x: parseFloat(s.left), y: parseFloat(s.top), length: parseFloat(s.width), angle: parseFloat(s.getPropertyValue('--a')) };
+      }),
+    );
+    expect(lanes).toHaveLength(2);
+    for (const lane of lanes) {
+      for (let k = 0; k <= 20; k += 1) {
+        const run = (3 * lane.length * k) / 20;
+        const x = ((lane.x + Math.cos((lane.angle * Math.PI) / 180) * run) / f.width) * W;
+        const y = ((lane.y + Math.sin((lane.angle * Math.PI) / 180) * run) / f.height) * H;
+        expect(y).toBeGreaterThan(0);
+        expect(y).toBeLessThan(reliefAt('noche-parcial', x) - 20);
+      }
+    }
+  });
+
+  test('with reduced motion no streak appears', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page, NIGHT, 'hora=noche&clima=despejado');
+    await expect(meteors(page)).toBeHidden();
+    expect(await running(page)).toBe(0);
+  });
+});
