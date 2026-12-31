@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { HeroV2Water } from '@/components/hero-v2-water';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { HERO_V2_ASSETS } from '@/lib/hero-v2-assets';
 import { heroV2Assets, heroV2Scene, type HeroV2Scene } from '@/lib/hero-v2-scene';
@@ -24,7 +25,7 @@ const x = (value: number): string => `${(value / HERO_V2_ASSETS.width) * 100}%`;
 const y = (value: number): string => `${(value / HERO_V2_ASSETS.height) * 100}%`;
 
 /** A scene in the DOM. The first one is `steady`; one that replaces another waits (transparent) until its picture has loaded, then fades in over it. */
-type Layer = { scene: HeroV2Scene; ready: boolean };
+type Layer = { scene: HeroV2Scene; ready: boolean; readyAt: number | null };
 
 function SceneLayer({ layer, fading, onReady }: { layer: Layer; fading: boolean; onReady: (scene: HeroV2Scene) => void }) {
   const { scene } = layer;
@@ -70,6 +71,9 @@ function SceneLayer({ layer, fading, onReady }: { layer: Layer; fading: boolean;
  * `?clima=`, exactly as for the current hero); nothing is drawn before the HUD has published. On a change the incoming scene is mounted (its files are
  * requested only then: no preload of the other scenes), fades in over the outgoing one for a second and the outgoing one leaves the DOM, so at most two scenes
  * exist at once (a third change during the fade drops the oldest). With `prefers-reduced-motion` the swap is direct.
+ *
+ * PR 02c: over the water band of the active scene sits the V2 water canvas (hero-v2-water.tsx), which gets the outgoing scene, the incoming one and the instant the
+ * fade started, and replaces the water of the current hero (the stage is hidden above).
  */
 export function HeroV2() {
   const desktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(DESKTOP).matches, () => false);
@@ -83,7 +87,7 @@ export function HeroV2() {
 
   const scene = selected && desktop && published ? heroV2Scene({ t: published.t, weather: published.weather }) : null;
   const newest = layers[layers.length - 1];
-  if (scene && newest?.scene !== scene) setLayers(newest ? [newest, { scene, ready: false }] : [{ scene, ready: true }]);
+  if (scene && newest?.scene !== scene) setLayers(newest ? [newest, { scene, ready: false, readyAt: null }] : [{ scene, ready: true, readyAt: null }]);
 
   const replacing = layers.length > 1;
   const settled = replacing && newest?.ready === true;
@@ -94,13 +98,18 @@ export function HeroV2() {
   }, [settled, newest?.scene, reduced]);
 
   if (!selected || !desktop || layers.length === 0) return null;
-  const markReady = (ready: HeroV2Scene): void => setLayers((current) => (current.some((layer) => layer.scene === ready && !layer.ready) ? current.map((layer) => (layer.scene === ready ? { ...layer, ready: true } : layer)) : current));
+  const markReady = (ready: HeroV2Scene): void => {
+    // The instant the fade starts: the water mixes its two textures from it, with the weight of the same second.
+    const readyAt = performance.now();
+    setLayers((current) => (current.some((layer) => layer.scene === ready && !layer.ready) ? current.map((layer) => (layer.scene === ready ? { ...layer, ready: true, readyAt } : layer)) : current));
+  };
   return (
     <div className='hero-v2' aria-hidden='true'>
       {layers.map((layer, i) => (
         <SceneLayer key={layer.scene} layer={layer} fading={i > 0} onReady={markReady} />
       ))}
       <div className='hero-v2-frame' style={{ aspectRatio: `${HERO_V2_ASSETS.width} / ${HERO_V2_ASSETS.height}` }}>
+        {newest && <HeroV2Water outgoing={replacing ? (layers[0]?.scene ?? null) : null} incoming={newest.scene} fadeStart={replacing ? newest.readyAt : null} />}
         {HERO_V2_ASSETS.houses.map((box, i) => (
           <i key={i} className='hero-v2-house' data-house-box={i} style={{ left: x(box.x), top: y(box.y), width: x(box.width), height: y(box.height) }} />
         ))}
