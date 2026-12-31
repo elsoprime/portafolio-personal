@@ -103,7 +103,22 @@ test.describe('T2 · the portrait never covers the house labels (mobile, reduced
       await labels.nth(index).click({ trial: true, timeout: 5_000 });
     }
     // The yellow house now enters its room (habitación T1b, D-a): the click reaching the label is what this guards.
-    await page.locator('#hero .labels').getByRole('button', { name: /Sobre mí/ }).click({ timeout: 5_000 });
+    const yellow = page.locator('#hero .labels').getByRole('button', { name: /Sobre mí/ });
+    // Under load the labels may still be settling into place: click only once this one has not moved for a while and is the element under its own centre.
+    await expect
+      .poll(async () => {
+        const before = await yellow.boundingBox();
+        await page.waitForTimeout(400);
+        const after = await yellow.boundingBox();
+        if (!before || !after || before.x !== after.x || before.y !== after.y) return false;
+        return yellow.evaluate((label) => {
+          const box = label.getBoundingClientRect();
+          const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return top !== null && label.closest('.hotspot')?.contains(top) === true;
+        });
+      })
+      .toBe(true);
+    await yellow.click({ timeout: 5_000 });
     await expect(page).toHaveURL(/\/habitacion$/, { timeout: 30_000 });
   });
 });
@@ -156,6 +171,17 @@ test.describe('T2 · the portrait (S2, D-T2, 3b)', () => {
     });
     const shot = async () => (await page.screenshot({ clip: box })).toString('base64');
     const toggle = (css: string) => page.addStyleTag({ content: css });
+    // The page behind the picture still settles for a moment after load (a faint tone shift over the whole box, worse under load): measure
+    // only once the box is pixel-identical across a whole second, so the three shots compare the same background.
+    await expect
+      .poll(async () => {
+        const first = await shot();
+        await page.waitForTimeout(500);
+        const second = await shot();
+        await page.waitForTimeout(500);
+        return first === second && second === (await shot());
+      }, { timeout: 30_000 })
+      .toBe(true);
     const both = await shot();
     await toggle('.about-portrait img { visibility: hidden; }');
     const haloOnly = await shot();
