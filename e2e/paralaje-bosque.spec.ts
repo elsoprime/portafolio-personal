@@ -31,9 +31,10 @@ async function abrir(page: Page, hora: string, conReloj = false) {
   await expect(ventana(page)).toHaveAttribute('data-bosque', 'listo', { timeout: 60_000 });
 }
 
-/** Translate (css px) of the five planes from the rest position, which is where the base sits: the pointer's easing is over when two reads
- *  250 ms apart agree. */
-async function trasladosEstables(page: Page): Promise<number[]> {
+/** Translate (css px) of the five planes from the rest position, which is where the base sits. The pointer's easing is exponential and the
+ *  transform is rounded to physical pixels, so it moves in plateaus: two equal reads 250 ms apart do not prove it arrived (under load a
+ *  plateau at 1 px outlasts 250 ms). It is settled when the reads agree AND `llegado` holds, the state the caller is about to measure. */
+async function trasladosEstables(page: Page, llegado: (traslados: number[]) => boolean = () => true): Promise<number[]> {
   const leer = () =>
     ventana(page).evaluate((caja) => {
       const pos = (c: Element) => {
@@ -51,7 +52,7 @@ async function trasladosEstables(page: Page): Promise<number[]> {
   for (let i = 0; i < 40; i++) {
     await page.waitForTimeout(250);
     const ahora = await leer();
-    if (ahora.every((v, k) => Math.abs(v - (previo[k] ?? Number.NaN)) < 0.01)) return ahora;
+    if (llegado(ahora) && ahora.every((v, k) => Math.abs(v - (previo[k] ?? Number.NaN)) < 0.01)) return ahora;
     previo = ahora;
   }
   throw new Error('the parallax did not settle');
@@ -163,7 +164,10 @@ test.describe('Paralaje del bosque sin huecos', () => {
         expect(page.viewportSize()?.width).toBe(ancho);
         await abrir(page, hora);
         await llevarPuntero(page, p.fx, p.fy);
-        const traslados = await trasladosEstables(page);
+        const traslados = await trasladosEstables(page, (t) => {
+          const v = t[4] ?? Number.NaN;
+          return p.signo === 0 ? Math.abs(v) < 1 : Math.sign(v) === -p.signo && Math.abs(v) > 3;
+        });
         // The pointer really drives the planes: −100 / +100 travel in opposite senses, 0 sits at the rest position of the base.
         const cercano = traslados[4] ?? Number.NaN;
         if (p.signo === 0) expect(Math.abs(cercano)).toBeLessThan(1);
@@ -181,14 +185,14 @@ test.describe('Paralaje del bosque sin huecos', () => {
   test('the base is the mix of the hour, never shifted by the parallax and not restarted by an hour change', async ({ page }) => {
     await abrir(page, '12:00', true);
     await llevarPuntero(page, 0, 0);
-    await trasladosEstables(page);
+    await trasladosEstables(page, (t) => Math.abs(t[4] ?? Number.NaN) > 3);
     const caja = () => page.locator('[data-banda="banda1"] canvas[data-base]').evaluate((c) => {
       const r = c.getBoundingClientRect();
       return { x: r.x, y: r.y, w: r.width, h: r.height, transform: getComputedStyle(c).transform };
     });
     const antes = await caja();
     await llevarPuntero(page, 1, 1);
-    await trasladosEstables(page);
+    await trasladosEstables(page, (t) => Math.abs(t[4] ?? Number.NaN) > 3);
     expect(await caja()).toEqual(antes);
     // Fast hour changes: each one lands on the slider with no wait; the base keeps its box and the parallax keeps its place.
     const posicion = await planos(page).last().evaluate((c) => (c as HTMLElement).style.transform);
@@ -209,7 +213,7 @@ test.describe('Paralaje del bosque sin huecos', () => {
   test('no doubled contours on fast hour changes: the planes over the base trace the same contours as the base', async ({ page }) => {
     await abrir(page, '12:00', true);
     await llevarPuntero(page, 0.5, 0.5);
-    await trasladosEstables(page);
+    await trasladosEstables(page, (t) => t.every((v) => Math.abs(v) < 1));
     const reloj = hud(page).getByRole('slider', { name: 'Hora de la escena' });
     const cambiar = (v: string) =>
       reloj.evaluate((el: HTMLInputElement, valor) => {

@@ -1,5 +1,7 @@
 # Fast checks on every pull request and push to main (stage C2).
-# Build and e2e need Strapi: they run in phases 4 and 7 of the stage protocol, not here.
+# `verificar` is the single required check of `main`: it gathers every job below, so branch protection never has to change
+# when a job is added. Build and e2e need Strapi: they run locally (phases 4 and 7 of the stage protocol) until the e2e phase
+# adds an `e2e` job and lists it in the `needs` of `verificar`.
 name: CI
 
 on:
@@ -16,17 +18,86 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Decides whether the change is documentation only (docs/** and any *.md; this repo renders no markdown).
+  alcance:
+    name: alcance
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      solo_docs: ${{ steps.alcance.outputs.solo_docs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: alcance
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            base=$(git merge-base "origin/$BASE_REF" HEAD)
+          else
+            base="$BEFORE"
+          fi
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "No usable base commit: running the full checks."
+            echo "solo_docs=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$base" HEAD)
+          echo "Changed files:"; echo "$files"
+          solo_docs=true
+          if [ -z "$files" ]; then solo_docs=false; fi
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case "$f" in
+              docs/*|*.md) ;;
+              *) solo_docs=false ;;
+            esac
+          done <<< "$files"
+          echo "solo_docs=$solo_docs"
+          echo "solo_docs=$solo_docs" >> "$GITHUB_OUTPUT"
+
   checks:
     name: typecheck · lint · unit
+    needs: alcance
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        if: needs.alcance.outputs.solo_docs != 'true'
       - uses: actions/setup-node@v4
+        if: needs.alcance.outputs.solo_docs != 'true'
         with:
           node-version: 24
           cache: npm
       - run: npm ci
+        if: needs.alcance.outputs.solo_docs != 'true'
       - run: npm run typecheck
+        if: needs.alcance.outputs.solo_docs != 'true'
       - run: npm run lint
+        if: needs.alcance.outputs.solo_docs != 'true'
       - run: npm test
+        if: needs.alcance.outputs.solo_docs != 'true'
+
+  # The only required check of `main`. Add `e2e` to `needs` when that job exists.
+  verificar:
+    name: verificar
+    needs: [alcance, checks]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every needed job must have succeeded
+        env:
+          SOLO_DOCS: ${{ needs.alcance.outputs.solo_docs }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS"
+          if [ "${{ needs.alcance.result }}" != "success" ]; then
+            echo "alcance: ${{ needs.alcance.result }}"; exit 1
+          fi
+          result="${{ needs.checks.result }}"
+          if [ "$result" = "success" ]; then exit 0; fi
+          echo "checks: $result"; exit 1
