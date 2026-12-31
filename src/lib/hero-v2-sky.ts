@@ -219,7 +219,7 @@ export function v2Moon(date: Date, { scene, weather, sunAltitude, phase }: { sce
   if (phase === undefined) {
     const real = moonSky(date);
     point = v2SkyPoint(scene, 'moon', date);
-    shape = real;
+    shape = { fraction: real.fraction, waxing: real.waxing, limbRotationDeg: real.limbRotationDeg };
   } else {
     const waxing = phase < 0.5;
     point = { ...v2ProjectSky(MOON_APEX_ALT, 0), altitude: MOON_APEX_ALT, above: true };

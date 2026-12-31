@@ -8,11 +8,10 @@ import { paintedRho, v2SkyPoint, v2SkyState, v2Sun } from '../src/lib/hero-v2-sk
 // Cielo Vivo V2, PR 02d (odd/tasks/cielo-vivo-v2-pr02d-sol-luna.md; C1 is covered by the existing specs, which this PR does not edit): the sun, the moon, the shooting stars and the light on the water
 // of the new desktop hero, drawn only with `?hero=v2` on desktop.
 //
-// The page's clock is fixed (`page.clock.setFixedTime`, as hero-sun.spec.ts): the sun is the one of that instant unless the scene minute is forced, the moon is the real one unless `?luna` forces it at the
-// apex of its arc. What each test expects is computed with `hero-v2-sky.ts`, whose own tests check it against the USNO; here the page must agree with it. The water is the live one (fake frame timestamps,
+// The page's clock is fixed (`page.clock.setFixedTime`, as hero-sun.spec.ts) and the hour is the live one: `?hora=` would put the sun at the HUD's scene minute (sunset - 1.5 h for `dia`), not at the fixed instant, so
+// it is used only where the instant does not matter (a scene with no sun or moon). The moon is the real one unless `?luna` forces it at the apex of its arc. What each test expects is computed with `hero-v2-sky.ts`, whose own tests check it against the USNO; here the page must agree with it. The water is the live one (fake frame timestamps,
 // as hero-v2-agua.spec.ts) except where a test asks for `?agua=quieta`.
 //
-// NOT RUN when written (another session owned the machine's ports and Strapi): run it with the rest of PT-1 (C10).
 
 test.setTimeout(180_000);
 test.skip(({ viewport }) => (viewport?.width ?? 0) < 901, 'desktop only (the new hero does not exist on a phone)');
@@ -41,6 +40,20 @@ const frameRect = (page: Page) => page.locator('.hero-v2 > .hero-v2-frame').eval
   const r = el.getBoundingClientRect();
   return { left: r.left, top: r.top, width: r.width, height: r.height };
 });
+
+/** Waits until the frame has stopped moving (the page lays out while it loads: two screenshots taken during it are two different pictures). */
+async function layoutSettled(page: Page): Promise<void> {
+  let previous = '';
+  let stable = 0;
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(await frameRect(page));
+      stable = now === previous ? stable + 1 : 0;
+      previous = now;
+      return stable;
+    }, { intervals: [200], timeout: 30_000 })
+    .toBeGreaterThanOrEqual(5);
+}
 
 /** Centre of an element in master pixels. */
 async function centre(page: Page, selector: string): Promise<{ x: number; y: number; px: { x: number; y: number } } | null> {
@@ -72,7 +85,7 @@ test.describe('C2 · the sun is where hero-v2-sky puts it', () => {
   for (const date of ['2026-03-20', '2026-06-21', '2026-09-23', '2026-12-21']) {
     test(`${date}, at noon: the disc is at the projected point (±8 master px) and the scene shows the sun`, async ({ page }) => {
       const { transit } = day(date);
-      await open(page, transit, 'hora=dia&clima=despejado');
+      await open(page, transit, 'clima=despejado');
       const expected = v2Sun(transit, { scene: 'dia-parcial', weather: 'despejado' });
       if (!expected) throw new Error('no sun');
       await expect.poll(async () => {
@@ -85,8 +98,10 @@ test.describe('C2 · the sun is where hero-v2-sky puts it', () => {
 
   test('rises behind the Corcovado: at the rise the sun is hidden (the screen is the picture without it) and it sets to the left', async ({ page }) => {
     const at = shift(DECEMBER.rise, 3);
-    await open(page, at, 'hora=dia&clima=despejado');
-    const point = v2SkyPoint('dia-parcial', 'sun', at);
+    // Frozen water: its waves would move the pixels at the horizon, where the sun is, between the two screenshots of `draws`. At dawn the page shows the `atardecer` scene (the site's tarde phase covers dawn and dusk).
+    await open(page, at, 'clima=despejado&agua=quieta');
+    await expect(page.locator('.hero-v2-scene')).toHaveAttribute('data-scene', 'atardecer-parcial');
+    const point = v2SkyPoint('atardecer-parcial', 'sun', at);
     expect(point.hidden).toBe(true);
     expect(point.x).toBeGreaterThan(3880);
     const c = await centre(page, '.hero-v2-sun-disc');
@@ -109,7 +124,7 @@ test.describe('C3 · no doubles (D1)', () => {
       if (!p.hidden && rho < best) [best, inside] = [rho, at];
     }
     expect(best).toBeLessThan(1);
-    await open(page, inside, 'hora=dia&clima=despejado');
+    await open(page, inside, 'clima=despejado');
     await expect(page.locator('.hero-v2-sun')).toHaveCount(1);
     await expect.poll(() => cssVar(page, '.hero-v2-sun', '--disc')).toBe(0);
     expect(await cssVar(page, '.hero-v2-sun', '--halo')).toBeGreaterThan(0);
@@ -117,7 +132,7 @@ test.describe('C3 · no doubles (D1)', () => {
     if (!c) throw new Error('no sun');
     expect(await draws(page, '.hero-v2-sun-disc', c.px, 10)).toBe(false);
 
-    await open(page, DECEMBER.transit, 'hora=dia&clima=despejado');
+    await open(page, DECEMBER.transit, 'clima=despejado');
     await expect.poll(() => cssVar(page, '.hero-v2-sun', '--disc')).toBeGreaterThan(0);
     const free = await centre(page, '.hero-v2-sun-disc');
     if (!free) throw new Error('no sun');
@@ -125,7 +140,7 @@ test.describe('C3 · no doubles (D1)', () => {
   });
 
   test('the sun and the moon of production are gone from the page and there is one moon, never two', async ({ page }) => {
-    await open(page, NIGHT, 'hora=noche&clima=despejado&luna=0.5');
+    await open(page, NIGHT, 'clima=despejado&luna=0.5');
     await expect(page.locator('.hero-v2-moon-disc')).toHaveCount(1);
     await expect(page.locator('#escena .moon-disc')).toBeHidden();
     await expect(page.locator('#escena .sun-disc')).toHaveCount(0);
@@ -133,7 +148,7 @@ test.describe('C3 · no doubles (D1)', () => {
 });
 
 test.describe('C4 · the moon: phase, altitude, weather and the Voladora', () => {
-  const full = 'hora=noche&clima=despejado&luna=0.5';
+  const full = 'clima=despejado&luna=0.5';
 
   test('a full moon (?luna=0.5) is lit with phase x altitude and the Voladora crosses it (fraction >= .97)', async ({ page }) => {
     await open(page, NIGHT, full);
@@ -151,20 +166,20 @@ test.describe('C4 · the moon: phase, altitude, weather and the Voladora', () =>
     await open(page, NIGHT, full);
     await expect.poll(() => cssVar(page, '.hero-v2-moon', '--lit')).toBeGreaterThan(0.5);
     const fullLit = await cssVar(page, '.hero-v2-moon', '--lit');
-    await open(page, NIGHT, 'hora=noche&clima=despejado&luna=0.25');
+    await open(page, NIGHT, 'clima=despejado&luna=0.25');
     await expect(page.locator('.hero-v2-moon-disc')).toHaveCount(1);
     await expect(page.locator('.hero-v2-moon-voladora')).toHaveCount(0);
     expect(await cssVar(page, '.hero-v2-moon', '--lit')).toBeLessThan(fullLit);
-    await open(page, NIGHT, 'hora=noche&clima=despejado&luna=0');
+    await open(page, NIGHT, 'clima=despejado&luna=0');
     await expect(page.locator('.hero-v2-moon')).toHaveCount(0);
   });
 
   test('only at night and only when the sky lets it through: none by day, none in rain, dimmed by the production table with a cloudy sky', async ({ page }) => {
     await open(page, NIGHT, 'hora=dia&clima=despejado&luna=0.5');
     await expect(page.locator('.hero-v2-moon')).toHaveCount(0);
-    await open(page, NIGHT, 'hora=noche&clima=lluvia&luna=0.5');
+    await open(page, NIGHT, 'clima=lluvia&luna=0.5');
     await expect(page.locator('.hero-v2-moon')).toHaveCount(0);
-    await open(page, NIGHT, 'hora=noche&clima=nublado&luna=0.5');
+    await open(page, NIGHT, 'clima=nublado&luna=0.5');
     const cloudy = v2SkyState(NIGHT, { scene: 'noche-cubierto', weather: 'nublado', t: 1, phase: 0.5 }).moon;
     await expect(page.locator('.hero-v2-moon-disc')).toHaveCount(1);
     await expect.poll(() => cssVar(page, '.hero-v2-moon', '--sight')).toBeCloseTo(cloudy?.sight ?? NaN, 2);
@@ -185,7 +200,8 @@ async function instrument(page: Page): Promise<void> {
     let fake = 0;
     window.requestAnimationFrame = (callback: FrameRequestCallback) =>
       raf(() => {
-        fake += 16.7;
+        // `__still` keeps the water's clock where it is, so two frames differ only by what a test switches (the light), not by the waves.
+        if (Reflect.get(window, '__still') !== true) fake += 16.7;
         callback(fake);
       });
     const names = new WeakMap<object, string>();
@@ -222,7 +238,7 @@ async function drawsMore(page: Page, count: number): Promise<void> {
 test.describe('C5 · the glint and the moon path on the water', () => {
   test('the glint is under the sun (x within 1 % of the width), warm low, wider with the wave, and the path is under the moon', async ({ page }) => {
     await instrument(page);
-    await open(page, DECEMBER.transit, 'hora=dia&clima=despejado');
+    await open(page, DECEMBER.transit, 'clima=despejado');
     const sun = v2SkyState(DECEMBER.transit, { scene: 'dia-parcial', weather: 'despejado', t: 0 }).sun;
     if (!sun) throw new Error('no sun');
     await expect.poll(async () => (await uniform(page, 'sunGlint'))[1] ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
@@ -230,10 +246,10 @@ test.describe('C5 · the glint and the moon path on the water', () => {
     expect(Math.abs(x - sun.x / W)).toBeLessThanOrEqual(0.01);
     expect(await uniform(page, 'moonPath')).toEqual([0, 0, 0]);
 
-    await open(page, DECEMBER.transit, 'hora=dia&clima=viento');
+    await open(page, DECEMBER.transit, 'clima=viento');
     await expect.poll(async () => (await uniform(page, 'sunGlint'))[2] ?? 0, { timeout: 30_000 }).toBeGreaterThan(calmWidth);
 
-    await open(page, NIGHT, 'hora=noche&clima=despejado&luna=0.5');
+    await open(page, NIGHT, 'clima=despejado&luna=0.5');
     const moon = v2SkyState(NIGHT, { scene: 'noche-parcial', weather: 'despejado', t: 1, phase: 0.5 }).moon;
     if (!moon) throw new Error('no moon');
     await expect.poll(async () => (await uniform(page, 'moonPath'))[1] ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
@@ -242,15 +258,20 @@ test.describe('C5 · the glint and the moon path on the water', () => {
 
   test('the light touches the water and nothing above the piles waterline: the picture over it is identical with the glint on and off, and the water under the sun is not', async ({ page }) => {
     await instrument(page);
-    await open(page, DECEMBER.transit, 'hora=dia&clima=despejado');
+    await open(page, DECEMBER.transit, 'clima=despejado');
     await expect.poll(async () => (await uniform(page, 'sunGlint'))[1] ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
     const sun = v2SkyState(DECEMBER.transit, { scene: 'dia-parcial', weather: 'despejado', t: 0 }).sun;
     if (!sun) throw new Error('no sun');
+    // The arc clock (the HUD, bottom centre) sits over the water under the sun at 1920 x 1080, so it is hidden, as hero-v2-agua.spec.ts does: what is compared is the water, not the clock.
+    await page.addStyleTag({ content: '#hero .hud, #hero .hero-fade, #hero .hero-scrim { visibility: hidden !important; }' });
+    await layoutSettled(page);
     const f = await frameRect(page);
     const at = (x: number, y: number) => ({ x: f.left + (x / W) * f.width, y: f.top + (y / H) * f.height });
     // Above the waterline of the piles (the deck's underside, y 1700-1840) and below it (open water under the sun).
     const above = at(sun.x, 1770);
     const below = at(sun.x, 2100);
+    await page.evaluate(() => Reflect.set(window, '__still', true));
+    await drawsMore(page, 3);
     const withLight = { above: await pixels(page, above, 40), below: await pixels(page, below, 40) };
     await page.evaluate(() => Reflect.set(window, '__noLight', true));
     await drawsMore(page, 3);
@@ -261,8 +282,9 @@ test.describe('C5 · the glint and the moon path on the water', () => {
 
   test('frozen (`?agua=quieta`) the water has no light at all, so the band stays the master (02c C8)', async ({ page }) => {
     await instrument(page);
-    await open(page, DECEMBER.transit, 'hora=dia&clima=despejado&agua=quieta');
-    await drawsMore(page, 1);
+    await open(page, DECEMBER.transit, 'clima=despejado&agua=quieta');
+    // A frozen water draws its still frame and stops, so wait for that one draw (not for more).
+    await expect.poll(() => drawCount(page), { timeout: 30_000 }).toBeGreaterThanOrEqual(1);
     expect(await uniform(page, 'sunGlint')).toEqual([0, 0, 0]);
     expect(await uniform(page, 'moonPath')).toEqual([0, 0, 0]);
   });
@@ -292,7 +314,7 @@ test.describe('C6 · the halo near the copy does not lower its contrast', () => 
 
   test('at the worst instant of the day (the sun nearest the copy while it is drawn), the title, the kicker and the description are not worse with the sun than without it', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await open(page, DECEMBER.transit, 'hora=dia&clima=despejado');
+    await open(page, DECEMBER.transit, 'clima=despejado');
     await page.waitForTimeout(1500);
     const boxes = await page.evaluate(() => {
       const f = document.querySelector('.hero-v2 > .hero-v2-frame')?.getBoundingClientRect();
@@ -317,7 +339,7 @@ test.describe('C6 · the halo near the copy does not lower its contrast', () => 
       const d = Math.min(...boxes.map((b) => Math.hypot(sun.x / W - Math.min(Math.max(sun.x / W, b.x0), b.x1), sun.y / W - Math.min(Math.max(sun.y / W, b.y0), b.y1))));
       if (d < nearest) [nearest, worst] = [d, at];
     }
-    await open(page, worst, 'hora=dia&clima=despejado');
+    await open(page, worst, 'clima=despejado');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForTimeout(1500);
     for (const selector of ['.title', '.kicker', '.desc']) {

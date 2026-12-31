@@ -303,6 +303,17 @@ describe('the moon (PR 02d, C4): intensity from its phase and its altitude', () 
     expect(fa && qa && fa.lit > qa.lit).toBe(true);
   });
 
+  it('the real moon (no ?luna) is where the V2 map puts it, not at the place production draws it (browser check of PR 02d: the production arc position had overwritten x and y)', () => {
+    const at = new Date('2026-12-22T04:00:00Z');
+    const moon = v2Moon(at, { scene: 'noche-parcial', weather: 'despejado', sunAltitude: -40 });
+    const point = v2SkyPoint('noche-parcial', 'moon', at);
+    expect(moon).not.toBeNull();
+    expect(moon?.x).toBe(point.x);
+    expect(moon?.y).toBe(point.y);
+    expect(moon?.altitude).toBe(point.altitude);
+    expect(moon?.x).toBeGreaterThan(1000);
+  });
+
   it('the new moon is not drawn; the weather table of production attenuates it (nublado .4, lluvia 0)', () => {
     const newMoon = phaseAt('New Moon');
     for (let m = -600; m <= 600; m += 30) expect(v2Moon(shift(newMoon, m), { scene: 'noche-parcial', weather: 'despejado', sunAltitude: -40 })).toBeNull();
