@@ -81,16 +81,13 @@ function releasePipeline(gl: WebGL2RenderingContext, pipeline: Pipeline): void {
 }
 
 /**
- * The band rows of the file the hero's own `<img>` already shows (`url` is its `currentSrc`, so the same srcset width), read again from the HTTP cache
- * (`force-cache`: no request, 0 bytes) and cropped and resized off the main thread, like production (hero-water.tsx `loadImage`).
+ * The band rows of the picture the hero's own `<img>` already shows (its `currentSrc`, so the same srcset width), cropped and resized off the main thread from the
+ * decoded `<img>` itself: no request at all (a `fetch` of its URL is a second request in the log even when the cache answers it).
  */
-const loadBand = (url: string, scene: HeroV2Scene, fileWidth: number): Promise<ImageBitmap> =>
-  fetch(url, { cache: 'force-cache' })
-    .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(`${response.status} ${url}`))))
-    .then((blob) => {
-      const crop = v2TextureCrop(fileWidth, scene);
-      return createImageBitmap(blob, crop.x, crop.y, crop.width, crop.height, { resizeWidth: v2TextureWidth(fileWidth), resizeQuality: 'high' });
-    });
+const loadBand = (img: HTMLImageElement, scene: HeroV2Scene, fileWidth: number): Promise<ImageBitmap> => {
+  const crop = v2TextureCrop(fileWidth, scene);
+  return createImageBitmap(img, crop.x, crop.y, crop.width, crop.height, { resizeWidth: v2TextureWidth(fileWidth), resizeQuality: 'high' });
+};
 
 /** Resolves once the hero's `<img>` of `scene` is done with its file; the water reads a file only then, so the `<img>` is always the one that downloads it. */
 function pictureDone(root: HTMLElement | null, img: () => HTMLImageElement | null, signal: AbortSignal): Promise<void> {
@@ -127,275 +124,288 @@ function Water({ outgoing, incoming, fadeStart }: Inputs) {
   }, [outgoing, incoming, fadeStart]);
 
   useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    const setState = (state: string): void => {
-      host.dataset.state = state;
-    };
-    const frozen = process.env.NODE_ENV === 'development' && new URLSearchParams(window.location.search).get('agua') === 'quieta';
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false });
-    if (!gl) {
-      setState('unsupported');
-      return;
-    }
-    host.appendChild(canvas);
-    setState('loading');
-    const root = host.closest<HTMLElement>('.hero-v2');
-    const hero = host.closest<HTMLElement>('.hero');
-    const waits = new AbortController();
-    let disposed = false;
-    let finished = false;
-    let lost = false;
-    let begun = false;
-    let visible = true;
-    let raf = 0;
-    let last = 0;
-    let elapsed = 0;
-    let decision: GuardDecision = frozen ? 'run' : 'measuring';
-    let pipeline = createPipeline(gl);
-    let size = { width: 0, height: 0 };
-    let ripple: Ripple = { pressed: -RIPPLE_OFF.age, hit: RIPPLE_OFF.hit, cursor: RIPPLE_OFF.cursor };
-    const samples: number[] = [];
-    const loading = new Set<HeroV2Scene>();
-    const imgOf = (scene: HeroV2Scene): HTMLImageElement | null => root?.querySelector<HTMLImageElement>(`.hero-v2-scene[data-scene="${scene}"] .hero-v2-master`) ?? null;
-
-    /** The scenes whose texture is needed now: one, or the outgoing and the incoming while they mix. */
-    const wanted = (): HeroV2Scene[] => {
-      const { outgoing: out, incoming: inc, fadeStart: start } = inputsRef.current;
-      return out ? (start === null ? [out] : [out, inc]) : [inc];
-    };
-    const slotOf = (scene: HeroV2Scene | null): number => pipeline?.slots.findIndex((slot) => slot.scene === scene && slot.image !== null) ?? -1;
-
-    /** Gives every wanted scene a slot (freeing the one no longer wanted) and loads its band. */
-    const fetchWanted = (): void => {
-      if (!pipeline || finished) return;
-      const scenes = wanted();
-      for (const scene of scenes) {
-        if (slotOf(scene) >= 0 || loading.has(scene)) continue;
-        const slot = pipeline.slots.find((s) => !s.scene || !scenes.includes(s.scene));
-        if (!slot) continue;
-        slot.image?.close();
-        Object.assign(slot, { scene, image: null, width: 0 });
-        loading.add(scene);
-        void pictureDone(root, () => imgOf(scene), waits.signal)
-          .then(() => {
-            const source = v2TextureSource(imgOf(scene)?.currentSrc);
-            if (!source) throw new Error('not a master picture');
-            return loadBand(imgOf(scene)?.currentSrc ?? '', scene, source.width).then((image) => ({ image, width: source.width }));
-          })
-          .then(({ image, width }) => {
-            loading.delete(scene);
-            if (disposed || slot.scene !== scene) {
-              image.close();
-              return;
-            }
-            Object.assign(slot, { image, width });
-            if (pipeline) upload(gl, slot, pipeline.slots.indexOf(slot));
-            if (!begun) {
-              begun = true;
-              start();
-            } else if (raf === 0) drawNow();
-          })
-          .catch(() => {
-            loading.delete(scene);
-            if (!disposed && !finished) fallback();
-          });
-      }
-    };
-
-    const drawNow = (): void => {
-      if (!pipeline || lost || finished) return;
-      const { outgoing: out, incoming: inc, fadeStart: started } = inputsRef.current;
-      const scenes = wanted();
-      const slots = scenes.map(slotOf);
-      const scene = getHeroScene();
-      // A picture still downloading: keep the last frame (the master is under the canvas).
-      if (slots.some((index) => index < 0) || (!frozen && !scene)) return;
-      const a = slots[0] ?? 0;
-      const b = slots[slots.length - 1] ?? 0;
-      const textureWidth = v2TextureWidth(pipeline.slots[b]?.width || 1920);
-      const next = v2CanvasSize({ boxWidth: host.clientWidth, dpr: window.devicePixelRatio, textureWidth, scene: inc });
-      if (next.width !== size.width || next.height !== size.height) {
-        size = next;
-        canvas.width = next.width;
-        canvas.height = next.height;
-      }
-      const mix = out && started !== null ? fadeWeight((performance.now() - started) / FADE_MS) : 1;
-      const fx = WEATHER_FX[scene?.weather ?? 'despejado'];
-      const u = waterUniforms({
-        scene: inc,
-        textureWidth,
-        energy: frozen ? 0 : waveEnergy(fx.wind),
-        mist: frozen ? 0 : waterMist(fx.mist),
-        time: frozen ? 0 : elapsed,
-        mix,
-        age: frozen ? RIPPLE_OFF.age : elapsed - ripple.pressed,
-        hit: frozen ? RIPPLE_OFF.hit : ripple.hit,
-        cursor: frozen ? RIPPLE_OFF.cursor : ripple.cursor,
-      });
-      const { at } = pipeline;
-      gl.viewport(0, 0, size.width, size.height);
-      gl.uniform1i(at.tex0, a);
-      gl.uniform1i(at.tex1, b);
-      gl.uniform1f(at.mixw, u.mixw);
-      gl.uniform1f(at.time, u.time);
-      gl.uniform1f(at.energy, u.energy);
-      gl.uniform1f(at.night, out ? sceneNight(out) + (sceneNight(inc) - sceneNight(out)) * mix : u.night);
-      gl.uniform1f(at.mist, u.mist);
-      gl.uniform1f(at.age, u.age);
-      gl.uniform1f(at.lengthScale, u.lengthScale);
-      gl.uniform1f(at.drift, u.drift);
-      gl.uniform1f(at.aspect, u.aspect);
-      gl.uniform1f(at.lowLod, u.lowLod);
-      gl.uniform2f(at.hit, ...u.hit);
-      gl.uniform2f(at.cursor, ...u.cursor);
-      gl.uniform2f(at.amp, ...u.amp);
-      gl.uniform2f(at.rippleAmp, ...u.rippleAmp);
-      gl.uniform4fv(at.zones, u.zones);
-      gl.uniform3f(at.sunGlint, ...u.sunGlint);
-      gl.uniform3f(at.moonPath, ...u.moonPath);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    };
-
-    const stopLoop = (): void => {
-      cancelAnimationFrame(raf);
-      raf = 0;
-    };
-
-    const fallback = (): void => {
-      finished = true;
-      stopLoop();
-      offPointer();
-      if (pipeline) releasePipeline(gl, pipeline);
-      pipeline = null;
-      canvas.remove();
-      setState('fallback');
-    };
-
-    const frame = (now: number): void => {
-      raf = requestAnimationFrame(frame);
-      if (last === 0) {
-        last = now;
+    /** Creates the canvas and its loop; returns what undoes it. */
+    const run = (): (() => void) | undefined => {
+      const host = hostRef.current;
+      if (!host) return;
+      const setState = (state: string): void => {
+        host.dataset.state = state;
+      };
+      const frozen = process.env.NODE_ENV === 'development' && new URLSearchParams(window.location.search).get('agua') === 'quieta';
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false });
+      if (!gl) {
+        setState('unsupported');
         return;
       }
-      const delta = now - last;
-      if (decision === 'measuring') {
-        // Full speed while measuring: the time between frames is what the guard looks at.
-        samples.push(delta);
+      host.appendChild(canvas);
+      setState('loading');
+      const root = host.closest<HTMLElement>('.hero-v2');
+      const hero = host.closest<HTMLElement>('.hero');
+      const waits = new AbortController();
+      let disposed = false;
+      let finished = false;
+      let lost = false;
+      let begun = false;
+      let visible = true;
+      let raf = 0;
+      let last = 0;
+      let elapsed = 0;
+      let decision: GuardDecision = frozen ? 'run' : 'measuring';
+      let pipeline = createPipeline(gl);
+      let size = { width: 0, height: 0 };
+      let ripple: Ripple = { pressed: -RIPPLE_OFF.age, hit: RIPPLE_OFF.hit, cursor: RIPPLE_OFF.cursor };
+      const samples: number[] = [];
+      const loading = new Set<HeroV2Scene>();
+      const imgOf = (scene: HeroV2Scene): HTMLImageElement | null => root?.querySelector<HTMLImageElement>(`.hero-v2-scene[data-scene="${scene}"] .hero-v2-master`) ?? null;
+
+      /** The scenes whose texture is needed now: one, or the outgoing and the incoming while they mix. */
+      const wanted = (): HeroV2Scene[] => {
+        const { outgoing: out, incoming: inc, fadeStart: start } = inputsRef.current;
+        return out ? (start === null ? [out] : [out, inc]) : [inc];
+      };
+      const slotOf = (scene: HeroV2Scene | null): number => pipeline?.slots.findIndex((slot) => slot.scene === scene && slot.image !== null) ?? -1;
+
+      /** Gives every wanted scene a slot (freeing the one no longer wanted) and loads its band. */
+      const fetchWanted = (): void => {
+        if (!pipeline || finished) return;
+        const scenes = wanted();
+        for (const scene of scenes) {
+          if (slotOf(scene) >= 0 || loading.has(scene)) continue;
+          const slot = pipeline.slots.find((s) => !s.scene || !scenes.includes(s.scene));
+          if (!slot) continue;
+          slot.image?.close();
+          Object.assign(slot, { scene, image: null, width: 0 });
+          loading.add(scene);
+          void pictureDone(root, () => imgOf(scene), waits.signal)
+            .then(() => {
+              const img = imgOf(scene);
+              const source = v2TextureSource(img?.currentSrc);
+              if (!img || !source) throw new Error('not a master picture');
+              return loadBand(img, scene, source.width).then((image) => ({ image, width: source.width }));
+            })
+            .then(({ image, width }) => {
+              loading.delete(scene);
+              if (disposed || slot.scene !== scene) {
+                image.close();
+                return;
+              }
+              Object.assign(slot, { image, width });
+              if (pipeline) upload(gl, slot, pipeline.slots.indexOf(slot));
+              if (!begun) {
+                begun = true;
+                start();
+              } else if (raf === 0) drawNow();
+            })
+            .catch(() => {
+              loading.delete(scene);
+              if (!disposed && !finished) fallback();
+            });
+        }
+      };
+
+      const drawNow = (): void => {
+        if (!pipeline || lost || finished) return;
+        const { outgoing: out, incoming: inc, fadeStart: started } = inputsRef.current;
+        const scenes = wanted();
+        const slots = scenes.map(slotOf);
+        const scene = getHeroScene();
+        // A picture still downloading: keep the last frame (the master is under the canvas).
+        if (slots.some((index) => index < 0) || (!frozen && !scene)) return;
+        const a = slots[0] ?? 0;
+        const b = slots[slots.length - 1] ?? 0;
+        const textureWidth = v2TextureWidth(pipeline.slots[b]?.width || 1920);
+        const next = v2CanvasSize({ boxWidth: host.clientWidth, dpr: window.devicePixelRatio, textureWidth, scene: inc });
+        if (next.width !== size.width || next.height !== size.height) {
+          size = next;
+          canvas.width = next.width;
+          canvas.height = next.height;
+        }
+        const mix = out && started !== null ? fadeWeight((performance.now() - started) / FADE_MS) : 1;
+        const fx = WEATHER_FX[scene?.weather ?? 'despejado'];
+        const u = waterUniforms({
+          scene: inc,
+          textureWidth,
+          energy: frozen ? 0 : waveEnergy(fx.wind),
+          mist: frozen ? 0 : waterMist(fx.mist),
+          time: frozen ? 0 : elapsed,
+          mix,
+          age: frozen ? RIPPLE_OFF.age : elapsed - ripple.pressed,
+          hit: frozen ? RIPPLE_OFF.hit : ripple.hit,
+          cursor: frozen ? RIPPLE_OFF.cursor : ripple.cursor,
+        });
+        const { at } = pipeline;
+        gl.viewport(0, 0, size.width, size.height);
+        gl.uniform1i(at.tex0, a);
+        gl.uniform1i(at.tex1, b);
+        gl.uniform1f(at.mixw, u.mixw);
+        gl.uniform1f(at.time, u.time);
+        gl.uniform1f(at.energy, u.energy);
+        gl.uniform1f(at.night, out ? sceneNight(out) + (sceneNight(inc) - sceneNight(out)) * mix : u.night);
+        gl.uniform1f(at.mist, u.mist);
+        gl.uniform1f(at.age, u.age);
+        gl.uniform1f(at.lengthScale, u.lengthScale);
+        gl.uniform1f(at.drift, u.drift);
+        gl.uniform1f(at.aspect, u.aspect);
+        gl.uniform1f(at.lowLod, u.lowLod);
+        gl.uniform2f(at.hit, ...u.hit);
+        gl.uniform2f(at.cursor, ...u.cursor);
+        gl.uniform2f(at.amp, ...u.amp);
+        gl.uniform2f(at.rippleAmp, ...u.rippleAmp);
+        gl.uniform4fv(at.zones, u.zones);
+        gl.uniform3f(at.sunGlint, ...u.sunGlint);
+        gl.uniform3f(at.moonPath, ...u.moonPath);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      };
+
+      const stopLoop = (): void => {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      };
+
+      const fallback = (): void => {
+        finished = true;
+        stopLoop();
+        offPointer();
+        if (pipeline) releasePipeline(gl, pipeline);
+        pipeline = null;
+        canvas.remove();
+        setState('fallback');
+      };
+
+      const frame = (now: number): void => {
+        raf = requestAnimationFrame(frame);
+        if (last === 0) {
+          last = now;
+          return;
+        }
+        const delta = now - last;
+        if (decision === 'measuring') {
+          // Full speed while measuring: the time between frames is what the guard looks at.
+          samples.push(delta);
+          last = now;
+          elapsed += Math.min(delta, 80) / 1000;
+          drawNow();
+          decision = guardDecision(samples);
+          if (decision === 'run') setState('on');
+          if (decision === 'fallback') fallback();
+          return;
+        }
+        if (delta < WATER_LIMITS.targetFrameMs - 3) return;
         last = now;
         elapsed += Math.min(delta, 80) / 1000;
         drawNow();
-        decision = guardDecision(samples);
-        if (decision === 'run') setState('on');
-        if (decision === 'fallback') fallback();
-        return;
-      }
-      if (delta < WATER_LIMITS.targetFrameMs - 3) return;
-      last = now;
-      elapsed += Math.min(delta, 80) / 1000;
-      drawNow();
-    };
+      };
 
-    /** Runs the loop only while there is something to show: a texture ready, on screen, tab visible, not lost and (once measured) not paused. Frozen never loops. */
-    const sync = (): void => {
-      const scene = getHeroScene();
-      const ready = pipeline !== null && wanted().every((s) => slotOf(s) >= 0);
-      const shouldRun = !frozen && !disposed && !finished && !lost && ready && scene !== null && visible && !document.hidden && !(scene.paused && decision === 'run');
-      stopLoop();
-      if (!shouldRun) return;
-      // A fresh measurement after any interruption: the pause would otherwise count as one very slow frame. No frame behind is caught up: the time restarts here.
-      samples.length = 0;
-      if (decision !== 'run') decision = 'measuring';
-      last = 0;
-      raf = requestAnimationFrame(frame);
-    };
-    const start = (): void => {
-      if (frozen) {
-        setState('on');
-        drawNow();
-      } else {
-        setState(decision === 'run' ? 'on' : 'measuring');
-        drawNow();
+      /** Runs the loop only while there is something to show: a texture ready, on screen, tab visible, not lost and (once measured) not paused. Frozen never loops. */
+      const sync = (): void => {
+        const scene = getHeroScene();
+        const ready = pipeline !== null && wanted().every((s) => slotOf(s) >= 0);
+        const shouldRun = !frozen && !disposed && !finished && !lost && ready && scene !== null && visible && !document.hidden && !(scene.paused && decision === 'run');
+        stopLoop();
+        if (!shouldRun) return;
+        // A fresh measurement after any interruption: the pause would otherwise count as one very slow frame. No frame behind is caught up: the time restarts here.
+        samples.length = 0;
+        if (decision !== 'run') decision = 'measuring';
+        last = 0;
+        raf = requestAnimationFrame(frame);
+      };
+      const start = (): void => {
+        if (frozen) {
+          setState('on');
+          drawNow();
+        } else {
+          setState(decision === 'run' ? 'on' : 'measuring');
+          drawNow();
+          sync();
+        }
+      };
+
+      const onChange = (): void => {
+        fetchWanted();
+        if (raf === 0 && decision === 'run') drawNow();
         sync();
+      };
+      changed.current = onChange;
+      const onLost = (event: Event): void => {
+        event.preventDefault();
+        lost = true;
+        stopLoop();
+        if (!finished) setState('lost');
+      };
+      const onRestored = (): void => {
+        lost = false;
+        if (disposed || finished) return;
+        pipeline = createPipeline(gl, pipeline ?? undefined);
+        if (!pipeline) {
+          fallback();
+          return;
+        }
+        start();
+      };
+      canvas.addEventListener('webglcontextlost', onLost);
+      canvas.addEventListener('webglcontextrestored', onRestored);
+      document.addEventListener('visibilitychange', sync);
+
+      // The pointer, read from the `.hero` like production (the listeners only read: taps, links and controls go through). The canvas rect is already the band.
+      const onPointer = (event: PointerEvent): void => {
+        const uv = pointerUv(event.clientX, event.clientY, canvas.getBoundingClientRect());
+        ripple = { ...ripple, cursor: uv, ...(event.type === 'pointerdown' ? { pressed: elapsed, hit: uv } : {}) };
+      };
+      const onPointerLeave = (): void => {
+        ripple = { ...ripple, cursor: RIPPLE_OFF.cursor };
+      };
+      const offPointer = (): void => {
+        hero?.removeEventListener('pointerdown', onPointer);
+        hero?.removeEventListener('pointermove', onPointer);
+        hero?.removeEventListener('pointerleave', onPointerLeave);
+      };
+      if (!frozen) {
+        hero?.addEventListener('pointerdown', onPointer);
+        hero?.addEventListener('pointermove', onPointer);
+        hero?.addEventListener('pointerleave', onPointerLeave);
       }
-    };
+      const intersection = new IntersectionObserver(([entry]) => {
+        visible = entry ? entry.isIntersecting : true;
+        sync();
+      });
+      intersection.observe(host);
+      const resizing = new ResizeObserver(() => {
+        if (raf === 0 && decision === 'run') drawNow();
+      });
+      resizing.observe(host);
+      const unsubscribe = subscribeHeroScene(onChange);
 
-    const onChange = (): void => {
-      fetchWanted();
-      if (raf === 0 && decision === 'run') drawNow();
-      sync();
-    };
-    changed.current = onChange;
-    const onLost = (event: Event): void => {
-      event.preventDefault();
-      lost = true;
-      stopLoop();
-      if (!finished) setState('lost');
-    };
-    const onRestored = (): void => {
-      lost = false;
-      if (disposed || finished) return;
-      pipeline = createPipeline(gl, pipeline ?? undefined);
-      if (!pipeline) {
-        fallback();
-        return;
-      }
-      start();
-    };
-    canvas.addEventListener('webglcontextlost', onLost);
-    canvas.addEventListener('webglcontextrestored', onRestored);
-    document.addEventListener('visibilitychange', sync);
+      if (!pipeline) fallback();
+      else fetchWanted();
 
-    // The pointer, read from the `.hero` like production (the listeners only read: taps, links and controls go through). The canvas rect is already the band.
-    const onPointer = (event: PointerEvent): void => {
-      const uv = pointerUv(event.clientX, event.clientY, canvas.getBoundingClientRect());
-      ripple = { ...ripple, cursor: uv, ...(event.type === 'pointerdown' ? { pressed: elapsed, hit: uv } : {}) };
+      return () => {
+        disposed = true;
+        changed.current = () => {};
+        waits.abort();
+        stopLoop();
+        offPointer();
+        intersection.disconnect();
+        resizing.disconnect();
+        unsubscribe();
+        document.removeEventListener('visibilitychange', sync);
+        canvas.removeEventListener('webglcontextlost', onLost);
+        canvas.removeEventListener('webglcontextrestored', onRestored);
+        if (pipeline) releasePipeline(gl, pipeline);
+        pipeline = null;
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        canvas.remove();
+        delete host.dataset.state;
+      };
     };
-    const onPointerLeave = (): void => {
-      ripple = { ...ripple, cursor: RIPPLE_OFF.cursor };
-    };
-    const offPointer = (): void => {
-      hero?.removeEventListener('pointerdown', onPointer);
-      hero?.removeEventListener('pointermove', onPointer);
-      hero?.removeEventListener('pointerleave', onPointerLeave);
-    };
-    if (!frozen) {
-      hero?.addEventListener('pointerdown', onPointer);
-      hero?.addEventListener('pointermove', onPointer);
-      hero?.addEventListener('pointerleave', onPointerLeave);
-    }
-    const intersection = new IntersectionObserver(([entry]) => {
-      visible = entry ? entry.isIntersecting : true;
-      sync();
-    });
-    intersection.observe(host);
-    const resizing = new ResizeObserver(() => {
-      if (raf === 0 && decision === 'run') drawNow();
-    });
-    resizing.observe(host);
-    const unsubscribe = subscribeHeroScene(onChange);
-
-    if (!pipeline) fallback();
-    else fetchWanted();
-
+    // The context is made one task after the mount, so the mount-unmount-mount of React's development Strict Mode never makes (and loses) a first one: one WebGL context per page (C2).
+    let teardown: (() => void) | undefined;
+    const timer = window.setTimeout(() => {
+      teardown = run();
+    }, 0);
     return () => {
-      disposed = true;
-      changed.current = () => {};
-      waits.abort();
-      stopLoop();
-      offPointer();
-      intersection.disconnect();
-      resizing.disconnect();
-      unsubscribe();
-      document.removeEventListener('visibilitychange', sync);
-      canvas.removeEventListener('webglcontextlost', onLost);
-      canvas.removeEventListener('webglcontextrestored', onRestored);
-      if (pipeline) releasePipeline(gl, pipeline);
-      pipeline = null;
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-      canvas.remove();
-      delete host.dataset.state;
+      window.clearTimeout(timer);
+      teardown?.();
     };
   }, []);
 
