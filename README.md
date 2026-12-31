@@ -93,7 +93,10 @@ e2e/            Playwright specs
 
 - The plan lives in the [`portafolio-recursos`](https://github.com/elsoprime/portafolio-recursos) repository
   (`odd/tasks/`); this repository keeps no copy of it.
-- One branch per stage, cut from an up-to-date `main`; the agent pushes and opens the PR, the owner reviews and merges
-  before the next stage starts.
+- One branch per stage, cut from an up-to-date `main`; the agent pushes and opens the PR, the owner reviews it and enables auto-merge
+  (web «Enable auto-merge» or `gh pr merge <n> --auto --merge`) before the next stage starts.
+- `main` is protected and requires the single aggregate check `verificar` (CI: typecheck, lint and unit tests; documentation-only
+  changes, `docs/**` and `*.md`, skip them). When it passes, GitHub merges the PR and deletes the branch, and Vercel deploys `main`.
+  The e2e suites still run locally until a later phase adds them to CI.
 
 Coding rules for contributors and agents: [AGENTS.md](AGENTS.md).
