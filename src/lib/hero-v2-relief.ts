@@ -315,6 +315,87 @@ export const HERO_V2_RELIEF: Readonly<Record<HeroV2Scene, HeroV2Registration>> =
   },
 };
 
+/**
+ * Where the piles of the four main palafitos meet the water (Cielo Vivo V2, PR 02c, L3 (c)), master pixels, per scene: the deck (tarima), the railings and the piles above this
+ * line must stay exactly as the master, so the water of the V2 canvas starts here under the houses (outside them it starts at the horizon).
+ *
+ * MEASURED on the same six lab masters (read only). The six paintings share one layout of piles and stairs (checked on overlays of the day, dusk and night ones): every pile stands
+ * at the same columns in all of them. Method (local script, not versioned): the algae at the foot of each pile are the one mark that survives the reflection under it (the wood, the
+ * stairs' feet and the reflections share colours), found per column as the lowest row, between y 1790 and 1935, with at least 5 algae pixels in the 9 rows ending there (hue 48-115 deg
+ * by day, 30-75 at dusk, 60-150 at night; saturation and green-over-blue thresholds per light; image blurred 1.2 px). Columns are grouped into piles (gaps of up to 10 columns, at
+ * least 14 columns) and a pile's row is the median of its columns. A pile the algae of one light missed (the dusk and night ones lose up to three) takes the row measured on another
+ * master. Between piles the line is interpolated, then smoothed (mean of 7 samples every 10 px) and simplified to 1 px. Result: 1861-1919, the lowest being the foot of the stairs
+ * (x ~3420-3540, 1905-1919). The deck's underside ends by y ~1745 and the reflection starts right under the algae. Behind the front piles the far, darker ones touch the water a few
+ * px higher (~1850): there the line keeps the front piles' row, so a thin strip of far water stays still. Span: the deck, x 1690 to 3870 (the houses' boxes of HERO_V2_ASSETS run
+ * 1700-3870, the deck starts at 1697), with a 10 px ramp to the horizon on each side.
+ */
+export const PILE_SPAN = { x0: 1690, x1: 3870 } as const;
+
+export const PILE_WATERLINE: Readonly<Record<HeroV2Scene, readonly Vertex[]>> = {
+  'dia-parcial': [
+    [1680, 1685], [1690, 1879], [1750, 1879], [1820, 1866], [1850, 1874], [1880, 1885], [1890, 1886], [1950, 1884],
+    [2040, 1889], [2090, 1889], [2160, 1894], [2250, 1896], [2310, 1896], [2430, 1889], [2470, 1889], [2650, 1903],
+    [2710, 1902], [2890, 1893], [2950, 1893], [3030, 1890], [3140, 1891], [3260, 1903], [3290, 1903], [3310, 1901],
+    [3360, 1890], [3370, 1890], [3380, 1892], [3440, 1917], [3450, 1918], [3530, 1912], [3560, 1906], [3600, 1892],
+    [3640, 1885], [3710, 1885], [3810, 1889], [3870, 1889], [3880, 1685],
+  ],
+  'dia-cubierto': [
+    [1680, 1685], [1690, 1879], [1750, 1879], [1820, 1866], [1850, 1874], [1880, 1885], [1890, 1886], [1950, 1884],
+    [2040, 1889], [2090, 1889], [2160, 1894], [2260, 1896], [2310, 1896], [2430, 1889], [2470, 1889], [2650, 1903],
+    [2710, 1902], [2890, 1893], [2950, 1893], [3030, 1890], [3150, 1891], [3260, 1902], [3290, 1902], [3310, 1900],
+    [3360, 1890], [3370, 1890], [3380, 1892], [3440, 1917], [3450, 1918], [3530, 1912], [3550, 1908], [3600, 1892],
+    [3640, 1885], [3710, 1885], [3810, 1889], [3870, 1889], [3880, 1685],
+  ],
+  'atardecer-parcial': [
+    [1680, 1685], [1690, 1879], [1760, 1878], [1800, 1868], [1820, 1865], [1830, 1866], [1870, 1881], [1890, 1886],
+    [1950, 1882], [2070, 1891], [2200, 1889], [2240, 1891], [2310, 1898], [2540, 1897], [2630, 1901], [2680, 1901],
+    [2710, 1899], [2860, 1881], [2880, 1880], [2950, 1895], [3060, 1894], [3130, 1901], [3290, 1899], [3350, 1893],
+    [3400, 1891], [3420, 1893], [3440, 1897], [3480, 1909], [3510, 1913], [3540, 1912], [3620, 1895], [3650, 1892],
+    [3710, 1892], [3810, 1886], [3870, 1886], [3880, 1685],
+  ],
+  'atardecer-cubierto': [
+    [1680, 1685], [1690, 1874], [1750, 1874], [1800, 1865], [1820, 1864], [1830, 1865], [1870, 1881], [1890, 1886],
+    [1950, 1882], [2070, 1891], [2210, 1889], [2310, 1895], [2400, 1897], [2510, 1897], [2620, 1900], [2700, 1899],
+    [2870, 1881], [2890, 1882], [2950, 1895], [3060, 1893], [3130, 1901], [3290, 1900], [3350, 1894], [3400, 1892],
+    [3420, 1894], [3480, 1909], [3510, 1913], [3540, 1912], [3620, 1896], [3650, 1893], [3710, 1893], [3810, 1887],
+    [3870, 1887], [3880, 1685],
+  ],
+  'noche-parcial': [
+    [1680, 1685], [1690, 1879], [1740, 1879], [1760, 1877], [1810, 1866], [1820, 1866], [1840, 1871], [1870, 1884],
+    [1900, 1890], [2080, 1887], [2150, 1891], [2210, 1892], [2290, 1888], [2520, 1887], [2650, 1898], [2930, 1891],
+    [3030, 1884], [3150, 1886], [3270, 1894], [3310, 1893], [3370, 1888], [3390, 1892], [3440, 1909], [3450, 1911],
+    [3500, 1914], [3530, 1912], [3550, 1908], [3620, 1885], [3650, 1881], [3690, 1881], [3790, 1888], [3870, 1889],
+    [3880, 1685],
+  ],
+  'noche-cubierto': [
+    [1680, 1685], [1690, 1879], [1740, 1879], [1760, 1877], [1810, 1866], [1820, 1866], [1840, 1871], [1870, 1884],
+    [1900, 1890], [2080, 1887], [2150, 1891], [2210, 1892], [2290, 1888], [2520, 1887], [2650, 1899], [2730, 1897],
+    [2890, 1889], [2940, 1889], [3020, 1884], [3070, 1884], [3270, 1895], [3300, 1894], [3370, 1888], [3390, 1892],
+    [3440, 1909], [3450, 1911], [3500, 1914], [3530, 1912], [3550, 1908], [3620, 1885], [3650, 1881], [3690, 1881],
+    [3790, 1888], [3870, 1889], [3880, 1685],
+  ],
+};
+
+/** The row where the water starts at column `x`: the waterline of the piles under the houses (linear between vertices), the scene's horizon everywhere else. */
+export function pileWaterline(scene: HeroV2Scene, x: number): number {
+  const line = PILE_WATERLINE[scene];
+  const first = line[0];
+  const last = line[line.length - 1];
+  if (!first || !last) throw new Error('empty waterline');
+  if (x <= first[0]) return first[1];
+  if (x >= last[0]) return last[1];
+  let low = 0;
+  let high = line.length - 1;
+  while (high - low > 1) {
+    const mid = (low + high) >> 1;
+    if ((line[mid]?.[0] ?? 0) <= x) low = mid;
+    else high = mid;
+  }
+  const a = line[low] ?? first;
+  const b = line[high] ?? last;
+  return a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]);
+}
+
 /** The relief's row at column `x` (linear between vertices, clamped to the master's columns). */
 export function reliefAt(scene: HeroV2Scene, x: number): number {
   const polyline = HERO_V2_RELIEF[scene].polyline;

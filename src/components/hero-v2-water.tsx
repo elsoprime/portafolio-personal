@@ -10,7 +10,7 @@ import { WATER_LIMITS, guardDecision, pointerUv, waterMist, waveEnergy, type Gua
 
 /** The crossfade of hero-v2.tsx (the stylesheet runs the same second). */
 const FADE_MS = 1000;
-const UNIFORMS = ['tex0', 'tex1', 'mixw', 'time', 'energy', 'night', 'mist', 'age', 'lengthScale', 'drift', 'aspect', 'lowLod', 'hit', 'cursor', 'amp', 'rippleAmp', 'zones', 'sunGlint', 'moonPath'] as const;
+const UNIFORMS = ['tex0', 'tex1', 'mixw', 'time', 'energy', 'night', 'mist', 'age', 'lengthScale', 'drift', 'aspect', 'texLod', 'rampUv', 'waterline', 'hit', 'cursor', 'amp', 'rippleAmp', 'zones', 'sunGlint', 'moonPath'] as const;
 type Uniform = (typeof UNIFORMS)[number];
 
 type Slot = { scene: HeroV2Scene | null; texture: WebGLTexture; image: ImageBitmap | null; width: number };
@@ -226,6 +226,7 @@ function Water({ outgoing, incoming, fadeStart }: Inputs) {
         const u = waterUniforms({
           scene: inc,
           textureWidth,
+          canvasWidth: next.width,
           energy: frozen ? 0 : waveEnergy(fx.wind),
           mist: frozen ? 0 : waterMist(fx.mist),
           time: frozen ? 0 : elapsed,
@@ -247,7 +248,9 @@ function Water({ outgoing, incoming, fadeStart }: Inputs) {
         gl.uniform1f(at.lengthScale, u.lengthScale);
         gl.uniform1f(at.drift, u.drift);
         gl.uniform1f(at.aspect, u.aspect);
-        gl.uniform1f(at.lowLod, u.lowLod);
+        gl.uniform1f(at.texLod, u.texLod);
+        gl.uniform1f(at.rampUv, u.rampUv);
+        gl.uniform4fv(at.waterline, u.waterline);
         gl.uniform2f(at.hit, ...u.hit);
         gl.uniform2f(at.cursor, ...u.cursor);
         gl.uniform2f(at.amp, ...u.amp);

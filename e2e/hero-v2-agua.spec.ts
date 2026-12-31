@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { HERO_V2_ASSETS, HERO_V2_SCENE_ASSETS } from '../src/lib/hero-v2-assets';
+import { PILE_SPAN, pileWaterline } from '../src/lib/hero-v2-relief';
 import { waterGeometry } from '../src/lib/hero-v2-water';
 import { hud } from './hero-helpers';
 
@@ -132,6 +133,8 @@ test.describe('hero v2 water', () => {
     await frozen(page);
     await on(page);
     expect(await isStill(page, 600)).toBe(true);
+    // The HUD (frosted glass over the band, and the sun's glow that pulses) is not part of the comparison: it would differ between the two screenshots whatever the water does.
+    await page.addStyleTag({ content: '#hero .hud, #hero .hero-fade, #hero .hero-scrim { visibility: hidden !important; }' });
     const band = await water(page).boundingBox();
     expect(band).not.toBeNull();
     const clip = { x: Math.round(band?.x ?? 0), y: Math.ceil(band?.y ?? 0), width: Math.round(band?.width ?? 0), height: Math.floor((band?.height ?? 0) - 1) };
@@ -165,6 +168,44 @@ test.describe('hero v2 water', () => {
     );
     expect(result.top).toBeLessThanOrEqual(2);
     expect(result.psnr).toBeGreaterThanOrEqual(40);
+  });
+
+  test('C8 (L3 c): above the waterline of the piles the canvas is the master while the water moves, and the water below it moves', async ({ page }) => {
+    await instrument(page);
+    await live(page);
+    await on(page);
+    const band = await water(page).boundingBox();
+    expect(band).not.toBeNull();
+    const scale = (band?.width ?? 0) / HERO_V2_ASSETS.width;
+    const g = waterGeometry('dia-parcial');
+    let lowest = Infinity;
+    let highest = 0;
+    for (let x = PILE_SPAN.x0; x <= PILE_SPAN.x1; x += 10) {
+      lowest = Math.min(lowest, pileWaterline('dia-parcial', x));
+      highest = Math.max(highest, pileWaterline('dia-parcial', x));
+    }
+    // The deck, the railings and the piles: from the horizon row down to the highest waterline of the piles (minus 3 px). The water under every pile: from the lowest waterline plus the ramp (and the wave swing) down 120 px.
+    const left = Math.round((band?.x ?? 0) + PILE_SPAN.x0 * scale);
+    const width = Math.round((PILE_SPAN.x1 - PILE_SPAN.x0) * scale);
+    const above = { x: left, y: Math.ceil(band?.y ?? 0), width, height: Math.floor((lowest - g.top) * scale) - 3 };
+    const below = { x: left, y: Math.ceil((band?.y ?? 0) + (highest + 40 - g.top) * scale), width, height: 120 };
+    // Only the canvas is shown, so nothing else of the page is in the pixels.
+    await page.addStyleTag({ content: '#hero * { visibility: hidden !important; } #hero .hero-v2-water, #hero .hero-v2-water > canvas { visibility: visible !important; }' });
+    const first = { above: await page.screenshot({ clip: above }), below: await page.screenshot({ clip: below }) };
+    const before = await draws(page);
+    await expect.poll(async () => (await draws(page)) - before, { timeout: 20_000 }).toBeGreaterThan(20);
+    const second = { above: await page.screenshot({ clip: above }), below: await page.screenshot({ clip: below }) };
+    expect(above.height).toBeGreaterThan(40);
+    // moving: the deck, railings and piles do not change at all between two moments of the loop, and the water under them does
+    expect(first.above.equals(second.above), 'above the waterline: identical between two frames').toBe(true);
+    expect(first.below.equals(second.below), 'below the waterline: the water moves').toBe(false);
+    // and the moving canvas is the frozen one (time 0, energy 0: the master, C3 / C8) on those rows, pixel for pixel
+    await frozen(page);
+    await on(page);
+    await page.addStyleTag({ content: '#hero * { visibility: hidden !important; } #hero .hero-v2-water, #hero .hero-v2-water > canvas { visibility: visible !important; }' });
+    expect(await isStill(page, 600)).toBe(true);
+    const still = await page.screenshot({ clip: above });
+    expect(first.above.equals(still), 'above the waterline: the moving canvas equals the frozen one').toBe(true);
   });
 
   test('C4: no new request and at most two textures while the scene changes', async ({ page }) => {

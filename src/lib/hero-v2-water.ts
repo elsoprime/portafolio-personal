@@ -1,6 +1,5 @@
 import { HERO_V2_ASSETS, HERO_V2_SCENES, type HeroV2Scene } from '@/lib/hero-v2-assets';
-import { reflectionZones, waterBand } from '@/lib/hero-v2-relief';
-import { WATER_LIMITS } from '@/lib/hero-water';
+import { PILE_SPAN, pileWaterline, reflectionZones, waterBand } from '@/lib/hero-v2-relief';
 
 /**
  * Pure parts of the V2 water (Cielo Vivo V2, PR 02c): the WebGL2 shaders, the canvas and texture geometry and the uniform values. The component that owns
@@ -13,6 +12,10 @@ import { WATER_LIMITS } from '@/lib/hero-water';
  *
  * Frozen state (time 0, energy 0, mist 0, ripples aged out): every term that moves or tints is multiplied by the displacement or by `energy`, and the
  * sample is the raw texture, so the band is the master (C3, C8).
+ *
+ * L3 (owner feedback): (a) sharpness: the master is sampled at its own resolution, bilinear at level 0 (no blur: the old low-pass is gone; a mip level only when the canvas is narrower than the texture), on a canvas at the device resolution
+ * up to the widest file; (b) the waves are production's (same amplitude as its .006 / .003 of the picture, scaled), plus a fine octave; (c) under the four main palafitos the water
+ * starts at the waterline of the piles (`pileWaterline`): above it the canvas is the master, bit for bit, moving or not, with a short soft ramp below it.
  */
 
 const { width: MASTER_W, height: MASTER_H } = HERO_V2_ASSETS;
@@ -24,12 +27,21 @@ export function waterGeometry(scene: HeroV2Scene): { top: number; height: number
   return { top, height, topShare: top / MASTER_H, heightShare: height / MASTER_H, aspect: MASTER_W / height };
 }
 
-/** Canvas size (device pixels) for a band box `boxWidth` CSS px wide: DPR capped at 1.4, no wider than the texture it samples nor than 3072 (WATER_LIMITS). */
+/** The widest band the V2 water draws or samples: the widest file of the scene (production's 3072 was its 1921 px picture's headroom). `WATER_GUARD` still decides whether it runs. */
+export const V2_BAND_MAX_WIDTH = Math.max(...HERO_V2_ASSETS.widths);
+
+/** Canvas size (device pixels) for a band box `boxWidth` CSS px wide: the device resolution like production's wide screens (no pixel-ratio cap), no wider than the texture it samples. */
 export function v2CanvasSize({ boxWidth, dpr, textureWidth, scene }: { boxWidth: number; dpr: number; textureWidth: number; scene: HeroV2Scene }): { width: number; height: number } {
-  const ratio = Math.min(Number.isFinite(dpr) && dpr > 0 ? dpr : 1, WATER_LIMITS.dprCap);
-  const width = Math.max(2, Math.min(textureWidth, WATER_LIMITS.bandMaxWidth, Math.round(boxWidth * ratio)));
+  const ratio = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
+  const width = Math.max(2, Math.min(textureWidth, V2_BAND_MAX_WIDTH, Math.round(boxWidth * ratio)));
   return { width, height: Math.max(2, Math.round((width * waterGeometry(scene).height) / MASTER_W)) };
 }
+
+/**
+ * The mip level of the master's samples: 0 (bilinear at the file's own resolution, no blur) whenever the canvas is at least as wide as the texture, and the plain minification
+ * (log2 of the ratio, what a downscale of the picture itself does) when the canvas is narrower, so the water still equals the picture under it (C8) and does not alias.
+ */
+export const minifyLod = (textureWidth: number, canvasWidth: number): number => Math.max(0, Math.log2(textureWidth / Math.max(1, canvasWidth)));
 
 /** The rows of a file `fileWidth` px wide (a srcset width of the scene's WebP) that the water samples: from the horizon down. Height rounds like scripts/hero-v2-assets.mjs. */
 export function v2TextureCrop(fileWidth: number, scene: HeroV2Scene): { x: number; y: number; width: number; height: number } {
@@ -38,8 +50,8 @@ export function v2TextureCrop(fileWidth: number, scene: HeroV2Scene): { x: numbe
   return { x: 0, y, width: fileWidth, height: height - y };
 }
 
-/** Width the texture is resized to: the file's own, up to the band cap. */
-export const v2TextureWidth = (fileWidth: number): number => Math.min(fileWidth, WATER_LIMITS.bandMaxWidth);
+/** Width the texture is resized to: the file's own (never resampled for the srcset widths). */
+export const v2TextureWidth = (fileWidth: number): number => Math.min(fileWidth, V2_BAND_MAX_WIDTH);
 
 const MASTER_FILE = /\/hero\/v2\/([a-z]+-[a-z]+)-(\d+)\.[0-9a-f]{8}\.webp(?:[?#]|$)/;
 
@@ -76,21 +88,29 @@ export function fresnel(v: number): number {
 }
 
 /**
- * The waves. Displacement in master px (production's .006 / .003 of a 1921 picture, x2.5), growing with the wind's energy; the wavelength (PROVISIONAL)
- * and the drift speed grow a little with it too. `cell` is the base wavelength across the band in master px. `reflectGain`: how much the vertical
- * displacement stretches inside a reflection zone from its waterline to its bottom edge. `lowpassDivisor`: the water is low-passed at wavelength / divisor
- * before it is displaced, so the displacement does not amplify the fine "cells" Upscayl left in the water.
+ * The waves: production's model (hero-water.ts: two value-noise octaves, `wave` and `crest`, drifting along x and y, the picture displaced by .006 / .003 of its width and
+ * .003 / .0015 of its height, rows compressed toward the horizon by log(1 + 5y)) scaled by 2.5 to the V2 masters: ampX = .006 * 1921 * 2.5 = 28.8 master px, ampY = .003 * 819 * 2.5 = 6.2;
+ * the crest is half the wave in both. One finer octave (`fine`) goes on top. The energy of the wind multiplies the amplitude; the wavelength (PROVISIONAL, by eye) and the drift grow a
+ * little with it. `cell` is the base wavelength across the band in master px (production's 27 cells over 1921 px = 71 px, x2.5). `reflectGain`: how much the vertical displacement
+ * stretches inside a reflection zone from its waterline to its bottom edge. `rampPx`: the soft transition below the piles' waterline, where the water fades in from the still master.
  */
-export const WAVES = { cell: 190, perspectiveK: 5, perspectiveG: 74, ampX: 9, ampY: 4.5, reflectGain: 1.6, lowpassDivisor: 16, topFade: 0.05 } as const;
+export const WAVES = { cell: 190, perspectiveK: 5, perspectiveG: 74, ampX: 28.8, ampY: 6.2, crest: 0.5, fine: 0.3, reflectGain: 1.6, topFade: 0.05, rampPx: 16 } as const;
 export const RIPPLE = { ampX: 19, ampY: 18, ringK: 68, ringSpeed: 0.4, ringWidth: 10, wakeK: 56, wakeFalloff: 7.7 } as const;
 export function waveParams(energy: number): { ampPx: [number, number]; lengthScale: number; drift: number } {
   const e = Math.max(0, energy);
   return { ampPx: [WAVES.ampX * e, WAVES.ampY * e], lengthScale: 0.8 + 0.2 * e, drift: 0.68 * (0.6 + 0.4 * e) };
 }
 
-/** Level of the mip chain used as the low-pass: a box of about wavelength / divisor texels. */
-export function lowpassLod(textureWidth: number, lengthScale: number): number {
-  return Math.max(0, Math.log2((WAVES.cell * lengthScale * textureWidth) / MASTER_W / WAVES.lowpassDivisor));
+/** The grid of the waterline uniform: master columns `x0` + i * `step`, covering the deck and its ramps (PILE_SPAN +- 10) in `vec4`s. */
+export const WATERLINE_GRID = { x0: PILE_SPAN.x0 - 10, step: 10, count: 224 } as const;
+
+/** Where the water starts, per grid column, in band uv (0 at the horizon row): the piles' waterline under the houses, 0 (the horizon) outside them. */
+export function waterlineUniform(scene: HeroV2Scene): number[] {
+  const { top, height } = waterGeometry(scene);
+  return Array.from({ length: WATERLINE_GRID.count }, (_, i) => {
+    const x = WATERLINE_GRID.x0 + i * WATERLINE_GRID.step;
+    return x > PILE_SPAN.x1 + 10 ? 0 : (pileWaterline(scene, x) - top) / height;
+  });
 }
 
 /** The reflection zones as the shader's `zones[]` (x0, y0, x1, y1 in band uv: x over the master width, y from the horizon over the band height), clipped to the band. */
@@ -104,7 +124,9 @@ export function zoneUniform(scene: HeroV2Scene): number[] {
 
 export type WaterInput = {
   scene: HeroV2Scene;
+  /** Width of the texture and of the canvas, device pixels (`minifyLod`). */
   textureWidth: number;
+  canvasWidth: number;
   /** 0 frozen; `waveEnergy(wind)` live. */
   energy: number;
   /** `waterMist(...)` live, 0 frozen. */
@@ -137,7 +159,9 @@ export function waterUniforms(input: WaterInput) {
     lengthScale: waves.lengthScale,
     drift: waves.drift,
     aspect: geometry.aspect,
-    lowLod: lowpassLod(input.textureWidth, waves.lengthScale),
+    texLod: minifyLod(input.textureWidth, input.canvasWidth),
+    rampUv: WAVES.rampPx / geometry.height,
+    waterline: waterlineUniform(input.scene),
     zones: zoneUniform(input.scene),
     sunGlint: [0, 0, 0] as const,
     moonPath: [0, 0, 0] as const,
@@ -164,9 +188,11 @@ export const V2_WATER_FRAGMENT = `#version 300 es
 precision highp float;
 // tex0 is the outgoing scene, tex1 the incoming one (the same one when there is no change); both hold only the band rows (v2TextureCrop).
 uniform sampler2D tex0, tex1;
-uniform float mixw, time, energy, night, mist, age, lengthScale, drift, aspect, lowLod;
+uniform float mixw, time, energy, night, mist, age, lengthScale, drift, aspect, rampUv, texLod;
 uniform vec2 hit, cursor, amp, rippleAmp;
 uniform vec4 zones[${ZONES}];
+// Where the water starts, per column of the grid (WATERLINE_GRID), in band uv: the piles' waterline under the houses, 0 (the horizon) elsewhere. Packed four to a vec4.
+uniform vec4 waterline[${WATERLINE_GRID.count / 4}];
 // Reserved for 02d (x, brightness, width in band uv): the sun's glint and the moon's path. 0 in this PR, so they never enter.
 uniform vec3 sunGlint, moonPath;
 in vec2 uv;
@@ -189,15 +215,24 @@ float fresnel(float v){
  float c=mix(${glf(FRESNEL.cosFar)},1.,clamp(v,0.,1.));
  return ${glf(FRESNEL.f0)}+(1.-${glf(FRESNEL.f0)})*pow(1.-c,5.);
 }
-vec3 scene(vec2 p,float lod){
- vec3 a=lod>0.?textureLod(tex0,p,lod).rgb:texture(tex0,p).rgb;
- vec3 b=lod>0.?textureLod(tex1,p,lod).rgb:texture(tex1,p).rgb;
- return mix(a,b,mixw);
+// The master at its own resolution: bilinear at level texLod, which is 0 (no mip, no blur) unless the canvas is narrower than the texture (minifyLod). The textures keep their mips for that and for the blurred horizon below.
+vec3 scene(vec2 p){
+ if(mixw<=0.)return textureLod(tex0,p,texLod).rgb;
+ if(mixw>=1.)return textureLod(tex1,p,texLod).rgb;
+ return mix(textureLod(tex0,p,texLod).rgb,textureLod(tex1,p,texLod).rgb,mixw);
+}
+// Row where the water starts at column x (band uv), linear between the grid's columns; the grid is 0 beyond the deck.
+float startAt(float x){
+ float f=clamp((x*${glf(MASTER_W)}-${glf(WATERLINE_GRID.x0)})/${glf(WATERLINE_GRID.step)},0.,${glf(WATERLINE_GRID.count - 1.001)});
+ int i=int(f);
+ return mix(waterline[i>>2][i&3],waterline[(i+1)>>2][(i+1)&3],f-float(i));
 }
 void main(){
  float v=uv.y;
- // 0 on the top row, so the canvas meets the master above it without a seam.
- float d=smoothstep(0.,${glf(WAVES.topFade)},v);
+ // 0 above where the water starts, so the canvas meets the master above it without a seam: on the top row outside the houses, and under the houses at the piles' waterline, where the
+ // deck, the railings and the piles stay exactly as painted and the water fades in over a short ramp.
+ float top=startAt(uv.x);
+ float d=smoothstep(top,top+(top>0.?rampUv:${glf(WAVES.topFade)}),v);
  float F=fresnel(v);
  float calm=1.-${glf(FRESNEL.calm)}*F;
  float t=time*drift;
@@ -206,7 +241,7 @@ void main(){
  float wave=noise(q+vec2(t,-t*2.))-.5;
  float crest=noise(q*vec2(2.3,1.7)-vec2(t,t*2.6))-.5;
  float fine=noise(q*vec2(4.7,3.1)+vec2(-t*1.3,t*3.1))-.5;
- float w=wave+.55*crest+.3*fine;
+ float w=wave+${glf(WAVES.crest)}*crest+${glf(WAVES.fine)}*fine;
  // Reflections move inside their zones: the vertical swing stretches with the distance to the zone's waterline.
  float stretch=1.;
  for(int i=0;i<${ZONES};i++){
@@ -224,10 +259,7 @@ void main(){
  float mouse=length((uv-cursor)*vec2(aspect,1.));
  float wake=sin(mouse*${glf(RIPPLE.wakeK)}-time*5.)*exp(-mouse*${glf(RIPPLE.wakeFalloff)});
  vec2 disp=d*calm*amp*w*vec2(1.+.5*(stretch-1.),stretch)+d*rippleAmp*(ring+wake*.4);
- // Low-pass the water before it is displaced (scale tied to the wavelength, lowLod), blended in with the displacement so no displacement is the raw master.
- float moving=length(disp*vec2(${glf(MASTER_W)},${glf(waterGeometry('dia-parcial').height)}));
- vec2 s=uv+disp;
- vec3 col=mix(scene(s,0.),scene(s,lowLod),smoothstep(0.,2.,moving));
+ vec3 col=scene(uv+disp);
  // The horizon of each scene: its own top rows of the band, blurred along x (a high level of the mip chain), colour the mist and the sky in the far water.
  vec2 hp=vec2(uv.x,.004);
  vec3 horizon=mix(textureLod(tex0,hp,5.).rgb,textureLod(tex1,hp,5.).rgb,mixw);
@@ -249,7 +281,7 @@ void main(){
   float g=cloud(b*vec2(.7,1.8)+vec2(time*.071,2.));
   float veil=exp(-pow(abs(v-.05)*14.,2.))*smoothstep(.24,.73,f);
   veil+=.47*exp(-pow(abs(v-.17)*24.,2.))*smoothstep(.34,.79,g);
-  veil*=smoothstep(0.,.02,v);
+  veil*=smoothstep(top,top+(top>0.?rampUv:.02),v);
   col=mix(col,min(vec3(1.),horizon*1.08+.04),min(.86,veil*mist));
  }
  pixel=vec4(col,1.);
