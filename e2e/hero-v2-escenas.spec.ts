@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { HERO_V2_ASSETS, HERO_V2_SCENE_ASSETS, type HeroV2Scene } from '../src/lib/hero-v2-assets';
 import { hud } from './hero-helpers';
+/** Scene and sky files under /hero/v2/; the PR 03 railings (/hero/v2/barandas/) are not scene files and have their own budget (hero-v2-barandas C10). */
+const SCENE_FILE = /^\/hero\/v2\/(?!barandas\/)/;
 
 // Cielo Vivo V2, PR 02 (odd/tasks/cielo-vivo-v2-pr02-paisajes.md, C7 and C9): the new desktop hero picks one of six scenes by phase x coverage, moved by
 // `?hora=` and `?clima=`, requests only the active scene's files, crossfades for a second between only the outgoing and the incoming scene, and keeps the PR 01 framing.
@@ -53,7 +55,7 @@ test.describe('hero v2 scenes on desktop', () => {
       test.skip(!derived(scene), `${scene} is not derived yet: run node scripts/hero-v2-assets.mjs ${scene} and this test runs`);
       const requested: string[] = [];
       page.on('request', (request) => {
-        if (new URL(request.url()).pathname.startsWith('/hero/v2/')) requested.push(request.url());
+        if (SCENE_FILE.test(new URL(request.url()).pathname)) requested.push(request.url());
       });
       await openScene(page, [1920, 1080], hora, clima, scene);
       await expect.poll(() => page.locator('.hero-v2-sky').evaluate((img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0)).toBe(true);
@@ -69,7 +71,7 @@ test.describe('hero v2 scenes on desktop', () => {
   test('a change of scene fades between only the outgoing and the incoming scene: two scenes at most, the outgoing leaves, and nothing else is requested (D2, C7)', async ({ page }) => {
     const requested: string[] = [];
     page.on('request', (request) => {
-      if (new URL(request.url()).pathname.startsWith('/hero/v2/')) requested.push(request.url());
+      if (SCENE_FILE.test(new URL(request.url()).pathname)) requested.push(request.url());
     });
     await openScene(page, [1920, 1080], 'dia', 'despejado', 'dia-parcial');
     // Watch the DOM from before the change: the most scenes at once, how long two coexisted, and the animation of the incoming one.
