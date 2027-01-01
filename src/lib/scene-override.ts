@@ -13,6 +13,7 @@ const BIRD_KEYS = ['gaviota', 'yeco', 'posarse', 'imperial', 'zarapitos'] as con
  * `?hud=abierto` starts the arc clock open and never folds it (the e2e specs use it; `plegado` starts it folded, as in production), and the
  * `?hero=v2` picks the new desktop hero (Cielo Vivo V2, hero-v2.tsx; phones keep the current one), and the
  * clock reads the moon phase `?luna` forces on the moon layer (`parseMoonPhase`). Parsed with Zod; production builds ignore it.
+ * `?alturaluna=<-90..90>` sets the moon's altitude for the V2 night layer (PR 05, D3; it moves only the value the night layer reads, not the drawn moon).
  * `?viento=<km/h>&racha=<km/h>&direccion=<0..360>&nubes=<0..100>&electrica=1` set a synthetic atmosphere (PR 04) to test the V2 hero without waiting for the real weather.
  */
 
@@ -37,6 +38,7 @@ const OverrideSchema = z.object({
   avesk: z.enum(BIRD_KEYS).optional().catch(undefined),
   hud: normalized.pipe(z.enum(['abierto', 'plegado'])).optional().catch(undefined),
   hero: normalized.pipe(z.literal('v2')).optional().catch(undefined),
+  alturaluna: z.string().trim().regex(/^-?\d+(\.\d+)?$/).transform(Number).pipe(z.number().min(-90).max(90)).optional().catch(undefined),
   viento: bounded(300),
   racha: bounded(300),
   direccion: bounded(360),
@@ -51,6 +53,8 @@ export type SceneOverride = {
   hud?: 'abierto' | 'plegado';
   hero?: 'v2';
   moon?: number;
+  /** `?alturaluna`: the moon's altitude in degrees for the V2 night layer (PR 05, D3). */
+  moonAltitude?: number;
   /** `?minuto`: minutes to shift the V2 sky's instant from the one `hora` (or the real clock) gives. */
   minute?: number;
   /** `?viento ?racha ?direccion ?nubes ?electrica`: a synthetic atmosphere for the V2 hero (PR 04, D3). */
@@ -78,5 +82,6 @@ export function parseSceneOverride(search: string, isDevelopment: boolean): Scen
   if (Object.keys(atmosphere).length > 0) override.atmosphere = atmosphere;
   const moon = parseMoonPhase(search, true);
   if (moon !== undefined) override.moon = moon;
+  if (parsed.data.alturaluna !== undefined) override.moonAltitude = parsed.data.alturaluna;
   return override;
 }

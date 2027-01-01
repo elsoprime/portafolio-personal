@@ -85,3 +85,21 @@ describe('?viento ?racha ?direccion ?nubes ?electrica (development only)', () =>
     expect(parseSceneOverride('?viento=55&racha=80&electrica=1', false)).toEqual({});
   });
 });
+
+describe('?alturaluna (development only, PR 05)', () => {
+  it('sets the moon altitude for the night layer, in degrees, below the horizon too', () => {
+    expect(parseSceneOverride('?luna=0.18&alturaluna=32', true).moonAltitude).toBe(32);
+    expect(parseSceneOverride('?alturaluna=-12', true).moonAltitude).toBe(-12);
+    expect(parseSceneOverride('?alturaluna=68.5', true).moonAltitude).toBe(68.5);
+    expect(parseSceneOverride('?alturaluna=0', true).moonAltitude).toBe(0);
+  });
+
+  it('drops a value out of -90..90 or not a number, and keeps the rest of the override', () => {
+    for (const bad of ['91', '-91', 'alta', '', '1e2']) expect(parseSceneOverride(`?alturaluna=${bad}&hora=noche`, true)).toMatchObject({ time: { phase: 'noche' } });
+    for (const bad of ['91', '-91', 'alta', '', '1e2']) expect(parseSceneOverride(`?alturaluna=${bad}`, true).moonAltitude).toBeUndefined();
+  });
+
+  it('is ignored outside development', () => {
+    expect(parseSceneOverride('?alturaluna=32', false)).toEqual({});
+  });
+});

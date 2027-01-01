@@ -3,8 +3,8 @@ import { HERO_V2_ASSETS, HERO_V2_SCENE_ASSETS } from '../src/lib/hero-v2-assets'
 import { PILE_SPAN, pileWaterline } from '../src/lib/hero-v2-relief';
 import { waterGeometry } from '../src/lib/hero-v2-water';
 import { hud } from './hero-helpers';
-/** Scene and sky files under /hero/v2/; the PR 03 railings (/hero/v2/barandas/) are not scene files and have their own budget (hero-v2-barandas C10). */
-const SCENE_FILE = /^\/hero\/v2\/(?!barandas\/)/;
+/** Scene and sky files under /hero/v2/; the PR 03 railings (/hero/v2/barandas/) and the PR 05 night layer (/hero/v2/noche/) are not scene files and have their own budgets (hero-v2-barandas C10, hero-v2-noche C9). */
+const SCENE_FILE = /^\/hero\/v2\/(?!barandas\/|noche\/)/;
 
 // Cielo Vivo V2, PR 02c (odd/tasks/cielo-vivo-v2-pr02c-agua.md; C1 is covered by the existing specs, which this PR does not edit): the V2 water is ONE WebGL canvas over the
 // water band of the active scene, drawn only with `?hero=v2` on desktop.

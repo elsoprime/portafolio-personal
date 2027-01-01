@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { HERO_V2_ASSETS, HERO_V2_SCENE_ASSETS, type HeroV2Scene } from '../src/lib/hero-v2-assets';
 import { hud } from './hero-helpers';
-/** Scene and sky files under /hero/v2/; the PR 03 railings (/hero/v2/barandas/) are not scene files and have their own budget (hero-v2-barandas C10). */
-const SCENE_FILE = /^\/hero\/v2\/(?!barandas\/)/;
+/** Scene and sky files under /hero/v2/; the PR 03 railings (/hero/v2/barandas/) and the PR 05 night layer (/hero/v2/noche/) are not scene files and have their own budgets (hero-v2-barandas C10, hero-v2-noche C9). */
+const SCENE_FILE = /^\/hero\/v2\/(?!barandas\/|noche\/)/;
 
 // Cielo Vivo V2, PR 02 (odd/tasks/cielo-vivo-v2-pr02-paisajes.md, C7 and C9): the new desktop hero picks one of six scenes by phase x coverage, moved by
 // `?hora=` and `?clima=`, requests only the active scene's files, crossfades for a second between only the outgoing and the incoming scene, and keeps the PR 01 framing.

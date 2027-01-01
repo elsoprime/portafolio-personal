@@ -3,7 +3,7 @@ import { moonPosition, sunPosition } from './astro';
 import { coastVars } from './hero-fx';
 import { HERO_V2_ASSETS, type HeroV2Scene } from './hero-v2-assets';
 import { HERO_V2_RELIEF, reliefAt } from './hero-v2-relief';
-import { moonSky, moonVisibility } from './moon-sky';
+import { moonSky, moonVisibility, phaseFraction } from './moon-sky';
 import { ancudInstant, discBrightness, haloBrightness, haloRamp, sunWarmth, type TextBox } from './sun-sky';
 import type { WeatherStateName } from './weather-states';
 
@@ -293,16 +293,31 @@ export function setSkyShift(minutes: number): void {
 }
 
 /**
+ * The raw sky of the night layer (PR 05): the sun's altitude and the moon's lit fraction and altitude, in degrees, of the instants the sun and the moon use, NOT cut at the horizon or at the drawn floor of -18
+ * (`V2Sun` and `V2Moon` are null or floored there, and the Milky Way's attenuation needs the real sign and the twilight's depth).
+ */
+export type V2NightSky = { sunAltitude: number; moonFraction: number; moonAltitude: number };
+
+/**
  * The sun and the moon the hero shows, from what the HUD publishes (`t`, `weather`, and `minutes` in explorer mode) and the development `?luna` (`phase`): the one function the sun, the moon and the
  * water read, so the three agree. As in production the sun is the one of the scene minute (none from t = 1), the moon is the real one and only in the night cast (`myth` > 0, t > 0.75), weighed by it.
+ * `night` is the raw sky of the same instants (`V2NightSky`); with a forced `phase` the moon's fraction is its own and its altitude the apex of its arc, or the development `moonAltitude` (`?alturaluna`), which moves nothing drawn.
  */
-export function v2SkyState(now: Date, { scene, weather, t, minutes, phase, boxes }: { scene: HeroV2Scene; weather: WeatherStateName; t: number; minutes?: number; phase?: number; boxes?: readonly TextBox[] }): { sun: V2Sun | null; moon: V2Moon | null } {
+export function v2SkyState(
+  now: Date,
+  { scene, weather, t, minutes, phase, boxes, moonAltitude }: { scene: HeroV2Scene; weather: WeatherStateName; t: number; minutes?: number; phase?: number; boxes?: readonly TextBox[]; moonAltitude?: number },
+): { sun: V2Sun | null; moon: V2Moon | null; night: V2NightSky } {
   const instant = new Date((minutes === undefined ? now : ancudInstant(now, minutes)).getTime() + skyShift * 6e4);
+  const moonInstant = new Date(now.getTime() + skyShift * 6e4);
   const sun = t >= 1 ? null : v2Sun(instant, { scene, weather, boxes });
   const { myth } = coastVars(t);
   const sunAltitude = sunPosition(instant, ANCUD.latitude, ANCUD.longitude).altitude;
-  const moon = myth > 0 ? v2Moon(new Date(now.getTime() + skyShift * 6e4), { scene, weather, sunAltitude, phase }) : null;
-  return { sun, moon: moon && { ...moon, sight: moon.sight * myth, lit: moon.lit * myth } };
+  const moon = myth > 0 ? v2Moon(moonInstant, { scene, weather, sunAltitude, phase }) : null;
+  const night: V2NightSky =
+    phase === undefined
+      ? { sunAltitude, moonFraction: moonSky(moonInstant).fraction, moonAltitude: moonPosition(moonInstant, ANCUD.latitude, ANCUD.longitude).altitude }
+      : { sunAltitude, moonFraction: phaseFraction(phase), moonAltitude: moonAltitude ?? MOON_APEX_ALT };
+  return { sun, moon: moon && { ...moon, sight: moon.sight * myth, lit: moon.lit * myth }, night };
 }
 
 /** The values of the 02c water uniforms (x in band uv, brightness, width in band uv) for the sun and the moon; zeros while nothing shines. `sunWarm` tints the glint like the halo. */

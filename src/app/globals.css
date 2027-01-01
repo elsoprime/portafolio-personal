@@ -1052,4 +1052,10 @@ kbd { font: .85em var(--font-mono), ui-monospace, monospace; padding: 1px 6px; b
   .hero-v2-meteors i:nth-child(2) { --x: 64.696%; --y: 11.503%; --a: 35deg; --l: 5.995%; animation-delay: 210s; }
   .hero[data-motion='paused'] :is(.hero-v2-meteors, .hero-v2-moon) *, .hero[data-offscreen='true'] :is(.hero-v2-meteors, .hero-v2-moon) * { animation-play-state: paused !important; }
   @media (prefers-reduced-motion: reduce) { .hero-v2-sun i, .hero-v2-moon-glow { transition: none; } .hero-v2-moon-voladora { display: none; } }
+  /* The night of the partial night (hero-v2-night.tsx, PR 05), inside the scene's own layer so it fades with it: above the master, below the water, the sun and the moon (they sit in the later frame). The Milky Way is placed by inline
+     percentages of the frame, at most 4.1 % opaque, screen blend, cut by the mask of the painted clouds (D1, until PR 06 separates them); the canvas of the 22 stars covers the first 930 rows of the master and only adds light. */
+  .hero-v2-night { position: absolute; inset: 0; pointer-events: none; }
+  .hero-v2-night-band { position: absolute; display: block; max-width: none; mix-blend-mode: screen; mask-size: 100% 100%; -webkit-mask-size: 100% 100%; transition: opacity .65s ease; user-select: none; }
+  .hero-v2-night-stars { position: absolute; left: 0; top: 0; display: block; width: 100%; height: calc(930 / 2608 * 100%); mix-blend-mode: screen; }
+  @media (prefers-reduced-motion: reduce) { .hero-v2-night-band { transition: none; } }
 }

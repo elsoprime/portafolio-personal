@@ -1,18 +1,23 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import dynamic from 'next/dynamic';
 import { HeroV2Doors } from '@/components/hero-v2-doors';
 import { HeroV2Moon, HeroV2Meteors } from '@/components/hero-v2-moon';
 import { HeroV2Sun } from '@/components/hero-v2-sun';
 import { HeroV2Water } from '@/components/hero-v2-water';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { HERO_V2_ASSETS } from '@/lib/hero-v2-assets';
+import { nightEligible } from '@/lib/hero-v2-night';
 import { heroV2Assets, heroV2Scene, type HeroV2Scene } from '@/lib/hero-v2-scene';
+import { isElectrical } from '@/lib/hero-v2-weather';
 import { getHeroScene, subscribeHeroScene } from '@/lib/hero-scene-store';
 import { loadSceneOverride } from '@/lib/load-scene-override';
 
 /** Where phones end: the same query as the current hero's picture (hero-image.ts HERO_MEDIA). The new hero is desktop-only (S3: no mobile changes). */
 const DESKTOP = '(min-width: 901px)';
+/** PR 05: the night (Milky Way and twinkle) is its own chunk, requested only when the partial night is eligible (`nightEligible`). */
+const HeroV2Night = dynamic(() => import('@/components/hero-v2-night').then((module) => module.HeroV2Night), { ssr: false });
 /** The crossfade between the outgoing and the incoming scene (D2); `.hero-v2-scene[data-fade='in']` in globals.css runs the same time. */
 const FADE_MS = 1000;
 
@@ -30,7 +35,7 @@ const y = (value: number): string => `${(value / HERO_V2_ASSETS.height) * 100}%`
 /** A scene in the DOM. The first one is `steady`; one that replaces another waits (transparent) until its picture has loaded, then fades in over it. */
 type Layer = { scene: HeroV2Scene; ready: boolean; readyAt: number | null };
 
-function SceneLayer({ layer, fading, onReady }: { layer: Layer; fading: boolean; onReady: (scene: HeroV2Scene) => void }) {
+function SceneLayer({ layer, fading, night, onReady }: { layer: Layer; fading: boolean; night: boolean; onReady: (scene: HeroV2Scene) => void }) {
   const { scene } = layer;
   const assets = heroV2Assets(scene);
   const { widths, width, height } = HERO_V2_ASSETS;
@@ -57,6 +62,7 @@ function SceneLayer({ layer, fading, onReady }: { layer: Layer; fading: boolean;
             onLoad={() => onReady(scene)}
           />
         </picture>
+        {night ? <HeroV2Night /> : null}
       </div>
     </div>
   );
@@ -76,6 +82,9 @@ function SceneLayer({ layer, fading, onReady }: { layer: Layer; fading: boolean;
  * exist at once (a third change during the fade drops the oldest). With `prefers-reduced-motion` the swap is direct.
  *
  * PR 02d: in the same frame, after the water, the sun, the moon and the shooting stars of the active scene (hero-v2-sun.tsx, hero-v2-moon.tsx), cut by that scene's relief; the glint and the moon's path go on the water in its shader.
+ *
+ * PR 05: the partial night's scene layer carries one more layer above its master (hero-v2-night.tsx: the Milky Way and the twinkle of the 22 painted stars), mounted, and its chunk requested, only when `nightEligible`
+ * says so of the layer's scene and the HUD's weather (a layer keeps it while it fades out, so the night leaves with its picture).
  *
  * PR 02c: over the water band of the active scene sits the V2 water canvas (hero-v2-water.tsx), which gets the outgoing scene, the incoming one and the instant the
  * fade started, and replaces the water of the current hero (the stage is hidden above).
@@ -118,7 +127,7 @@ export function HeroV2() {
     <  >
       <div className='hero-v2' aria-hidden='true'>
         {layers.map((layer, i) => (
-          <SceneLayer key={layer.scene} layer={layer} fading={i > 0} onReady={markReady} />
+          <SceneLayer key={layer.scene} layer={layer} fading={i > 0} night={published !== null && nightEligible({ scene: layer.scene, weather: published.weather, electrical: published.atmosphere !== undefined && isElectrical(published.atmosphere) })} onReady={markReady} />
         ))}
         <div className='hero-v2-frame' style={{ aspectRatio: `${HERO_V2_ASSETS.width} / ${HERO_V2_ASSETS.height}` }}>
           {newest && <HeroV2Water outgoing={replacing ? (layers[0]?.scene ?? null) : null} incoming={newest.scene} fadeStart={replacing ? newest.readyAt : null} />}

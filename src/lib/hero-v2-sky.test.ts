@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import usnoFixture from './__fixtures__/usno-ancud.json';
-import { moonPosition } from './astro';
+import { moonPosition, sunPosition } from './astro';
+import { moonSky, phaseFraction } from './moon-sky';
 import { ANCUD } from './ancud-time';
 import { ancudInstant } from './sun-sky';
 import { HERO_V2_ASSETS, HERO_V2_SCENES } from './hero-v2-assets';
@@ -578,5 +579,44 @@ describe('?minuto: the shift of the instant the V2 sky uses (development)', () =
     } finally {
       setSkyShift(0);
     }
+  });
+});
+
+describe('the raw night fields of v2SkyState (PR 05): the sun\'s altitude and the moon\'s fraction and altitude, never cut', () => {
+  const at = new Date('2026-12-22T04:00:00Z');
+  const base = { scene: 'noche-parcial', weather: 'despejado', t: 1 } as const;
+
+  it('are the real ones of the instant, not the drawn ones', () => {
+    const { night } = v2SkyState(at, base);
+    expect(night.sunAltitude).toBeCloseTo(sunPosition(at, ANCUD.latitude, ANCUD.longitude).altitude, 9);
+    expect(night.moonAltitude).toBeCloseTo(moonPosition(at, ANCUD.latitude, ANCUD.longitude).altitude, 9);
+    expect(night.moonFraction).toBeCloseTo(moonSky(at).fraction, 9);
+    expect(night.sunAltitude).toBeLessThan(-18);
+  });
+
+  it('keep the altitude below the horizon and below the drawn floor of -18 degrees', () => {
+    let below: Date | undefined;
+    for (let hour = 0; hour < 24 && !below; hour++) {
+      const date = new Date(at.getTime() + hour * 60 * MINUTE);
+      if (moonPosition(date, ANCUD.latitude, ANCUD.longitude).altitude < -30) below = date;
+    }
+    if (!below) throw new Error('the moon never goes under -30 degrees in 24 h');
+    const { night, moon } = v2SkyState(below, base);
+    expect(moon).toBeNull();
+    expect(night.moonAltitude).toBeLessThan(-30);
+    expect(night.moonAltitude).toBeCloseTo(moonPosition(below, ANCUD.latitude, ANCUD.longitude).altitude, 9);
+  });
+
+  it('with a forced phase the fraction is its own and the moon sits at the apex of its arc (60 degrees), or at the development altitude', () => {
+    expect(v2SkyState(at, { ...base, phase: 0.5 }).night).toMatchObject({ moonFraction: 1, moonAltitude: 60 });
+    expect(v2SkyState(at, { ...base, phase: 0.25 }).night.moonFraction).toBeCloseTo(phaseFraction(0.25), 12);
+    expect(v2SkyState(at, { ...base, phase: 0.25, moonAltitude: 32 }).night).toMatchObject({ moonAltitude: 32 });
+    expect(v2SkyState(at, { ...base, phase: 0.25, moonAltitude: -12 }).night.moonAltitude).toBe(-12);
+  });
+
+  it('follow the scene minute for the sun, and leave sun and moon as they were', () => {
+    const twilight = v2SkyState(at, { scene: 'noche-parcial', weather: 'despejado', t: 0.9, minutes: 20 * 60 + 30 });
+    expect(twilight.night.sunAltitude).toBeCloseTo(sunPosition(ancudInstant(at, 20 * 60 + 30), ANCUD.latitude, ANCUD.longitude).altitude, 9);
+    expect(twilight.sun).toEqual(v2SkyState(at, { scene: 'noche-parcial', weather: 'despejado', t: 0.9, minutes: 20 * 60 + 30 }).sun);
   });
 });
