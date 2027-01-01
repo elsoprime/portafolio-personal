@@ -94,7 +94,7 @@ export function HeroV2() {
     });
   }, []);
 
-  const scene = selected && desktop && published ? heroV2Scene({ t: published.t, weather: published.weather }) : null;
+  const scene = selected && desktop && published ? heroV2Scene({ t: published.t, weather: published.weather, atmosphere: published.atmosphere }) : null;
   const newest = layers[layers.length - 1];
   if (scene && newest?.scene !== scene) setLayers(newest ? [newest, { scene, ready: false, readyAt: null }] : [{ scene, ready: true, readyAt: null }]);
 

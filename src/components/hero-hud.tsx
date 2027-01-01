@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { ArcOverlay, ArcSky, WeatherIcon } from '@/components/hud/arc-layers';
 import { HudPicture, moonStyle, plateVars } from '@/components/hud/hud-images';
 import { useFold } from '@/components/hud/use-fold';
@@ -9,6 +9,7 @@ import { approximateSunHours, formatClock, getAncudClock, moonPhase, scenePhase,
 import { cssVars } from '@/lib/css-vars';
 import { activeLayers, heroVars } from '@/lib/hero-fx';
 import { heroTone, midPhaseLabel, phaseLabel, sceneTimeToSlider, shouldRefreshWeather, sliderToSceneTime } from '@/lib/hero-hud';
+import { composeAtmosphere, type ForcedAtmosphere } from '@/lib/hero-v2-weather';
 import { HUD_SPRITES, moonSprite } from '@/lib/hud-assets';
 import { GEO, PLATE, astroKind, formatMinutes, hudMode, keyMinutes, minutesAtPoint, minutesToSceneTime, railPoint, sceneTimeToMinutes } from '@/lib/hud-clock';
 import type { Weather, WeatherState } from '@/lib/weather';
@@ -68,6 +69,7 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
   const [announcement, setAnnouncement] = useState('');
   const [pinned, setPinned] = useState(false);
   const [forcedMoon, setForcedMoon] = useState<number | undefined>(undefined);
+  const [forcedAtmosphere, setForcedAtmosphere] = useState<ForcedAtmosphere | undefined>(undefined);
   const [idle, setIdle] = useState(false);
   const [dragging, setDragging] = useState(false);
   const { expanded, opened, wake, poke, fold, hold } = useFold(hudRef, pinned);
@@ -105,6 +107,7 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
       if (override?.weather) setWeatherMode({ kind: 'manual', state: override.weather });
       if (override?.hud === 'abierto') setPinned(true);
       setForcedMoon(override?.moon);
+      setForcedAtmosphere(override?.atmosphere);
       setOverrideLoaded(true);
     });
     return () => {
@@ -215,6 +218,12 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
   // The WebGL water and the sun follow the same scene (time, weather, pause) through a one-way notice: the HUD stays the only time source. By hand the sun also gets the minute (G-2 D6).
   // The home sections follow the clock's minute in both modes (atmosfera-store.ts: their single visual hour travels to it).
   const sceneMinutes = timeMode.kind === 'manual' ? minutes : undefined;
+  // PR 04: the real atmosphere (code, wind, gust, cloud cover) travels with the scene only in «Tiempo real»; a simulated weather (?clima= or the explorer's choice) publishes none,
+  // so the scene is never a mix. The development parameters (?viento= ...) stand in for it, over the real data, while the weather is not simulated.
+  const atmosphere = useMemo(
+    () => (weatherMode.kind === 'live' ? composeAtmosphere(timeMode.kind === 'live' ? liveWeather : null, forcedAtmosphere) : undefined),
+    [weatherMode.kind, timeMode.kind, liveWeather, forcedAtmosphere],
+  );
   useLayoutEffect(() => {
     if (overrideLoaded && timeKnown)
       publishHeroScene({
@@ -225,8 +234,9 @@ export function HeroHud({ weather, initialClock }: { weather: Weather | null; in
         clockMinutes: minutes,
         sunrise: sun.sunrise,
         sunset: sun.sunset,
+        ...(atmosphere ? { atmosphere } : {}),
       });
-  }, [overrideLoaded, timeKnown, time.t, weatherState, paused, sceneMinutes, minutes, sun.sunrise, sun.sunset]);
+  }, [overrideLoaded, timeKnown, time.t, weatherState, paused, sceneMinutes, minutes, sun.sunrise, sun.sunset, atmosphere]);
   const kind = astroKind(time.t);
   const moon = now && kind === 'luna' ? moonSprite(forcedMoon ?? moonPhase(now)) : null;
   const rail = railPoint(minutes);

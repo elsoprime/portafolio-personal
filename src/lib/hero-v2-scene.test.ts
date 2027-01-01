@@ -70,3 +70,24 @@ describe('heroV2Assets: the files of a scene', () => {
     }
   });
 });
+
+// PR 04: with the real atmosphere the coverage comes from the WMO code and the cloud cover; without it, the PR 02 fallback stays.
+describe('heroV2Scene: real atmosphere', () => {
+  it('uses the code, not the HUD label: código 2 with strong wind (label «viento») is parcial, código 3 is cubierto', () => {
+    expect(heroV2Scene({ t: 0, weather: 'viento', atmosphere: { windSpeed: 55, weatherCode: 2 } })).toBe('dia-parcial');
+    expect(heroV2Scene({ t: 0, weather: 'viento', atmosphere: { windSpeed: 55, weatherCode: 3 } })).toBe('dia-cubierto');
+    expect(heroV2Scene({ t: 0, weather: 'nublado', atmosphere: { windSpeed: 5, weatherCode: 2 } })).toBe('dia-parcial');
+  });
+
+  it('asks the cloud cover for rain: 70 % and up is cubierto', () => {
+    expect(heroV2Scene({ t: 1, weather: 'lluvia', atmosphere: { windSpeed: 5, weatherCode: 63, cloudCover: 90 } })).toBe('noche-cubierto');
+    expect(heroV2Scene({ t: 1, weather: 'lluvia', atmosphere: { windSpeed: 5, weatherCode: 63, cloudCover: 40 } })).toBe('noche-parcial');
+  });
+
+  it('falls back to the PR 02 rule when the atmosphere cannot decide or is absent', () => {
+    expect(heroV2Scene({ t: 0, weather: 'nublado', atmosphere: { windSpeed: 55 } })).toBe('dia-cubierto');
+    expect(heroV2Scene({ t: 0, weather: 'despejado', atmosphere: { windSpeed: 55, cloudCover: 100 } })).toBe('dia-parcial');
+    expect(heroV2Scene({ t: 0, weather: 'nublado' })).toBe('dia-cubierto');
+    expect(heroV2Scene({ t: 0, weather: 'lluvia' })).toBe('dia-parcial');
+  });
+});
