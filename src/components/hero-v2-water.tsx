@@ -3,20 +3,23 @@
 import { useEffect, useRef } from 'react';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { WEATHER_FX } from '@/lib/hero-fx';
-import { getHeroScene, subscribeHeroScene } from '@/lib/hero-scene-store';
+import { getHeroScene, subscribeHeroScene, type HeroSceneState } from '@/lib/hero-scene-store';
 import type { HeroV2Scene } from '@/lib/hero-v2-assets';
-import { RIPPLE_OFF, V2_WATER_FRAGMENT, V2_WATER_VERTEX, fadeWeight, sceneNight, v2CanvasSize, v2TextureCrop, v2TextureSource, v2TextureWidth, waterGeometry, waterUniforms } from '@/lib/hero-v2-water';
+import { RIPPLE_OFF, V2_WATER_FRAGMENT, V2_WATER_VERTEX, fadeWeight, sceneNight, v2CanvasSize, v2TextureCrop, v2TextureSource, v2TextureWidth, waterGeometry, waterUniforms, type WaterInput } from '@/lib/hero-v2-water';
 import { WATER_LIMITS, guardDecision, pointerUv, waterMist, waveEnergy, type GuardDecision } from '@/lib/hero-water';
 
 /** The crossfade of hero-v2.tsx (the stylesheet runs the same second). */
 const FADE_MS = 1000;
-const UNIFORMS = ['tex0', 'tex1', 'mixw', 'time', 'energy', 'night', 'mist', 'age', 'lengthScale', 'drift', 'aspect', 'texLod', 'rampUv', 'waterline', 'hit', 'cursor', 'amp', 'rippleAmp', 'zones', 'sunGlint', 'moonPath'] as const;
+const UNIFORMS = ['tex0', 'tex1', 'mixw', 'time', 'energy', 'night', 'mist', 'age', 'lengthScale', 'drift', 'aspect', 'texLod', 'rampUv', 'waterline', 'hit', 'cursor', 'amp', 'rippleAmp', 'zones', 'sunGlint', 'moonPath', 'sunWarm'] as const;
 type Uniform = (typeof UNIFORMS)[number];
 
 type Slot = { scene: HeroV2Scene | null; texture: WebGLTexture; image: ImageBitmap | null; width: number };
 type Pipeline = { program: WebGLProgram; slots: [Slot, Slot]; at: Record<Uniform, WebGLUniformLocation | null> };
 type Inputs = { outgoing: HeroV2Scene | null; incoming: HeroV2Scene; fadeStart: number | null };
 type Ripple = { pressed: number; hit: { x: number; y: number }; cursor: { x: number; y: number } };
+type Light = NonNullable<WaterInput['light']>;
+/** How long the sun's and the moon's light is reused: they move a few pixels a minute (the sun and moon layers refresh once a minute too). */
+const LIGHT_MS = 5000;
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader | null {
   const shader = gl.createShader(type);
@@ -108,6 +111,9 @@ function pictureDone(root: HTMLElement | null, img: () => HTMLImageElement | nul
  * and the incoming one (two textures, never more) with the weight of the CSS fade. Optional polish and guarded like production's: no WebGL2, a failed shader or
  * texture, or a device that cannot hold ~30 fps (`WATER_GUARD`) leave the master as it is. It runs only on screen, with the tab visible and the HUD not paused, and
  * is not mounted with reduced motion. `?agua=quieta` (development, with `?hero=v2`) draws once with time 0 and energy 0, which must be the master (C3, C8).
+ *
+ * PR 02d: while it runs, the sun's glint and the moon's path (`v2WaterLight`, from the same `v2SkyState` the sun and moon layers read) are added in the shader under their body, through the piles' waterline and
+ * softened over the boats' reflections; frozen, no light is passed, so the band stays the master. The sky module is loaded on demand, only when the water is live.
  */
 export function HeroV2Water(inputs: Inputs) {
   const reduced = useReducedMotion();
@@ -153,6 +159,8 @@ function Water({ outgoing, incoming, fadeStart }: Inputs) {
       let elapsed = 0;
       let decision: GuardDecision = frozen ? 'run' : 'measuring';
       let pipeline = createPipeline(gl);
+      let skyLight: ((hero: HeroSceneState, scene: HeroV2Scene, energy: number) => Light) | null = null;
+      let lightCache: { at: number; key: string; value: Light } | null = null;
       let size = { width: 0, height: 0 };
       let ripple: Ripple = { pressed: -RIPPLE_OFF.age, hit: RIPPLE_OFF.hit, cursor: RIPPLE_OFF.cursor };
       const samples: number[] = [];
@@ -165,6 +173,15 @@ function Water({ outgoing, incoming, fadeStart }: Inputs) {
         return out ? (start === null ? [out] : [out, inc]) : [inc];
       };
       const slotOf = (scene: HeroV2Scene | null): number => pipeline?.slots.findIndex((slot) => slot.scene === scene && slot.image !== null) ?? -1;
+
+      /** The light of the sky for this frame, recomputed at most every LIGHT_MS or when the scene, the time or the weather change; undefined until the sky module has loaded, and when frozen. */
+      const lightFor = (hero: HeroSceneState | null, scene: HeroV2Scene, energy: number): Light | undefined => {
+        if (frozen || !skyLight || !hero) return undefined;
+        const key = `${scene}|${hero.t}|${hero.weather}|${hero.minutes ?? ''}`;
+        const at = performance.now();
+        if (!lightCache || lightCache.key !== key || at - lightCache.at > LIGHT_MS) lightCache = { at, key, value: skyLight(hero, scene, energy) };
+        return lightCache.value;
+      };
 
       /** Gives every wanted scene a slot (freeing the one no longer wanted) and loads its band. */
       const fetchWanted = (): void => {
@@ -234,6 +251,7 @@ function Water({ outgoing, incoming, fadeStart }: Inputs) {
           age: frozen ? RIPPLE_OFF.age : elapsed - ripple.pressed,
           hit: frozen ? RIPPLE_OFF.hit : ripple.hit,
           cursor: frozen ? RIPPLE_OFF.cursor : ripple.cursor,
+          light: lightFor(scene, inc, waveEnergy(fx.wind)),
         });
         const { at } = pipeline;
         gl.viewport(0, 0, size.width, size.height);
@@ -258,6 +276,7 @@ function Water({ outgoing, incoming, fadeStart }: Inputs) {
         gl.uniform4fv(at.zones, u.zones);
         gl.uniform3f(at.sunGlint, ...u.sunGlint);
         gl.uniform3f(at.moonPath, ...u.moonPath);
+        gl.uniform1f(at.sunWarm, u.sunWarm);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       };
 
@@ -381,6 +400,17 @@ function Water({ outgoing, incoming, fadeStart }: Inputs) {
 
       if (!pipeline) fallback();
       else fetchWanted();
+      if (!frozen) {
+        void import('@/lib/hero-v2-sky').then(({ v2SkyState, v2WaterLight, parseMoonPhase }) => {
+          if (disposed) return;
+          const phase = parseMoonPhase(window.location.search, process.env.NODE_ENV === 'development');
+          skyLight = (hero, scene, energy) => {
+            const { sun, moon } = v2SkyState(new Date(), { scene, weather: hero.weather, t: hero.t, minutes: hero.minutes, phase });
+            return v2WaterLight({ sun, moon, energy });
+          };
+          if (raf === 0 && decision === 'run') drawNow();
+        });
+      }
 
       return () => {
         disposed = true;

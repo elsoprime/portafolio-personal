@@ -8,6 +8,7 @@ const BIRD_KEYS = ['gaviota', 'yeco', 'posarse', 'imperial', 'zarapitos'] as con
 /**
  * Development-only way to force the scene's time of day and weather (`?hora=noche&clima=lluvia`),
  * used by the e2e screenshots, and the birds' random seed and speed (`?aves=<seed>&avesx=<speed>`, plus `&avesk=<species>` to offer only that one).
+ * `?minuto=<-720..720>` shifts the V2 sky's sun and moon that many minutes from the instant `hora` (or the real clock) gives (`?hora=amanecer&minuto=30`: 30 minutes after sunrise).
  * `?hud=abierto` starts the arc clock open and never folds it (the e2e specs use it; `plegado` starts it folded, as in production), and the
  * `?hero=v2` picks the new desktop hero (Cielo Vivo V2, hero-v2.tsx; phones keep the current one), and the
  * clock reads the moon phase `?luna` forces on the moon layer (`parseMoonPhase`). Parsed with Zod; production builds ignore it.
@@ -24,6 +25,7 @@ const normalized = z.string().transform((s) => s.normalize('NFD').replace(/[\u03
 
 const OverrideSchema = z.object({
   hora: normalized.pipe(z.enum(['dia', 'amanecer', 'atardecer', 'noche'])).optional().catch(undefined),
+  minuto: z.string().trim().regex(/^[+-]?\d+$/).transform(Number).pipe(z.number().int().min(-720).max(720)).optional().catch(undefined),
   clima: normalized.pipe(WeatherStateSchema).optional().catch(undefined),
   aves: z.coerce.number().int().min(0).optional().catch(undefined),
   avesx: z.coerce.number().min(1).max(30).optional().catch(1),
@@ -39,6 +41,8 @@ export type SceneOverride = {
   hud?: 'abierto' | 'plegado';
   hero?: 'v2';
   moon?: number;
+  /** `?minuto`: minutes to shift the V2 sky's instant from the one `hora` (or the real clock) gives. */
+  minute?: number;
 };
 
 export function parseSceneOverride(search: string, isDevelopment: boolean): SceneOverride {
@@ -47,6 +51,7 @@ export function parseSceneOverride(search: string, isDevelopment: boolean): Scen
   if (!parsed.success) return {};
   const override: SceneOverride = {};
   if (parsed.data.hora) override.time = { ...TIMES[parsed.data.hora] };
+  if (parsed.data.minuto !== undefined) override.minute = parsed.data.minuto;
   if (parsed.data.clima) override.weather = parsed.data.clima;
   if (parsed.data.aves !== undefined) override.aves = { seed: parsed.data.aves, speed: parsed.data.avesx ?? 1, ...(parsed.data.avesk ? { only: parsed.data.avesk } : {}) };
   if (parsed.data.hud) override.hud = parsed.data.hud;

@@ -261,3 +261,28 @@ describe('hero v2 water: the shaders (S3: no number of the old 1921 x 819 pictur
     expect(V2_WATER_FRAGMENT).toContain('if(mist>0.)');
   });
 });
+
+describe('hero v2 water: the sun glint and the moon path (PR 02d, C5)', () => {
+  const base = { scene: 'noche-parcial', textureWidth: 2560, canvasWidth: 1920, energy: 1, mist: 0, time: 3, mix: 1, age: 2, hit: { x: 0.3, y: 0.4 }, cursor: { x: 0.5, y: 0.6 } } as const;
+  const light = { sunGlint: [0.7, 0.4, 0.05], moonPath: [0.6, 0.3, 0.04], sunWarm: 0.8 } as const;
+
+  it('takes the values of the sky for the glint, its warmth and the path, and passes them through unchanged', () => {
+    const u = waterUniforms({ ...base, light });
+    expect([...u.sunGlint]).toEqual([0.7, 0.4, 0.05]);
+    expect([...u.moonPath]).toEqual([0.6, 0.3, 0.04]);
+    expect(u.sunWarm).toBe(0.8);
+  });
+
+  it('without a light (the default, and the frozen `?agua=quieta` state) every light is 0, so the band stays the master (02c C8)', () => {
+    const u = waterUniforms({ ...base, energy: 0, mist: 0, time: 0, ...RIPPLE_OFF });
+    expect([...u.sunGlint, ...u.moonPath, u.sunWarm]).toEqual([0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it('the shader adds both only through `d` (0 above the piles` waterline and above the horizon), tints the glint by its warmth and softens it over the boats` reflections', () => {
+    expect(V2_WATER_FRAGMENT).toContain('uniform float sunWarm');
+    expect(V2_WATER_FRAGMENT).toMatch(/col\+=sunGlint\.y\*d\*/);
+    expect(V2_WATER_FRAGMENT).toMatch(/col\+=moonPath\.y\*d\*/);
+    expect(V2_WATER_FRAGMENT).toContain('sunWarm');
+    expect(V2_WATER_FRAGMENT).toContain('boat');
+  });
+});
