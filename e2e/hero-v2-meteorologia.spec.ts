@@ -54,11 +54,16 @@ test.describe('hero v2 meteorology on desktop', () => {
     await open(page, 'clima=nublado&electrica=1&nubes=10');
     await expect(layers(page)).toHaveAttribute('data-scene', /-cubierto$/);
     await hud(page).getByRole('button', { name: 'Tiempo real' }).click();
-    await expect(layers(page)).toHaveAttribute('data-scene', /-parcial$/, { timeout: 30_000 });
-    // The explorer (the time by hand) shows the weather chips; picking one is a simulated weather, so the atmosphere goes again.
-    await hud(page).getByRole('slider', { name: 'Hora de la escena' }).fill('0');
-    await hud(page).getByRole('radio', { name: /Nublado/ }).check();
-    await expect(layers(page)).toHaveAttribute('data-scene', /-cubierto$/, { timeout: 30_000 });
+    // A scene change fades over 1 s with both layers present, so wait for the entering scene and then for the fade to settle on one layer.
+    await expect(page.locator('#hero .hero-v2-scene[data-scene$="-parcial"]')).toHaveCount(1, { timeout: 30_000 });
+    await expect(layers(page)).toHaveCount(1, { timeout: 5_000 });
+    await expect(layers(page)).toHaveAttribute('data-scene', /-parcial$/);
+    // «Modo explorador» shows the weather chips; picking one is a simulated weather, so the atmosphere goes again.
+    await hud(page).getByRole('button', { name: 'Modo explorador' }).click();
+    await hud(page).getByRole('radiogroup', { name: 'Clima de la escena' }).getByRole('radio', { name: /^Nublado/ }).click();
+    await expect(page.locator('#hero .hero-v2-scene[data-scene$="-cubierto"]')).toHaveCount(1, { timeout: 30_000 });
+    await expect(layers(page)).toHaveCount(1, { timeout: 5_000 });
+    await expect(layers(page)).toHaveAttribute('data-scene', /-cubierto$/);
   });
 
   test('C6 · the water keeps drawing with calm, a fresh wind and a gale (the energy mapping itself is pinned in hero-v2-weather.test.ts)', async ({ page }) => {
