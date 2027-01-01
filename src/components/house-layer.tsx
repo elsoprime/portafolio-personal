@@ -8,7 +8,7 @@ import { useAfterPaint } from '@/components/use-after-paint';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { HERO_ASSETS } from '@/lib/hero-assets';
 import { hotspotRect } from '@/lib/hero-layout';
-import { heroV2HouseRect, heroV2Zoom } from '@/lib/hero-v2-zoom';
+import { HERO_V2_LIGHT, heroV2HouseRect, heroV2Zoom } from '@/lib/hero-v2-zoom';
 import { houseZoom } from '@/lib/house-zoom';
 import { KITCHEN_PATH, ROOM_PATH, houseEntry, takeHouseReturn, zoomedPoint } from '@/lib/kitchen-entry';
 import type { HousePanel } from '@/types/house';
@@ -158,7 +158,7 @@ export function HouseLayer({ panels }: { panels: readonly HousePanel[] }) {
         if (trip.light && hero) {
           const size = { width: hero.clientWidth, height: hero.clientHeight };
           const v2 = hero.querySelector(':scope > .hero-v2') !== null;
-          const point = v2 ? zoomedPoint(heroV2Zoom(size, house), heroV2HouseRect(size, house), trip.light) : zoomedPoint(houseZoom(size, HERO_ASSETS, house), hotspotRect(size, HERO_ASSETS, house), trip.light);
+          const point = v2 ? zoomedPoint(heroV2Zoom(size, house), heroV2HouseRect(size, house), HERO_V2_LIGHT) : zoomedPoint(houseZoom(size, HERO_ASSETS, house), hotspotRect(size, HERO_ASSETS, house), trip.light);
           const box = hero.getBoundingClientRect();
           html.style.setProperty('--veil-x', `${Math.round(box.left + point.x)}px`);
           html.style.setProperty('--veil-y', `${Math.round(box.top + point.y)}px`);

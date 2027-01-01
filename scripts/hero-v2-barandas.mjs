@@ -24,6 +24,13 @@ const CANVAS = { width: 3840, height: 2347 };
 /** Margin around what a piece paints, in master pixels (antialias and the stroke's half width). The letters get more: their bounds depend on the system's Georgia. */
 const MARGIN = { wood: 2, lamp: 2, letters: 6 };
 
+/**
+ * Owner decision L4 («Oscurecer un poco esas letras»): the night letters of house 1 (red) do not reach 4.5:1 (C9) over the wood with the lab's ink #392012,
+ * so only `letters-1-noche` is drawn with #2b180c. Its shadow copy is #c59858 (no #392012) and the stroke #321b0c stays. Every other piece is the lab's
+ * file as it is (C4); the only difference of this one is the ink colour.
+ */
+const DARKER_INK = { from: '#392012', to: '#2b180c' };
+
 const source = process.argv[2];
 if (!source) {
   console.error('usage: node scripts/hero-v2-barandas.mjs <path to hero-lab/cielo-v2/arte/muelle/cuatro>');
@@ -68,7 +75,9 @@ async function piece(svg, kind, house, label) {
   const lab = await paintedBounds(svg);
   const m = MARGIN[kind];
   const box = { x: Math.max(0, lab.x - m) + OFFSET.x, y: Math.max(0, lab.y - m) + OFFSET.y, width: Math.min(CANVAS.width, lab.x + lab.width + m) - Math.max(0, lab.x - m), height: Math.min(CANVAS.height, lab.y + lab.height + m) - Math.max(0, lab.y - m) };
-  const body = cropped(svg, box);
+  const darker = kind === 'letters' && house === 1 && label === 'noche';
+  if (darker && !svg.includes(`fill="${DARKER_INK.from}"`)) throw new Error('the ink of letters-1-noche is not the expected one');
+  const body = cropped(darker ? svg.replace(`fill="${DARKER_INK.from}"`, `fill="${DARKER_INK.to}"`) : svg, box);
   const hash = createHash('sha256').update(body).digest('hex').slice(0, 8);
   const file = `${kind}-${house}${kind === 'wood' ? '' : `-${label}`}.${hash}.svg`;
   if (!written.has(file)) {

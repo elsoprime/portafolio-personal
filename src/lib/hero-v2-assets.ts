@@ -422,7 +422,7 @@ export const HERO_V2_DOORS = {
     ],
     "letters": [
       {
-        "file": "letters-1-noche.edfba21f.svg",
+        "file": "letters-1-noche.4e0af98f.svg",
         "x": 1709,
         "y": 1601,
         "width": 260,

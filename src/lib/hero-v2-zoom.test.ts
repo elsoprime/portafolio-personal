@@ -3,7 +3,7 @@ import { HERO_V2_ASSETS } from './hero-v2-assets';
 import { heroV2Layout } from './hero-v2-layout';
 import { ZOOM } from './house-zoom';
 import { zoomedPoint } from './kitchen-entry';
-import { heroV2HouseRect, heroV2Zoom } from './hero-v2-zoom';
+import { HERO_V2_LIGHT, heroV2HouseRect, heroV2Zoom } from './hero-v2-zoom';
 
 const SIZES = [[1920, 950], [1440, 900], [2560, 1080], [3440, 1440], [1024, 768], [1280, 1024]] as const;
 
@@ -44,4 +44,23 @@ describe('heroV2Zoom (D1): the zoom of the V2 hero toward a house', () => {
       });
     }
   }
+});
+
+describe('HERO_V2_LIGHT (L4): the warm veil starts at the centre of the lit balcony window of the yellow house', () => {
+  // Measured on the 3840 night master (noche-parcial-3840) inside the D4 box of house 1: lit glass x 0.506-0.611, y 0.365-0.523.
+  const WINDOW = { x: 2283 + 0.5585 * 525, y: 1105 + 0.444 * 595 };
+
+  for (const [width, height] of SIZES) {
+    it(`at ${width}x${height} the unzoomed point is the window centre in hero pixels (within 0.5 px)`, () => {
+      const layout = heroV2Layout(width, height);
+      const rect = heroV2HouseRect({ width, height }, 1);
+      const expected = layout.point(WINDOW.x, WINDOW.y);
+      expect(Math.abs(rect.x + HERO_V2_LIGHT.x * rect.width - expected.x)).toBeLessThan(0.5);
+      expect(Math.abs(rect.y + HERO_V2_LIGHT.y * rect.height - expected.y)).toBeLessThan(0.5);
+    });
+  }
+
+  it('is not the old picture fraction (0.55, 0.545)', () => {
+    expect(HERO_V2_LIGHT).not.toEqual({ x: 0.55, y: 0.545 });
+  });
 });

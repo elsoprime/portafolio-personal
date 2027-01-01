@@ -18,6 +18,9 @@ const SCENES = [
   { hora: 'noche', clima: 'despejado', scene: 'noche-parcial' },
 ] as const;
 
+// C4 (pixels equal to the reference of the lab's SVG at +(435, 130)) has one documented exception (owner, L4: «Oscurecer un poco esas letras»):
+// `letters-1-noche` differs from the lab only in its ink, #2b180c instead of #392012, so C9 holds for red x night. Every other piece stays exact.
+
 const doors = (page: Page) => page.locator('#hero .hero-v2-doors');
 const door = (page: Page, index: number) => page.locator(`#hero .hero-v2-door[data-house='${index}']`);
 
@@ -198,8 +201,9 @@ test.describe('hero v2 doors on desktop', () => {
       await expect(door(page, 0).locator('.hero-v2-door-lamp')).toHaveAttribute('data-set', heroV2DoorSet(scene), { timeout: 30_000 });
       await expect(door(page, 0).locator('.hero-v2-door-lamp')).toHaveCount(1, { timeout: 5000 });
       await page.addStyleTag({ content: '.hero-v2-door-letters { visibility: hidden !important; }' });
-      const fill = heroV2DoorSet(scene) === 'dia' ? [0x5b, 0x3a, 0x22] : [0x39, 0x20, 0x12];
       for (let index = 0; index < 4; index += 1) {
+        // L4: the night letters of house 0 (red) are drawn with #2b180c instead of the lab's #392012 (scripts/hero-v2-barandas.mjs).
+        const fill = heroV2DoorSet(scene) === 'dia' ? [0x5b, 0x3a, 0x22] : index === 0 ? [0x2b, 0x18, 0x0c] : [0x39, 0x20, 0x12];
         const letters = await rect(page, `#hero .hero-v2-door[data-house='${index}'] .hero-v2-door-letters`);
         const shot = await page.screenshot({ clip: letters, animations: 'disabled' });
         const worst = await page.evaluate(async ({ data, ink }) => {
