@@ -1,11 +1,16 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { HERO_V2_ASSETS, HERO_V2_SCENE_ASSETS } from '@/lib/hero-v2-assets';
+import { useReducedMotion } from '@/components/use-reduced-motion';
+import { HERO_V2_ASSETS } from '@/lib/hero-v2-assets';
+import { heroV2Assets, heroV2Scene, type HeroV2Scene } from '@/lib/hero-v2-scene';
+import { getHeroScene, subscribeHeroScene } from '@/lib/hero-scene-store';
 import { loadSceneOverride } from '@/lib/load-scene-override';
 
 /** Where phones end: the same query as the current hero's picture (hero-image.ts HERO_MEDIA). The new hero is desktop-only (S3: no mobile changes). */
 const DESKTOP = '(min-width: 901px)';
+/** The crossfade between the outgoing and the incoming scene (D2); `.hero-v2-scene[data-fade='in']` in globals.css runs the same time. */
+const FADE_MS = 1000;
 
 function subscribeDesktop(onChange: () => void): () => void {
   const query = window.matchMedia(DESKTOP);
@@ -14,40 +19,88 @@ function subscribeDesktop(onChange: () => void): () => void {
 }
 
 const srcSetOf = (files: Record<number, string>): string => HERO_V2_ASSETS.widths.map((width) => `/hero/v2/${files[width]} ${width}w`).join(', ');
-/** PR 02a derives the six scenes; the hero still shows día parcial until the scene choice of PR 02b. */
-const SCENE = HERO_V2_SCENE_ASSETS['dia-parcial'];
-const HERO_V2_FILES = SCENE.files;
-const HERO_V2_SKY_FILES = SCENE.skyFiles;
-const srcSet = srcSetOf(HERO_V2_FILES);
 const fileOf = (files: Record<number, string>, w: number): string => `/hero/v2/${files[w]}`;
-const skySrcSet = srcSetOf(HERO_V2_SKY_FILES);
 const x = (value: number): string => `${(value / HERO_V2_ASSETS.width) * 100}%`;
 const y = (value: number): string => `${(value / HERO_V2_ASSETS.height) * 100}%`;
 
-/**
- * The new desktop hero (Cielo Vivo V2, PR 01), development only and only with `?hero=v2`: it renders nothing otherwise, so the page, and every
- * phone, keeps the current hero untouched. The override is read in the browser (the page is the same HTML for every query), and while it shows
- * the CSS (`.hero-v2`, globals.css) hides the rest of the current hero except the HUD (the same one, not scaled) and the copy with its scrim.
- * The master is placed by CSS alone with the transform of hero-v2-layout.ts: full width, resting on the bottom; the frame below has the master's
- * aspect, so every box and anchor is a percentage of it. Above the master sits the lab's sky continuation (L5) at the same scale, so a hero
- * taller than 16:9 shows sky with no cut; past its top the hero takes its uniform zenith colour. Nothing here navigates (the doors are PR 03), and the sun, water, boats and clouds are later PRs.
- */
-export function HeroV2() {
-  const desktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(DESKTOP).matches, () => false);
-  const [selected, setSelected] = useState(false);
-  useEffect(() => {
-    void loadSceneOverride(window.location.search).then((override) => setSelected(override?.hero === 'v2'));
-  }, []);
-  if (!selected || !desktop) return null;
+/** A scene in the DOM. The first one is `steady`; one that replaces another waits (transparent) until its picture has loaded, then fades in over it. */
+type Layer = { scene: HeroV2Scene; ready: boolean };
+
+function SceneLayer({ layer, fading, onReady }: { layer: Layer; fading: boolean; onReady: (scene: HeroV2Scene) => void }) {
+  const { scene } = layer;
+  const assets = heroV2Assets(scene);
   const { widths, width, height } = HERO_V2_ASSETS;
   const largest = widths[widths.length - 1] ?? width;
   return (
-    <div className='hero-v2' aria-hidden='true' style={{ backgroundColor: SCENE.sky.zenith }}>
+    <div className='hero-v2-scene' data-scene={scene} data-fade={fading ? (layer.ready ? 'in' : 'wait') : 'steady'} style={{ backgroundColor: assets.sky.zenith }}>
       <div className='hero-v2-frame' style={{ aspectRatio: `${width} / ${height}` }}>
-        <img className='hero-v2-sky' src={fileOf(HERO_V2_SKY_FILES, largest)} srcSet={skySrcSet} sizes='100vw' width={width} height={HERO_V2_ASSETS.sky.height} alt='' decoding='async' draggable={false} />
+        <img className='hero-v2-sky' src={fileOf(assets.skyFiles, largest)} srcSet={srcSetOf(assets.skyFiles)} sizes='100vw' width={width} height={HERO_V2_ASSETS.sky.height} alt='' decoding='async' draggable={false} />
         <picture>
-          <img className='hero-v2-master' src={fileOf(HERO_V2_FILES, largest)} srcSet={srcSet} sizes='100vw' width={width} height={height} alt='' decoding='async' fetchPriority='high' draggable={false} />
+          <img
+            className='hero-v2-master'
+            ref={(img) => {
+              if (img?.complete && img.naturalWidth > 0) onReady(scene);
+            }}
+            src={fileOf(assets.files, largest)}
+            srcSet={srcSetOf(assets.files)}
+            sizes='100vw'
+            width={width}
+            height={height}
+            alt=''
+            decoding='async'
+            fetchPriority='high'
+            draggable={false}
+            onLoad={() => onReady(scene)}
+          />
         </picture>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The new desktop hero (Cielo Vivo V2), development only and only with `?hero=v2`: it renders nothing otherwise, so the page, and every
+ * phone, keeps the current hero untouched. The override is read in the browser (the page is the same HTML for every query), and while it shows
+ * the CSS (`.hero-v2`, globals.css) hides the rest of the current hero except the HUD (the same one, not scaled) and the copy with its scrim.
+ * Each scene is placed by CSS alone with the transform of hero-v2-layout.ts: full width, resting on the bottom; the frame below has the master's
+ * aspect, so every box and anchor is a percentage of it. Above the master sits that scene's own sky continuation (L5, D4) at the same scale, so a hero
+ * taller than 16:9 shows sky with no cut; past its top the hero takes its uniform zenith colour. Nothing here navigates (the doors are PR 03), and the sun, water, boats and clouds are later PRs.
+ *
+ * PR 02: which of the six scenes shows is `heroV2Scene` of the scene the HUD publishes (hero-scene-store.ts: the real clock and weather, or the dev `?hora=` /
+ * `?clima=`, exactly as for the current hero); nothing is drawn before the HUD has published. On a change the incoming scene is mounted (its files are
+ * requested only then: no preload of the other scenes), fades in over the outgoing one for a second and the outgoing one leaves the DOM, so at most two scenes
+ * exist at once (a third change during the fade drops the oldest). With `prefers-reduced-motion` the swap is direct.
+ */
+export function HeroV2() {
+  const desktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(DESKTOP).matches, () => false);
+  const reduced = useReducedMotion();
+  const published = useSyncExternalStore(subscribeHeroScene, getHeroScene, () => null);
+  const [selected, setSelected] = useState(false);
+  const [layers, setLayers] = useState<readonly Layer[]>([]);
+  useEffect(() => {
+    void loadSceneOverride(window.location.search).then((override) => setSelected(override?.hero === 'v2'));
+  }, []);
+
+  const scene = selected && desktop && published ? heroV2Scene({ t: published.t, weather: published.weather }) : null;
+  const newest = layers[layers.length - 1];
+  if (scene && newest?.scene !== scene) setLayers(newest ? [newest, { scene, ready: false }] : [{ scene, ready: true }]);
+
+  const replacing = layers.length > 1;
+  const settled = replacing && newest?.ready === true;
+  useEffect(() => {
+    if (!settled) return;
+    const timer = window.setTimeout(() => setLayers((current) => current.slice(-1)), reduced ? 0 : FADE_MS);
+    return () => window.clearTimeout(timer);
+  }, [settled, newest?.scene, reduced]);
+
+  if (!selected || !desktop || layers.length === 0) return null;
+  const markReady = (ready: HeroV2Scene): void => setLayers((current) => (current.some((layer) => layer.scene === ready && !layer.ready) ? current.map((layer) => (layer.scene === ready ? { ...layer, ready: true } : layer)) : current));
+  return (
+    <div className='hero-v2' aria-hidden='true'>
+      {layers.map((layer, i) => (
+        <SceneLayer key={layer.scene} layer={layer} fading={i > 0} onReady={markReady} />
+      ))}
+      <div className='hero-v2-frame' style={{ aspectRatio: `${HERO_V2_ASSETS.width} / ${HERO_V2_ASSETS.height}` }}>
         {HERO_V2_ASSETS.houses.map((box, i) => (
           <i key={i} className='hero-v2-house' data-house-box={i} style={{ left: x(box.x), top: y(box.y), width: x(box.width), height: y(box.height) }} />
         ))}
