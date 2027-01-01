@@ -76,13 +76,15 @@ test('published myths and withdrawal use an isolated production ISR cache', asyn
   let fixture: Server | undefined;
   let reservation: Server | undefined;
   try {
-    // Copy the immutable build, but not its data cache, development output or traces.
+    // Copy the immutable build, but not its data cache, development output or traces. Next writes ISR
+    // output atomically as `<file>.<uuid>.tmp` inside .next/server and unlinks it right after, so a live
+    // server can make one vanish mid-copy (ENOENT); the finished files are already linked under their final name.
     const build = join(root, '.next');
     await cp(build, join(scratch, '.next'), {
       recursive: true,
       filter: (source) => {
         const relative = source.slice(build.length).split(sep).filter(Boolean);
-        return relative.length === 0 || (!['cache', 'dev', 'trace', 'trace-build', 'standalone', 'diagnostics', 'types', 'build'].includes(relative[0] ?? '') && !source.endsWith('.map') && !source.endsWith('.nft.json'));
+        return relative.length === 0 || (!['cache', 'dev', 'trace', 'trace-build', 'standalone', 'diagnostics', 'types', 'build'].includes(relative[0] ?? '') && !source.endsWith('.map') && !source.endsWith('.tmp') && !source.endsWith('.nft.json'));
       },
     });
     await writeFile(join(scratch, 'package.json'), '{"private":true}');
