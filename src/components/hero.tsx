@@ -3,6 +3,7 @@ import { HeroHotspots } from '@/components/hero-hotspots';
 import { HeroHud } from '@/components/hero-hud';
 import { ConsoleMadera, ExplorarMadera, GithubMadera } from '@/components/hero-madera';
 import { HeroMotion } from '@/components/hero-motion';
+import { HeroV2 } from '@/components/hero-v2';
 import type { Profile } from '@/types/content';
 import { formatClock, getAncudClock } from '@/lib/ancud-time';
 import { cssVars } from '@/lib/css-vars';
@@ -46,6 +47,8 @@ export function Hero({ profile, weather }: { profile: Profile; weather: Weather 
 
       <HeroHotspots />
       <HeroMotion />
+      {/* Cielo Vivo V2 (desktop, `?hero=v2`, development only): renders nothing otherwise. */}
+      {process.env.NODE_ENV === 'development' ? <HeroV2 /> : null}
 
       <div className='hero-fade'>
         <div className='hero-copy'>

@@ -986,3 +986,18 @@ kbd { font: .85em var(--font-mono), ui-monospace, monospace; padding: 1px 6px; b
   .navbar .nav-console { margin-left: auto; }
   .nav-console kbd { display: none; }
 }
+
+/* ---------- Hero V2 (Cielo Vivo V2, PR 01): development only, `?hero=v2` (hero-v2.tsx). Desktop; the phone rules above are not touched. ---------- */
+@media (min-width: 901px) {
+  /* Everything of the current hero gives way to the new picture but the HUD and the copy with its scrim: Cielo Vivo V2 does not change how the
+     hero copy looks (owner, 2026-12-29). */
+  .hero:has(> .hero-v2) > :not(.hero-v2, .hud, .hero-fade, .hero-scrim) { display: none; }
+  .hero-v2 { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+  /* The master as wide as the hero, resting on its bottom edge (hero-v2-layout.ts); the lab's sky continuation (L5) sits right above it at the
+     same scale, and past its top the container's zenith colour, which is the extension's own top row. */
+  .hero-v2-frame { position: absolute; left: 0; bottom: 0; width: 100%; }
+  .hero-v2-master { display: block; width: 100%; height: 100%; }
+  .hero-v2-sky { position: absolute; left: 0; bottom: 100%; display: block; width: 100%; height: auto; }
+  .hero-v2-house { position: absolute; outline: 1px dashed rgb(255 255 255 / .6); outline-offset: -1px; }
+  .hero-v2-anchor { position: absolute; width: 0; height: 0; }
+}
