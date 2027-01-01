@@ -119,10 +119,10 @@ test.describe('C2 · the sun is where hero-v2-sky puts it', () => {
  * and its halo are cut by it. The pixels say it: hiding the layer changes the screen in a patch just above the line (the body is drawn there) and changes nothing in a patch just below (the mountain, the
  * hills are in front). Patches are 16 screen px (~39 master px, a disc radius is 60) from the centre, straight up and down.
  */
-async function cutBySilhouette(page: Page, layer: string, disc: string, at: Date): Promise<void> {
+async function cutBySilhouette(page: Page, layer: string, disc: string, at: Date, query = 'clima=despejado&agua=quieta'): Promise<void> {
   // Reduced motion: the forest and the mist under a patch sway, and two screenshots of a patch the sun does not touch would differ.
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await open(page, at, 'clima=despejado&agua=quieta');
+  await open(page, at, query);
   await layoutSettled(page);
   await page.waitForTimeout(1500);
   const c = await centre(page, disc);
@@ -487,5 +487,18 @@ test.describe('C7 · shooting stars', () => {
     await open(page, NIGHT, 'hora=noche&clima=despejado');
     await expect(meteors(page)).toBeHidden();
     expect(await running(page)).toBe(0);
+  });
+});
+
+test.describe('L4 · ?minuto moves the sun from the hour of its preset (development)', () => {
+  // The HUD puts `?hora=amanecer` at the sunrise of the fixed day (21 Dec, the centre 1676 at the horizon) and `minuto` moves the sky from there. Measured at 1920 x 1080: the centre crosses the Corcovado's line at +78 (the disc is ~60 px in radius).
+  test('?hora=amanecer&minuto=78: the disc is cut by the Corcovado (pixels above the line, none below); minuto=100 is in free sky, drawn whole', async ({ page }) => {
+    await cutBySilhouette(page, '.hero-v2-sun', '.hero-v2-sun-disc', DECEMBER.transit, 'hora=amanecer&clima=despejado&agua=quieta&minuto=78');
+    await open(page, DECEMBER.transit, 'hora=amanecer&clima=despejado&agua=quieta&minuto=100');
+    await layoutSettled(page);
+    const c = await centre(page, '.hero-v2-sun-disc');
+    if (!c) throw new Error('no sun layer');
+    expect(skyReliefAt(c.x) - c.y).toBeGreaterThan(120);
+    expect(await draws(page, '.hero-v2-sun', c.px)).toBe(true);
   });
 });

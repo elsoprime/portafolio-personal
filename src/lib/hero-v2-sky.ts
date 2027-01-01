@@ -286,16 +286,22 @@ export function v2Moon(date: Date, { scene, weather, sunAltitude, phase }: { sce
   };
 }
 
+/** Development `?minuto`: minutes the sky's instant is moved from the one the HUD (or the real clock) gives. `hero-v2.tsx` sets it from the override; production never does, so it stays 0. */
+let skyShift = 0;
+export function setSkyShift(minutes: number): void {
+  skyShift = minutes;
+}
+
 /**
  * The sun and the moon the hero shows, from what the HUD publishes (`t`, `weather`, and `minutes` in explorer mode) and the development `?luna` (`phase`): the one function the sun, the moon and the
  * water read, so the three agree. As in production the sun is the one of the scene minute (none from t = 1), the moon is the real one and only in the night cast (`myth` > 0, t > 0.75), weighed by it.
  */
 export function v2SkyState(now: Date, { scene, weather, t, minutes, phase, boxes }: { scene: HeroV2Scene; weather: WeatherStateName; t: number; minutes?: number; phase?: number; boxes?: readonly TextBox[] }): { sun: V2Sun | null; moon: V2Moon | null } {
-  const instant = minutes === undefined ? now : ancudInstant(now, minutes);
+  const instant = new Date((minutes === undefined ? now : ancudInstant(now, minutes)).getTime() + skyShift * 6e4);
   const sun = t >= 1 ? null : v2Sun(instant, { scene, weather, boxes });
   const { myth } = coastVars(t);
   const sunAltitude = sunPosition(instant, ANCUD.latitude, ANCUD.longitude).altitude;
-  const moon = myth > 0 ? v2Moon(now, { scene, weather, sunAltitude, phase }) : null;
+  const moon = myth > 0 ? v2Moon(new Date(now.getTime() + skyShift * 6e4), { scene, weather, sunAltitude, phase }) : null;
   return { sun, moon: moon && { ...moon, sight: moon.sight * myth, lit: moon.lit * myth } };
 }
 

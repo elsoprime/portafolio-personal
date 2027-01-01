@@ -3,6 +3,7 @@ import { z } from 'zod';
 import usnoFixture from './__fixtures__/usno-ancud.json';
 import { moonPosition } from './astro';
 import { ANCUD } from './ancud-time';
+import { ancudInstant } from './sun-sky';
 import { HERO_V2_ASSETS, HERO_V2_SCENES } from './hero-v2-assets';
 import { HERO_V2_RELIEF, reliefAt } from './hero-v2-relief';
 import {
@@ -17,6 +18,7 @@ import {
   v2ProjectSky,
   v2ReliefClip,
   skyReliefAt,
+  setSkyShift,
   v2SkyClip,
   v2SkyPoint,
   v2SkyState,
@@ -545,5 +547,36 @@ describe('the stylesheet carries the lanes of the shooting stars (the markup is 
       expect(read('l')).toBeCloseTo((lane.length / W) * 100, 2);
     });
     expect(css).toMatch(/\.hero-v2-meteors i \{[^}]*animation: meteor 420s linear 30s infinite/);
+  });
+});
+
+describe('?minuto: the shift of the instant the V2 sky uses (development)', () => {
+  const now = new Date('2026-12-21T12:00:00Z');
+  const base = { scene: 'dia-parcial', weather: 'despejado', t: 0.5 } as const;
+  const rise = 6 * 60 + 9;
+
+  it('moves the scene minute by that many minutes, before or after, and 0 or none changes nothing', () => {
+    const plain = v2SkyState(now, { ...base, minutes: rise }).sun;
+    try {
+      setSkyShift(30);
+      expect(v2SkyState(now, { ...base, minutes: rise }).sun?.x).toBeCloseTo(v2Sun(ancudInstant(now, rise + 30), base)?.x ?? NaN, 9);
+      setSkyShift(-45);
+      expect(v2SkyState(now, { ...base, minutes: 20 * 60 }).sun?.y).toBeCloseTo(v2Sun(ancudInstant(now, 20 * 60 - 45), base)?.y ?? NaN, 9);
+      setSkyShift(0);
+      expect(v2SkyState(now, { ...base, minutes: rise }).sun?.x).toBeCloseTo(plain?.x ?? NaN, 9);
+    } finally {
+      setSkyShift(0);
+    }
+  });
+
+  it('without a scene minute it shifts the real clock, and the moon goes with it', () => {
+    const night = { scene: 'noche-parcial', weather: 'despejado', t: 0.9, phase: 0.5 } as const;
+    try {
+      setSkyShift(90);
+      expect(v2SkyState(now, base).sun?.x).toBeCloseTo(v2Sun(new Date(now.getTime() + 90 * 6e4), base)?.x ?? NaN, 9);
+      expect(v2SkyState(now, night).moon?.x).toBeCloseTo(v2Moon(new Date(now.getTime() + 90 * 6e4), { scene: 'noche-parcial', weather: 'despejado', sunAltitude: -40, phase: 0.5 })?.x ?? NaN, 9);
+    } finally {
+      setSkyShift(0);
+    }
   });
 });

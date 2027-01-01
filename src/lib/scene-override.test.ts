@@ -41,3 +41,23 @@ describe('?hero=v2 (development only)', () => {
     expect(parseSceneOverride('?hero=v2', false)).toEqual({});
   });
 });
+
+describe('?minuto (development only)', () => {
+  it('reads a signed whole number of minutes, next to ?hora', () => {
+    expect(parseSceneOverride('?hora=amanecer&minuto=30', true)).toMatchObject({ time: { phase: 'amanecer' }, minute: 30 });
+    expect(parseSceneOverride('?hora=atardecer&minuto=-45', true).minute).toBe(-45);
+    expect(parseSceneOverride('?minuto=+30', true).minute).toBe(30);
+    expect(parseSceneOverride('?minuto=0', true).minute).toBe(0);
+  });
+
+  it('accepts -720 and 720 and ignores anything outside, fractions and garbage, leaving the rest alone', () => {
+    expect(parseSceneOverride('?minuto=720', true).minute).toBe(720);
+    expect(parseSceneOverride('?minuto=-720', true).minute).toBe(-720);
+    for (const bad of ['721', '-721', '1.5', 'x', '', 'NaN']) expect(parseSceneOverride(`?minuto=${bad}&hora=noche`, true)).toEqual({ time: { t: 1, morning: false, phase: 'noche' } });
+    expect(parseSceneOverride('?hora=noche', true).minute).toBeUndefined();
+  });
+
+  it('is ignored in production', () => {
+    expect(parseSceneOverride('?hora=amanecer&minuto=30', false)).toEqual({});
+  });
+});

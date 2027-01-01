@@ -86,7 +86,11 @@ export function HeroV2() {
   const [selected, setSelected] = useState(false);
   const [layers, setLayers] = useState<readonly Layer[]>([]);
   useEffect(() => {
-    void loadSceneOverride(window.location.search).then((override) => setSelected(override?.hero === 'v2'));
+    void loadSceneOverride(window.location.search).then(async (override) => {
+      // `?minuto` moves the sky's instant (development only): set before the sun, the moon and the water read it.
+      if (override?.hero === 'v2') (await import('@/lib/hero-v2-sky')).setSkyShift(override.minute ?? 0);
+      setSelected(override?.hero === 'v2');
+    });
   }, []);
 
   const scene = selected && desktop && published ? heroV2Scene({ t: published.t, weather: published.weather }) : null;
