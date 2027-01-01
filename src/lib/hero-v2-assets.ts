@@ -250,3 +250,209 @@ export const HERO_V2_SCENE_ASSETS = {
     }
   }
 } as const;
+
+// Railings of PR 03 (scripts/hero-v2-barandas.mjs). Do not edit by hand.
+export const HERO_V2_DOORS = {
+  "offset": {
+    "x": 435,
+    "y": 130
+  },
+  "canvas": {
+    "width": 3840,
+    "height": 2347
+  },
+  "wood": [
+    {
+      "file": "wood-1.1e8d0dbf.svg",
+      "x": 1704,
+      "y": 1590,
+      "width": 270,
+      "height": 72,
+      "bytes": 20825,
+      "rail": {
+        "x": 1707,
+        "y": 1593,
+        "width": 264
+      }
+    },
+    {
+      "file": "wood-2.99cdc611.svg",
+      "x": 2453,
+      "y": 1590,
+      "width": 199,
+      "height": 72,
+      "bytes": 20776,
+      "rail": {
+        "x": 2456,
+        "y": 1593,
+        "width": 193
+      }
+    },
+    {
+      "file": "wood-3.f40c8ade.svg",
+      "x": 3084,
+      "y": 1590,
+      "width": 179,
+      "height": 72,
+      "bytes": 20834,
+      "rail": {
+        "x": 3087,
+        "y": 1593,
+        "width": 173
+      }
+    },
+    {
+      "file": "wood-4.ca62e445.svg",
+      "x": 3643,
+      "y": 1590,
+      "width": 188,
+      "height": 72,
+      "bytes": 20809,
+      "rail": {
+        "x": 3646,
+        "y": 1593,
+        "width": 182
+      }
+    }
+  ],
+  "dia": {
+    "lamp": [
+      {
+        "file": "lamp-1-dia.52ad754c.svg",
+        "x": 1727,
+        "y": 1488,
+        "width": 38,
+        "height": 42,
+        "bytes": 844
+      },
+      {
+        "file": "lamp-2-dia.342b9a6e.svg",
+        "x": 2414,
+        "y": 1486,
+        "width": 38,
+        "height": 42,
+        "bytes": 844
+      },
+      {
+        "file": "lamp-3-dia.26763ad2.svg",
+        "x": 3025,
+        "y": 1486,
+        "width": 38,
+        "height": 42,
+        "bytes": 844
+      },
+      {
+        "file": "lamp-4-dia.df482877.svg",
+        "x": 3588,
+        "y": 1486,
+        "width": 38,
+        "height": 42,
+        "bytes": 844
+      }
+    ],
+    "letters": [
+      {
+        "file": "letters-1-dia.7459a50c.svg",
+        "x": 1709,
+        "y": 1601,
+        "width": 260,
+        "height": 39,
+        "bytes": 438
+      },
+      {
+        "file": "letters-2-dia.457b8bb6.svg",
+        "x": 2474,
+        "y": 1601,
+        "width": 157,
+        "height": 40,
+        "bytes": 428
+      },
+      {
+        "file": "letters-3-dia.b1378898.svg",
+        "x": 3109,
+        "y": 1601,
+        "width": 130,
+        "height": 39,
+        "bytes": 426
+      },
+      {
+        "file": "letters-4-dia.5f468418.svg",
+        "x": 3660,
+        "y": 1602,
+        "width": 154,
+        "height": 38,
+        "bytes": 422
+      }
+    ]
+  },
+  "noche": {
+    "lamp": [
+      {
+        "file": "lamp-1-noche.d1338a71.svg",
+        "x": 1608,
+        "y": 1438,
+        "width": 365,
+        "height": 280,
+        "bytes": 1068
+      },
+      {
+        "file": "lamp-2-noche.8189c0f9.svg",
+        "x": 2352,
+        "y": 1438,
+        "width": 299,
+        "height": 280,
+        "bytes": 1060
+      },
+      {
+        "file": "lamp-3-noche.9a40375e.svg",
+        "x": 2992,
+        "y": 1438,
+        "width": 270,
+        "height": 280,
+        "bytes": 1072
+      },
+      {
+        "file": "lamp-4-noche.50de38b2.svg",
+        "x": 3548,
+        "y": 1438,
+        "width": 282,
+        "height": 280,
+        "bytes": 1070
+      }
+    ],
+    "letters": [
+      {
+        "file": "letters-1-noche.edfba21f.svg",
+        "x": 1709,
+        "y": 1601,
+        "width": 260,
+        "height": 39,
+        "bytes": 438
+      },
+      {
+        "file": "letters-2-noche.9de3acd0.svg",
+        "x": 2474,
+        "y": 1601,
+        "width": 157,
+        "height": 40,
+        "bytes": 428
+      },
+      {
+        "file": "letters-3-noche.782c1b59.svg",
+        "x": 3109,
+        "y": 1601,
+        "width": 130,
+        "height": 39,
+        "bytes": 426
+      },
+      {
+        "file": "letters-4-noche.e8e5a2af.svg",
+        "x": 3660,
+        "y": 1602,
+        "width": 154,
+        "height": 38,
+        "bytes": 422
+      }
+    ]
+  }
+} as const;

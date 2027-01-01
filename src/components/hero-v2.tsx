@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { HeroV2Doors } from '@/components/hero-v2-doors';
 import { HeroV2Moon, HeroV2Meteors } from '@/components/hero-v2-moon';
 import { HeroV2Sun } from '@/components/hero-v2-sun';
 import { HeroV2Water } from '@/components/hero-v2-water';
@@ -111,23 +112,29 @@ export function HeroV2() {
     const readyAt = performance.now();
     setLayers((current) => (current.some((layer) => layer.scene === ready && !layer.ready) ? current.map((layer) => (layer.scene === ready ? { ...layer, ready: true, readyAt } : layer)) : current));
   };
+  // The doors change their lamp and letters with the scene crossfade: the outgoing scene's set until the incoming picture has loaded and starts to fade in.
+  const doorScene = newest && !newest.ready ? (layers[layers.length - 2]?.scene ?? newest.scene) : newest?.scene;
   return (
-    <div className='hero-v2' aria-hidden='true'>
-      {layers.map((layer, i) => (
-        <SceneLayer key={layer.scene} layer={layer} fading={i > 0} onReady={markReady} />
-      ))}
-      <div className='hero-v2-frame' style={{ aspectRatio: `${HERO_V2_ASSETS.width} / ${HERO_V2_ASSETS.height}` }}>
-        {newest && <HeroV2Water outgoing={replacing ? (layers[0]?.scene ?? null) : null} incoming={newest.scene} fadeStart={replacing ? newest.readyAt : null} />}
-        {newest && <HeroV2Sun scene={newest.scene} />}
-        {newest && <HeroV2Moon scene={newest.scene} />}
-        <HeroV2Meteors />
-        {HERO_V2_ASSETS.houses.map((box, i) => (
-          <i key={i} className='hero-v2-house' data-house-box={i} style={{ left: x(box.x), top: y(box.y), width: x(box.width), height: y(box.height) }} />
+    <  >
+      <div className='hero-v2' aria-hidden='true'>
+        {layers.map((layer, i) => (
+          <SceneLayer key={layer.scene} layer={layer} fading={i > 0} onReady={markReady} />
         ))}
-        {HERO_V2_ASSETS.anchors.map((anchor) => (
-          <i key={anchor.name} className='hero-v2-anchor' data-anchor={anchor.name} style={{ left: x(anchor.x), top: y(anchor.y) }} />
-        ))}
+        <div className='hero-v2-frame' style={{ aspectRatio: `${HERO_V2_ASSETS.width} / ${HERO_V2_ASSETS.height}` }}>
+          {newest && <HeroV2Water outgoing={replacing ? (layers[0]?.scene ?? null) : null} incoming={newest.scene} fadeStart={replacing ? newest.readyAt : null} />}
+          {newest && <HeroV2Sun scene={newest.scene} />}
+          {newest && <HeroV2Moon scene={newest.scene} />}
+          <HeroV2Meteors />
+          {HERO_V2_ASSETS.houses.map((box, i) => (
+            <i key={i} className='hero-v2-house' data-house-box={i} style={{ left: x(box.x), top: y(box.y), width: x(box.width), height: y(box.height) }} />
+          ))}
+          {HERO_V2_ASSETS.anchors.map((anchor) => (
+            <i key={anchor.name} className='hero-v2-anchor' data-anchor={anchor.name} style={{ left: x(anchor.x), top: y(anchor.y) }} />
+          ))}
+        </div>
       </div>
-    </div>
+      {/* PR 03: the four doors, outside the aria-hidden root and before the copy (tab order like the labels). */}
+      {doorScene && <HeroV2Doors scene={doorScene} />}
+    </>
   );
 }
