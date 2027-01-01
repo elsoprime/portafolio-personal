@@ -15,7 +15,10 @@ import type { WeatherStateName } from './weather-states';
  * bodies), with its constants measured on the V2 masters instead of the old 1921 x 819 picture. the G-1 projection module keeps its constants private, so its two formulas are
  * written again here (the test compares both maps on a grid, so they cannot drift apart):
  *  - horizon y 1685: the measured horizon of the six masters (hero-v2-relief.ts, point 4 of its header).
- *  - RISE_X 4085: the Corcovado's summit column (4085, 1138), so the sun and the moon rise behind the mountain, under its silhouette, exactly like production's volcano.
+ *  - RISE_X 4350: where the sun and the moon cross the horizon line (y 1685), on the east shore behind the Corcovado (summit (4085, 1138)). It is NOT the summit's column: the map sweeps 3.4 px left per
+ *    minute while it climbs 8, so a path that starts at 4085 leaves the silhouette at its left foot (x 3846, y 1263 on 21 December), beside the mountain and not behind it (owner, L3: «el sol al amanecer no
+ *    pasa por detras del corcovado»). Measured with the silhouette of SKY_RELIEF, minute by minute over the four USNO days (.atl/cielo-vivo-v2-pr02d/l3/candidatos.mjs): 4350 makes the centre come out of the
+ *    Corcovado's upper-left slope (December (4032, 1176), equinoxes (4005, 1193): 40-60 px under the summit) with its disc cut for 12-14 minutes; June's flat arc passes behind the last house instead (3675, 1148).
  *  - SET_X 950: left of the frame, over the west shore (production: x .205 of the picture, under the kicker; .205 * 4637). The noon column is their midpoint (2517.5).
  *  - TOP_Y 440: the highest the sun gets in the year (December noon, altitude 71.57 degrees). Measured as the height of the painted sun of `dia-parcial` (see PAINTED_LIGHT), the
  *    way production measured its own (271/1638 of the old picture); the altitude curve (TAU, ALT_MAX) is production's, so June noon (24.7 degrees) lands at y 899.
@@ -40,7 +43,7 @@ const NIGHT = -6;
 /** The altitude at which `?luna` puts the moon, the apex of its arc, degrees. */
 const MOON_APEX_ALT = 60;
 
-export const V2_SKY = { horizon: 1685, riseX: 4085, setX: 950, topY: 440 } as const;
+export const V2_SKY = { horizon: 1685, riseX: 4350, setX: 950, topY: 440 } as const;
 const NOON_X = (V2_SKY.riseX + V2_SKY.setX) / 2;
 const SPAN = (V2_SKY.riseX - V2_SKY.setX) / 2;
 
@@ -73,6 +76,37 @@ export function v2ProjectSky(altitude: number, azimuth: number, place: SkyPlace 
   return { x: NOON_X - SPAN * normalisedHourAngle(alt, azimuth, place.latitude), y: V2_SKY.horizon - (V2_SKY.horizon - V2_SKY.topY) * lift(alt) };
 }
 
+/**
+ * THE SILHOUETTE THE SUN AND THE MOON GO BEHIND. The six masters paint one landscape, but each was measured alone (hero-v2-relief.ts, LIMITS): where a far ridge is hazy or as dark as the sky the
+ * measure lies on the nearer forest, up to 150 px under the ridge (x 1100: dia-parcial 1498, atardecer-parcial 1355). A body cut by such a line is drawn in front of the hills it should set behind (L3,
+ * owner: «al atardecer no pasa por atras de las montañas»). So the body is cut by the highest ridge measured in any scene: per column, the smallest row of the six. Its vertices are the union of the six
+ * polylines'; `skyReliefAt` reads it by linear interpolation, as `reliefAt` reads a scene's, and `v2SkyClip` draws the same line.
+ */
+const SKY_RELIEF: readonly (readonly [number, number])[] = ((): readonly (readonly [number, number])[] => {
+  const scenes = Object.keys(HERO_V2_RELIEF) as HeroV2Scene[];
+  const columns = [...new Set(scenes.flatMap((scene) => HERO_V2_RELIEF[scene].polyline.map(([x]) => x)))].sort((a, b) => a - b);
+  return columns.map((x): readonly [number, number] => [x, Math.min(...scenes.map((scene) => reliefAt(scene, x)))]);
+})();
+
+/** The row of the highest measured ridge at column `x` (linear between vertices, clamped to the master's columns): the line the sun and the moon are cut by. */
+export function skyReliefAt(x: number): number {
+  const first = SKY_RELIEF[0];
+  const last = SKY_RELIEF[SKY_RELIEF.length - 1];
+  if (!first || !last) throw new Error('empty relief');
+  if (x <= first[0]) return first[1];
+  if (x >= last[0]) return last[1];
+  let low = 0;
+  let high = SKY_RELIEF.length - 1;
+  while (high - low > 1) {
+    const mid = (low + high) >> 1;
+    if ((SKY_RELIEF[mid]?.[0] ?? 0) <= x) low = mid;
+    else high = mid;
+  }
+  const a = SKY_RELIEF[low] ?? first;
+  const b = SKY_RELIEF[high] ?? last;
+  return a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]);
+}
+
 export type V2SkyPoint = {
   /** Altitude at or above h0 (-0.833 degrees). */
   above: boolean;
@@ -80,15 +114,15 @@ export type V2SkyPoint = {
   altitude: number;
   x: number;
   y: number;
-  /** The centre is behind the relief of the scene (`y > reliefAt(scene, x)`): the body is cut by the silhouette. */
+  /** The centre is behind the silhouette (`y > skyReliefAt(x)`): the body is cut by it. */
   hidden: boolean;
 };
 
-/** Where `body` is at `date` in the master, and whether the scene's relief hides its centre. */
-export function v2SkyPoint(scene: HeroV2Scene, body: 'sun' | 'moon', date: Date, place: SkyPlace = ANCUD): V2SkyPoint {
+/** Where `body` is at `date` in the master, and whether the silhouette hides its centre. `scene` is kept for the callers: the silhouette is the same on the six. */
+export function v2SkyPoint(_scene: HeroV2Scene, body: 'sun' | 'moon', date: Date, place: SkyPlace = ANCUD): V2SkyPoint {
   const { altitude, azimuth } = body === 'sun' ? sunPosition(date, place.latitude, place.longitude) : moonPosition(date, place.latitude, place.longitude);
   const { x, y } = v2ProjectSky(altitude, azimuth, place);
-  return { above: altitude >= H0_DEG, altitude: Math.max(altitude, MIN_ALTITUDE), x, y, hidden: y > reliefAt(scene, x) };
+  return { above: altitude >= H0_DEG, altitude: Math.max(altitude, MIN_ALTITUDE), x, y, hidden: y > skyReliefAt(x) };
 }
 
 /**
@@ -100,6 +134,18 @@ export function v2ReliefClip(scene: HeroV2Scene): string {
   const line = [...HERO_V2_RELIEF[scene].polyline].reverse().map(([x, y]) => `${pct(x, W)}% ${pct(y, H)}%`);
   const last = HERO_V2_RELIEF[scene].polyline[HERO_V2_RELIEF[scene].polyline.length - 1];
   const first = HERO_V2_RELIEF[scene].polyline[0];
+  return `polygon(0% -100%,100% -100%,100% ${pct(last?.[1] ?? 0, H)}%,${line.join(',')},0% ${pct(first?.[1] ?? 0, H)}%)`;
+}
+
+/**
+ * The silhouette of `skyReliefAt` as a CSS `clip-path` polygon in frame percentages, closed over the top of the frame (and 100 % above it): what is inside is the sky, so the sun and the moon, clipped by it,
+ * go behind the Corcovado, the hills and the houses (their disc and their halo are cut by the line, not just hidden when the centre goes under it).
+ */
+export function v2SkyClip(): string {
+  const pct = (value: number, total: number): string => ((value / total) * 100).toFixed(2);
+  const first = SKY_RELIEF[0];
+  const last = SKY_RELIEF[SKY_RELIEF.length - 1];
+  const line = [...SKY_RELIEF].reverse().map(([x, y]) => `${pct(x, W)}% ${pct(y, H)}%`);
   return `polygon(0% -100%,100% -100%,100% ${pct(last?.[1] ?? 0, H)}%,${line.join(',')},0% ${pct(first?.[1] ?? 0, H)}%)`;
 }
 
@@ -152,8 +198,8 @@ export type V2Sun = {
 const glintLevel = (altitude: number): number => smooth(-1, 3, altitude) * (0.6 + 0.4 * (1 - smooth(8, 50, altitude)));
 /** Strongest glint (the shader adds it to the water's colour). */
 const GLINT = 0.62;
-/** How much of a body the relief lets be seen: nothing with its centre 80 px under the silhouette, all of it 40 px above (a smooth edge for what rides on the water). */
-const seenAbove = (scene: HeroV2Scene, x: number, y: number): number => smooth(-80, 40, reliefAt(scene, x) - y);
+/** How much of a body the silhouette lets be seen: nothing with its centre 80 px under the silhouette, all of it 40 px above (a smooth edge for what rides on the water). */
+const seenAbove = (x: number, y: number): number => smooth(-80, 40, skyReliefAt(x) - y);
 
 /**
  * The sun at `date`, or null when nothing is drawn: below -6 degrees or with a sky that lets none through (lluvia, niebla). `boxes` are the copy's boxes in master widths
@@ -173,7 +219,7 @@ export function v2Sun(date: Date, { scene, weather, boxes = [] }: { scene: HeroV
     warmth: sunWarmth(altitude),
     halo: haloRamp(altitude) * haloBrightness(distance) * through,
     disc: above ? discBrightness(distance) * through * discFree(scene, x, y) : 0,
-    glint: GLINT * glintLevel(altitude) * through * seenAbove(scene, x, y),
+    glint: GLINT * glintLevel(altitude) * through * seenAbove(x, y),
   };
 }
 
@@ -231,8 +277,8 @@ export function v2Moon(date: Date, { scene, weather, sunAltitude, phase }: { sce
     x: point.x,
     y: point.y,
     altitude: point.altitude,
-    hidden: point.y > reliefAt(scene, point.x),
-    seen: seenAbove(scene, point.x, point.y),
+    hidden: point.y > skyReliefAt(point.x),
+    seen: seenAbove(point.x, point.y),
     ...shape,
     visibility,
     lit: moonLight(shape.fraction, point.altitude, sunAltitude) * visibility,

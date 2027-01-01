@@ -37,7 +37,7 @@ export function HeroV2Moon({ scene }: { scene: HeroV2Scene }) {
       if (cancelled || run !== latest) return;
       const phase = sky.parseMoonPhase(window.location.search, process.env.NODE_ENV === 'development');
       const { moon } = sky.v2SkyState(new Date(), { scene, weather: hero.weather, t: hero.t, minutes: hero.minutes, phase });
-      setShown(moon && { moon, mask: phaseMaskUrl(moon.fraction, moon.limbRotationDeg), full: moon.fraction >= sky.FULL_MOON_FRACTION, clip: sky.v2ReliefClip(scene) });
+      setShown(moon && { moon, mask: phaseMaskUrl(moon.fraction, moon.limbRotationDeg), full: moon.fraction >= sky.FULL_MOON_FRACTION, clip: sky.v2SkyClip() });
     };
 
     const unsubscribe = subscribeHeroScene(() => void update());

@@ -34,7 +34,7 @@ function measureCopy(): TextBox[] | undefined {
 type Shown = { sun: V2Sun; clip: string };
 
 /**
- * The sun of Ancud on the V2 hero (PR 02d, D-sol and D1): a halo and a disc in CSS at the place `v2Sun` gives for the instant, in the PR 01 frame and cut by the scene's relief (`v2ReliefClip`), so it
+ * The sun of Ancud on the V2 hero (PR 02d, D-sol and D1): a halo and a disc in CSS at the place `v2Sun` gives for the instant, in the PR 01 frame and cut by the highest ridge of the six masters (`v2SkyClip`, L3), so it
  * rises behind the Corcovado and sets behind the west shore. The halo is warm by altitude and dims near the copy; the disc fades out inside the painted light of the master (D1: no second disc on it). The
  * ephemeris loads on demand and the sun follows the scene minute of the HUD in explorer mode and the scene's weather, once a minute like production (hero-sun.tsx). By night (scene time 1) it renders nothing.
  */
@@ -57,7 +57,7 @@ export function HeroV2Sun({ scene }: { scene: HeroV2Scene }) {
       const sky = await import('@/lib/hero-v2-sky');
       if (cancelled || run !== latest) return;
       const { sun } = sky.v2SkyState(new Date(), { scene, weather: hero.weather, t: hero.t, minutes: hero.minutes, boxes: measureCopy() });
-      setShown(sun && { sun, clip: sky.v2ReliefClip(scene) });
+      setShown(sun && { sun, clip: sky.v2SkyClip() });
     };
 
     const unsubscribe = subscribeHeroScene(() => void update());

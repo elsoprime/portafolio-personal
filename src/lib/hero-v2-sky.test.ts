@@ -16,6 +16,8 @@ import {
   v2Moon,
   v2ProjectSky,
   v2ReliefClip,
+  skyReliefAt,
+  v2SkyClip,
   v2SkyPoint,
   v2SkyState,
   v2Sun,
@@ -59,10 +61,11 @@ const eventsOf = (body: 'sun' | 'moon'): Event[] => events.filter((e) => e.body 
 const targetX = (kind: 'rise' | 'set'): number => (kind === 'rise' ? V2_SKY.riseX : V2_SKY.setX);
 
 describe('V2 sky projection (PR 02d, C2): the map of G-1 in the 4637 x 2608 frame', () => {
-  it('the constants are the measured ones: horizon 1685, rise behind the Corcovado (summit 4085), set to the left, December noon at the painted sun', () => {
+  it('the constants are the measured ones: horizon 1685, rise on the east shore behind the Corcovado (summit 4085; L3: 4350 so the path crosses its slope), set to the left, December noon at the painted sun', () => {
     expect(V2_SKY.horizon).toBe(1685);
     expect(HERO_V2_RELIEF['dia-parcial'].horizon).toBe(V2_SKY.horizon);
-    expect(V2_SKY.riseX).toBe(4085);
+    expect(V2_SKY.riseX).toBe(4350);
+    expect(V2_SKY.riseX).toBeGreaterThan(4085);
     expect(V2_SKY.setX).toBeLessThan(0.25 * W);
     expect(V2_SKY.topY).toBeGreaterThan(300);
     expect(V2_SKY.topY).toBeLessThan(600);
@@ -121,20 +124,21 @@ describe('V2 sky projection (PR 02d, C2): the map of G-1 in the 4637 x 2608 fram
       for (const scene of HERO_V2_SCENES) {
         const p = v2SkyPoint(scene, 'sun', atUtc(date, sun.rise));
         expect(p.x).toBeGreaterThan(3880);
-        expect(p.x).toBeLessThan(4320);
+        expect(p.x).toBeLessThan(4400);
         expect(p.hidden).toBe(true);
       }
     }
   });
 
-  it('is hidden exactly when its centre is under `reliefAt` (every scene, every hour of two days)', () => {
+  it('is hidden exactly when its centre is under the silhouette, and always when it is under its scene `reliefAt` (every scene, every hour of two days)', () => {
     let hidden = 0;
     let shown = 0;
     for (const scene of HERO_V2_SCENES) {
       for (let h = 0; h < 48; h += 0.5) {
         for (const body of ['sun', 'moon'] as const) {
           const p = v2SkyPoint(scene, body, new Date(Date.UTC(2026, 5, 21) + h * HOUR));
-          expect(p.hidden).toBe(p.y > reliefAt(scene, p.x));
+          expect(p.hidden).toBe(p.y > skyReliefAt(p.x));
+          if (p.y > reliefAt(scene, p.x)) expect(p.hidden).toBe(true);
           if (p.hidden) hidden += 1;
           else shown += 1;
         }
@@ -145,6 +149,101 @@ describe('V2 sky projection (PR 02d, C2): the map of G-1 in the 4637 x 2608 fram
     // December noon is well above any roof; the summit is at (4085, 1138).
     expect(v2SkyPoint('dia-parcial', 'sun', atUtc('2026-12-21', '16:53')).hidden).toBe(false);
     expect(reliefAt('dia-parcial', 4085)).toBe(1138);
+  });
+});
+
+describe('the sun and the moon pass behind the relief (L3 of PR 02d: «el sol al amanecer no pasa por detras del corcovado y al atardecer no pasa por atras de las montañas»)', () => {
+  /** Half of the sun's disc, master px (hero-v2-sun.tsx: 2.6 % of the frame's width). */
+  const DISC_RADIUS = 0.013 * W;
+  /** Any scene: `hidden` is the same on the six masters, the sun's path is one. */
+  const SCENE = 'dia-parcial';
+  const dates = usno.days.map((d) => d.date);
+  const track = (date: string, from: 'rise' | 'set'): { m: number; x: number; y: number; hidden: boolean; gap: number }[] => {
+    const day = usno.days.find((d) => d.date === date);
+    if (!day) throw new Error(`no ${date}`);
+    const base = atUtc(date, day.sun[from]);
+    // Rising: from the USNO rise to 3 h after it; setting: the 3 h before the set. One sample a minute.
+    const [first, last] = from === 'rise' ? [0, 180] : [-180, 0];
+    const out = [];
+    for (let m = first ?? 0; m <= (last ?? 0); m += 1) {
+      const p = v2SkyPoint(SCENE, 'sun', shift(base, m));
+      out.push({ m, x: p.x, y: p.y, hidden: p.hidden, gap: skyReliefAt(p.x) - p.y });
+    }
+    return out;
+  };
+  /** Minutes in which the disc is cut by the silhouette: the centre within one radius of it. */
+  const cutMinutes = (points: { gap: number }[]): number => points.filter((p) => Math.abs(p.gap) < DISC_RADIUS).length;
+
+  it('rise: the centre comes out from behind the Corcovado (its slopes, x 3880-4300, within 250 px of the summit) in every season but June, when the flat arc passes behind the houses', () => {
+    for (const date of dates) {
+      const points = track(date, 'rise');
+      expect(points[0]?.hidden).toBe(true);
+      const out = points.find((p) => !p.hidden);
+      if (!out) throw new Error(`the sun never comes out on ${date}`);
+      if (date === '2026-06-21') continue;
+      expect(out.x).toBeGreaterThan(3880);
+      expect(out.x).toBeLessThan(4300);
+      expect(out.y).toBeLessThan(1138 + 250);
+    }
+  });
+
+  it('rise and set: the disc is cut by the silhouette for a while (10 to 70 minutes), the centre never jumps, and it crosses once', () => {
+    for (const date of dates) {
+      for (const from of ['rise', 'set'] as const) {
+        const points = track(date, from);
+        const cut = cutMinutes(points);
+        expect(cut, `${date} ${from}`).toBeGreaterThanOrEqual(10);
+        expect(cut, `${date} ${from}`).toBeLessThanOrEqual(70);
+        for (let i = 1; i < points.length; i += 1) {
+          expect(Math.hypot((points[i]?.x ?? 0) - (points[i - 1]?.x ?? 0), (points[i]?.y ?? 0) - (points[i - 1]?.y ?? 0))).toBeLessThan(20);
+        }
+        let flips = 0;
+        for (let i = 1; i < points.length; i += 1) if (points[i]?.hidden !== points[i - 1]?.hidden) flips += 1;
+        expect(flips, `${date} ${from}`).toBeLessThanOrEqual(3);
+      }
+    }
+  });
+
+  it('set: the centre goes down behind the hills of the west shore (x 700-1400) in every season, with its disc cut by them', () => {
+    for (const date of dates) {
+      const points = track(date, 'set');
+      const gone = [...points].reverse().find((p) => !p.hidden);
+      if (!gone) throw new Error(`the sun is hidden all along on ${date}`);
+      expect(gone.x).toBeGreaterThan(700);
+      expect(gone.x).toBeLessThan(1400);
+      expect(points[points.length - 1]?.hidden).toBe(true);
+    }
+  });
+
+  it('the silhouette the sun and the moon are cut by is the highest ridge measured in any scene (the six masters paint one landscape; each measure may lie on the near forest, never above the ridge)', () => {
+    for (const scene of HERO_V2_SCENES) {
+      for (let x = 0; x <= W; x += 7) expect(skyReliefAt(x)).toBeLessThanOrEqual(reliefAt(scene, x) + 1e-6);
+    }
+    // The far west hills are up to 150 px higher than the near forest the day masters were measured on; the Corcovado's summit stays.
+    expect(skyReliefAt(1100)).toBeLessThan(1360);
+    expect(reliefAt('dia-parcial', 1100)).toBeGreaterThan(1450);
+    expect(skyReliefAt(4085)).toBeLessThanOrEqual(1138);
+    expect(skyReliefAt(4085)).toBeGreaterThan(1130);
+  });
+
+  it('`hidden`, for the sun and for the moon, is the centre under that silhouette, and the clip cuts the same line (vertices within 1.5 px of it)', () => {
+    for (let h = 0; h < 72; h += 0.25) {
+      for (const body of ['sun', 'moon'] as const) {
+        const p = v2SkyPoint('atardecer-parcial', body, new Date(Date.UTC(2026, 11, 20) + h * HOUR));
+        expect(p.hidden).toBe(p.y > skyReliefAt(p.x));
+      }
+    }
+    const clip = v2SkyClip();
+    expect(clip.startsWith('polygon(0% -100%,100% -100%,')).toBe(true);
+    const inner = clip.slice('polygon('.length, -1).split(',').slice(2);
+    expect(inner.length).toBeGreaterThan(500);
+    for (const vertex of inner) {
+      const [px, py] = vertex.replace(/%/g, '').split(' ').map((v) => parseFloat(v));
+      if (px === undefined || py === undefined) throw new Error(vertex);
+      // The percentages are rounded to .01 %, half a pixel of x: on a wall, read the line within that half pixel.
+      const near = Array.from({ length: 21 }, (_, k) => (k - 10) / 20).map((dx) => Math.abs((py / 100) * HERO_V2_ASSETS.height - skyReliefAt((px / 100) * W + dx)));
+      expect(Math.min(...near)).toBeLessThan(1.5);
+    }
   });
 });
 

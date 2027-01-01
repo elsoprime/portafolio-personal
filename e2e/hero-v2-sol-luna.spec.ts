@@ -3,7 +3,9 @@ import sharp from 'sharp';
 import usno from '../src/lib/__fixtures__/usno-ancud.json';
 import { HERO_V2_ASSETS } from '../src/lib/hero-v2-assets';
 import { reliefAt } from '../src/lib/hero-v2-relief';
-import { paintedRho, v2SkyPoint, v2SkyState, v2Sun } from '../src/lib/hero-v2-sky';
+import { ANCUD } from '../src/lib/ancud-time';
+import { sunPosition } from '../src/lib/astro';
+import { paintedRho, skyReliefAt, v2Moon, v2SkyPoint, v2SkyState, v2Sun } from '../src/lib/hero-v2-sky';
 
 // Cielo Vivo V2, PR 02d (odd/tasks/cielo-vivo-v2-pr02d-sol-luna.md; C1 is covered by the existing specs, which this PR does not edit): the sun, the moon, the shooting stars and the light on the water
 // of the new desktop hero, drawn only with `?hero=v2` on desktop.
@@ -109,6 +111,93 @@ test.describe('C2 · the sun is where hero-v2-sky puts it', () => {
     expect(await draws(page, '.hero-v2-sun', c.px)).toBe(false);
     const set = v2SkyPoint('dia-parcial', 'sun', shift(DECEMBER.transit, 420));
     expect(set.x).toBeLessThan(point.x - 2000);
+  });
+});
+
+/**
+ * L3 (owner: «el sol al amanecer no pasa por detras del corcovado y al atardecer no pasa por atras de las montañas o cerros»): at the instant the centre of a body crosses the silhouette, half of its disc
+ * and its halo are cut by it. The pixels say it: hiding the layer changes the screen in a patch just above the line (the body is drawn there) and changes nothing in a patch just below (the mountain, the
+ * hills are in front). Patches are 16 screen px (~39 master px, a disc radius is 60) from the centre, straight up and down.
+ */
+async function cutBySilhouette(page: Page, layer: string, disc: string, at: Date): Promise<void> {
+  // Reduced motion: the forest and the mist under a patch sway, and two screenshots of a patch the sun does not touch would differ.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, at, 'clima=despejado&agua=quieta');
+  await layoutSettled(page);
+  await page.waitForTimeout(1500);
+  const c = await centre(page, disc);
+  if (!c) throw new Error(`no ${layer}`);
+  // The biggest change of one pixel (sum of its channels' differences): the sun's light moves a pixel by tens; the compositor's dithering when a clipped layer appears moves a few by 1 or 2.
+  expect(await largestChange(page, layer, { x: c.px.x, y: c.px.y - 16 })).toBeGreaterThan(20);
+  expect(await largestChange(page, layer, { x: c.px.x, y: c.px.y + 16 })).toBeLessThanOrEqual(4);
+}
+
+/** The largest change of any pixel of a 10 x 10 patch when `css`'s selector is hidden. */
+async function largestChange(page: Page, css: string, at: { x: number; y: number }): Promise<number> {
+  const before = await sharp(await pixels(page, at, 5)).raw().toBuffer({ resolveWithObject: true });
+  await page.addStyleTag({ content: `${css} { display: none !important; }` });
+  await page.waitForTimeout(200);
+  const after = await sharp(await pixels(page, at, 5)).raw().toBuffer();
+  await page.evaluate(() => document.head.lastElementChild?.remove());
+  const n = before.info.channels;
+  let largest = 0;
+  for (let i = 0; i < before.data.length; i += n) largest = Math.max(largest, Math.abs((before.data[i] ?? 0) - (after[i] ?? 0)) + Math.abs((before.data[i + 1] ?? 0) - (after[i + 1] ?? 0)) + Math.abs((before.data[i + 2] ?? 0) - (after[i + 2] ?? 0)));
+  return largest;
+}
+
+/** The minute (from `from`, stepping `direction` minutes) at which the centre first changes side of the silhouette: the instant the body is on the line (visible side). */
+function onTheLine(body: 'sun' | 'moon', from: Date, direction: 1 | -1, limit = 400): Date {
+  let previous = v2SkyPoint('dia-parcial', body, from).hidden;
+  for (let m = 1; m <= limit; m += 1) {
+    const at = shift(from, direction * m);
+    const hidden = v2SkyPoint('dia-parcial', body, at).hidden;
+    if (hidden !== previous) return at;
+    previous = hidden;
+  }
+  throw new Error(`${body} never crosses the silhouette`);
+}
+
+test.describe('L3 · the sun and the moon go behind the relief', () => {
+  test('sunrise (real clock, 21 Dec): the sun comes out from behind the Corcovado, its disc and halo cut by the mountain (pixels above the line, none below)', async ({ page }) => {
+    const at = onTheLine('sun', DECEMBER.rise, 1);
+    const p = v2SkyPoint('dia-parcial', 'sun', at);
+    expect(p.x).toBeGreaterThan(3880);
+    expect(p.x).toBeLessThan(4300);
+    expect(Math.abs(skyReliefAt(p.x) - p.y)).toBeLessThan(10);
+    await cutBySilhouette(page, '.hero-v2-sun', '.hero-v2-sun-disc', at);
+  });
+
+  test('sunset (real clock, 21 Dec): the sun goes down behind the hills of the west shore, its halo cut by them (pixels above the line, none below)', async ({ page }) => {
+    const set = new Date(`2026-12-22T${usno.days.find((d) => d.date === '2026-12-21')?.sun.set ?? '00:30'}:00Z`);
+    const at = onTheLine('sun', set, -1);
+    const p = v2SkyPoint('dia-parcial', 'sun', at);
+    expect(p.x).toBeGreaterThan(700);
+    expect(p.x).toBeLessThan(1400);
+    await cutBySilhouette(page, '.hero-v2-sun', '.hero-v2-sun-disc', at);
+  });
+
+  test('the moon gets the same cut: rising on the east and setting on the west, at night, its glow is cut by the silhouette', async ({ page }) => {
+    // First night of the next 60 days in which the real moon is lit (>= 40 %) and crosses the line in the dark (sun under -12 degrees): once rising, once setting.
+    const found: Record<'rise' | 'set', Date | null> = { rise: null, set: null };
+    for (let minute = 0; minute < 60 * 24 * 60 && (!found.rise || !found.set); minute += 1) {
+      const base = shift(new Date('2026-12-22T00:00:00Z'), minute);
+      for (const direction of [1, -1] as const) {
+        const kind = direction === 1 ? 'rise' : 'set';
+        if (found[kind]) continue;
+        const a = v2SkyPoint('dia-parcial', 'moon', base);
+        const b = v2SkyPoint('dia-parcial', 'moon', shift(base, direction));
+        const crossing = direction === 1 ? a.hidden && !b.hidden : !a.hidden && b.hidden;
+        if (!crossing) continue;
+        const at = direction === 1 ? shift(base, 1) : base;
+        const moon = v2Moon(at, { scene: 'noche-parcial', weather: 'despejado', sunAltitude: sunPosition(at, ANCUD.latitude, ANCUD.longitude).altitude });
+        if (moon && moon.fraction >= 0.4 && sunPosition(at, ANCUD.latitude, ANCUD.longitude).altitude < -12 && (direction === 1 ? b.x > 3900 : a.x < 1400) && moon.sight > 0.5) found[kind] = at;
+      }
+    }
+    for (const kind of ['rise', 'set'] as const) {
+      const at = found[kind];
+      if (!at) throw new Error(`no moon ${kind} in the dark with the moon lit in 60 days`);
+      await cutBySilhouette(page, '.hero-v2-moon', '.hero-v2-moon-glow', at);
+    }
   });
 });
 
