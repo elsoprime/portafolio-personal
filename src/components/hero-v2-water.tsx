@@ -5,6 +5,7 @@ import { useReducedMotion } from '@/components/use-reduced-motion';
 import { WEATHER_FX } from '@/lib/hero-fx';
 import { getHeroScene, subscribeHeroScene, type HeroSceneState } from '@/lib/hero-scene-store';
 import type { HeroV2Scene } from '@/lib/hero-v2-assets';
+import { fxWindOf, waveWind } from '@/lib/hero-v2-weather';
 import { RIPPLE_OFF, V2_WATER_FRAGMENT, V2_WATER_VERTEX, fadeWeight, sceneNight, v2CanvasSize, v2TextureCrop, v2TextureSource, v2TextureWidth, waterGeometry, waterUniforms, type WaterInput } from '@/lib/hero-v2-water';
 import { WATER_LIMITS, guardDecision, pointerUv, waterMist, waveEnergy, type GuardDecision } from '@/lib/hero-water';
 
@@ -240,18 +241,20 @@ function Water({ outgoing, incoming, fadeStart }: Inputs) {
         }
         const mix = out && started !== null ? fadeWeight((performance.now() - started) / FADE_MS) : 1;
         const fx = WEATHER_FX[scene?.weather ?? 'despejado'];
+        // PR 04: with the real atmosphere the wind (and the gust's excess, a slow wave) sets the energy; without it, the per-state value as before.
+        const energy = waveEnergy(scene?.atmosphere ? fxWindOf(waveWind(scene.atmosphere, elapsed)) : fx.wind);
         const u = waterUniforms({
           scene: inc,
           textureWidth,
           canvasWidth: next.width,
-          energy: frozen ? 0 : waveEnergy(fx.wind),
+          energy: frozen ? 0 : energy,
           mist: frozen ? 0 : waterMist(fx.mist),
           time: frozen ? 0 : elapsed,
           mix,
           age: frozen ? RIPPLE_OFF.age : elapsed - ripple.pressed,
           hit: frozen ? RIPPLE_OFF.hit : ripple.hit,
           cursor: frozen ? RIPPLE_OFF.cursor : ripple.cursor,
-          light: lightFor(scene, inc, waveEnergy(fx.wind)),
+          light: lightFor(scene, inc, energy),
         });
         const { at } = pipeline;
         gl.viewport(0, 0, size.width, size.height);

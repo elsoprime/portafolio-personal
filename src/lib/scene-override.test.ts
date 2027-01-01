@@ -61,3 +61,27 @@ describe('?minuto (development only)', () => {
     expect(parseSceneOverride('?hora=amanecer&minuto=30', false)).toEqual({});
   });
 });
+
+// PR 04 D3: development-only atmosphere parameters; production returns {} as before.
+describe('?viento ?racha ?direccion ?nubes ?electrica (development only)', () => {
+  it('reads each parameter into the atmosphere', () => {
+    expect(parseSceneOverride('?viento=55&racha=80&direccion=270&nubes=90&electrica=1', true).atmosphere).toEqual({ windSpeed: 55, windGust: 80, windDirection: 270, cloudCover: 90, electrical: true });
+    expect(parseSceneOverride('?viento=25.5', true).atmosphere).toEqual({ windSpeed: 25.5 });
+    expect(parseSceneOverride('?electrica=si', true).atmosphere).toEqual({ electrical: true });
+  });
+
+  it('is absent without any parameter and does not disturb the other parameters', () => {
+    expect(parseSceneOverride('?hora=noche', true).atmosphere).toBeUndefined();
+    expect(parseSceneOverride('?viento=20&hora=noche&clima=lluvia', true)).toMatchObject({ weather: 'lluvia', time: { phase: 'noche' }, atmosphere: { windSpeed: 20 } });
+  });
+
+  it('drops only the invalid one: negative, out of range, not numeric, unknown electrica', () => {
+    expect(parseSceneOverride('?viento=-3&racha=40&direccion=400&nubes=101&electrica=quizas', true).atmosphere).toEqual({ windGust: 40 });
+    expect(parseSceneOverride('?viento=abc&nubes=', true).atmosphere).toBeUndefined();
+    expect(parseSceneOverride('?direccion=360&nubes=0&viento=0', true).atmosphere).toEqual({ windDirection: 360, cloudCover: 0, windSpeed: 0 });
+  });
+
+  it('is ignored outside development', () => {
+    expect(parseSceneOverride('?viento=55&racha=80&electrica=1', false)).toEqual({});
+  });
+});

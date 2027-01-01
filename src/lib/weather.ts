@@ -74,6 +74,17 @@ export function weatherState(code: number, windKmh: number): WeatherState {
   return base;
 }
 
+/**
+ * The atmosphere fields (PR 04), all optional and each checked on its own: a value out of range (or of another type) leaves only that field
+ * absent and the rest valid, and a body without them (an old one cached by the CDN) still parses. Units: km/h, degrees, percent.
+ */
+const atmosphereFields = {
+  weatherCode: z.number().int().min(0).max(99).optional().catch(undefined),
+  windGust: z.number().min(0).optional().catch(undefined),
+  windDirection: z.number().min(0).max(360).optional().catch(undefined),
+  cloudCover: z.number().min(0).max(100).optional().catch(undefined),
+};
+
 /** Domain weather of Ancud: also the body of `/api/clima`, which the browser parses with this schema. */
 export const WeatherDataSchema = z.object({
   temperature: z.number(),
@@ -82,6 +93,7 @@ export const WeatherDataSchema = z.object({
   isDay: z.boolean(),
   sunrise: z.number(),
   sunset: z.number(),
+  ...atmosphereFields,
 });
 export type Weather = z.infer<typeof WeatherDataSchema>;
 
@@ -93,6 +105,9 @@ export const WeatherSchema = z
       weather_code: z.number(),
       wind_speed_10m: z.number(),
       is_day: z.number(),
+      wind_gusts_10m: atmosphereFields.windGust,
+      wind_direction_10m: atmosphereFields.windDirection,
+      cloud_cover: atmosphereFields.cloudCover,
     }),
     daily: z.object({
       sunrise: z.tuple([z.string()], z.string()),
@@ -106,6 +121,7 @@ export const WeatherSchema = z
       ctx.addIssue({ code: 'custom', message: 'sunrise or sunset is not a local timestamp', path: ['daily'] });
       return z.NEVER;
     }
+    const weatherCode = atmosphereFields.weatherCode.parse(raw.current.weather_code);
     return {
       temperature: raw.current.temperature_2m,
       state: weatherState(raw.current.weather_code, raw.current.wind_speed_10m),
@@ -113,13 +129,18 @@ export const WeatherSchema = z
       isDay: raw.current.is_day === 1,
       sunrise,
       sunset,
+      ...(weatherCode === undefined ? {} : { weatherCode }),
+      ...(raw.current.wind_gusts_10m === undefined ? {} : { windGust: raw.current.wind_gusts_10m }),
+      ...(raw.current.wind_direction_10m === undefined ? {} : { windDirection: raw.current.wind_direction_10m }),
+      ...(raw.current.cloud_cover === undefined ? {} : { cloudCover: raw.current.cloud_cover }),
     } satisfies Weather;
   });
 
 const params = new URLSearchParams({
   latitude: String(ANCUD.latitude),
   longitude: String(ANCUD.longitude),
-  current: 'temperature_2m,weather_code,wind_speed_10m,is_day',
+  current: 'temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover,is_day',
+  wind_speed_unit: 'kmh',
   daily: 'sunrise,sunset',
   timezone: ANCUD.timeZone,
   forecast_days: '1',

@@ -1,3 +1,4 @@
+import { sameAtmosphere, type HeroAtmosphere } from '@/lib/hero-v2-weather';
 import type { WeatherState } from '@/lib/weather';
 
 /**
@@ -18,6 +19,8 @@ export type HeroSceneState = {
   clockMinutes?: number;
   sunrise?: number;
   sunset?: number;
+  /** The real atmosphere (PR 04: coverage, wind, gust); absent with `?clima=` or the manual explorer, so the scene is never a mix of real and simulated weather. */
+  atmosphere?: HeroAtmosphere;
 };
 
 let current: HeroSceneState | null = null;
@@ -34,7 +37,8 @@ export function publishHeroScene(next: HeroSceneState): void {
     current.minutes === next.minutes &&
     current.clockMinutes === next.clockMinutes &&
     current.sunrise === next.sunrise &&
-    current.sunset === next.sunset
+    current.sunset === next.sunset &&
+    sameAtmosphere(current.atmosphere, next.atmosphere)
   )
     return;
   current = next;

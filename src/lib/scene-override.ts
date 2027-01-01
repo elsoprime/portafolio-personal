@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { SceneTime } from '@/lib/ancud-time';
 import { parseMoonPhase } from '@/lib/full-moon';
+import type { ForcedAtmosphere } from '@/lib/hero-v2-weather';
 import { WeatherStateSchema, type WeatherState } from '@/lib/weather';
 
 const BIRD_KEYS = ['gaviota', 'yeco', 'posarse', 'imperial', 'zarapitos'] as const;
@@ -12,6 +13,7 @@ const BIRD_KEYS = ['gaviota', 'yeco', 'posarse', 'imperial', 'zarapitos'] as con
  * `?hud=abierto` starts the arc clock open and never folds it (the e2e specs use it; `plegado` starts it folded, as in production), and the
  * `?hero=v2` picks the new desktop hero (Cielo Vivo V2, hero-v2.tsx; phones keep the current one), and the
  * clock reads the moon phase `?luna` forces on the moon layer (`parseMoonPhase`). Parsed with Zod; production builds ignore it.
+ * `?viento=<km/h>&racha=<km/h>&direccion=<0..360>&nubes=<0..100>&electrica=1` set a synthetic atmosphere (PR 04) to test the V2 hero without waiting for the real weather.
  */
 
 const TIMES = {
@@ -20,6 +22,9 @@ const TIMES = {
   atardecer: { t: 0.5, morning: false, phase: 'atardecer' },
   noche: { t: 1, morning: false, phase: 'noche' },
 } as const satisfies Record<string, SceneTime>;
+
+/** A non-negative decimal within `max`; anything else is dropped on its own. */
+const bounded = (max: number) => z.string().trim().regex(/^\d+(\.\d+)?$/).transform(Number).pipe(z.number().min(0).max(max)).optional().catch(undefined);
 
 const normalized = z.string().transform((s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
 
@@ -32,6 +37,11 @@ const OverrideSchema = z.object({
   avesk: z.enum(BIRD_KEYS).optional().catch(undefined),
   hud: normalized.pipe(z.enum(['abierto', 'plegado'])).optional().catch(undefined),
   hero: normalized.pipe(z.literal('v2')).optional().catch(undefined),
+  viento: bounded(300),
+  racha: bounded(300),
+  direccion: bounded(360),
+  nubes: bounded(100),
+  electrica: normalized.pipe(z.enum(['1', 'si', 'true'])).optional().catch(undefined),
 });
 
 export type SceneOverride = {
@@ -43,6 +53,8 @@ export type SceneOverride = {
   moon?: number;
   /** `?minuto`: minutes to shift the V2 sky's instant from the one `hora` (or the real clock) gives. */
   minute?: number;
+  /** `?viento ?racha ?direccion ?nubes ?electrica`: a synthetic atmosphere for the V2 hero (PR 04, D3). */
+  atmosphere?: ForcedAtmosphere;
 };
 
 export function parseSceneOverride(search: string, isDevelopment: boolean): SceneOverride {
@@ -56,6 +68,14 @@ export function parseSceneOverride(search: string, isDevelopment: boolean): Scen
   if (parsed.data.aves !== undefined) override.aves = { seed: parsed.data.aves, speed: parsed.data.avesx ?? 1, ...(parsed.data.avesk ? { only: parsed.data.avesk } : {}) };
   if (parsed.data.hud) override.hud = parsed.data.hud;
   if (parsed.data.hero) override.hero = parsed.data.hero;
+  const atmosphere: ForcedAtmosphere = {
+    ...(parsed.data.viento === undefined ? {} : { windSpeed: parsed.data.viento }),
+    ...(parsed.data.racha === undefined ? {} : { windGust: parsed.data.racha }),
+    ...(parsed.data.direccion === undefined ? {} : { windDirection: parsed.data.direccion }),
+    ...(parsed.data.nubes === undefined ? {} : { cloudCover: parsed.data.nubes }),
+    ...(parsed.data.electrica ? { electrical: true } : {}),
+  };
+  if (Object.keys(atmosphere).length > 0) override.atmosphere = atmosphere;
   const moon = parseMoonPhase(search, true);
   if (moon !== undefined) override.moon = moon;
   return override;

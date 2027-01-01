@@ -20,3 +20,25 @@ describe('hero scene store: the minute of the scene', () => {
     stop();
   });
 });
+
+// PR 04: the atmosphere travels with the scene only in «Tiempo real»; the store just carries it and notifies on a change by value.
+describe('hero scene store: the atmosphere', () => {
+  it('carries the atmosphere, ignores an equal one, notifies when a field or its absence changes', () => {
+    let calls = 0;
+    const stop = subscribeHeroScene(() => {
+      calls += 1;
+    });
+    const base = { t: 0.2, weather: 'despejado', paused: false } as const;
+    publishHeroScene({ ...base, atmosphere: { windSpeed: 12, windGust: 30 } });
+    const first = calls;
+    expect(getHeroScene()?.atmosphere).toEqual({ windSpeed: 12, windGust: 30 });
+    publishHeroScene({ ...base, atmosphere: { windSpeed: 12, windGust: 30 } });
+    expect(calls).toBe(first);
+    publishHeroScene({ ...base, atmosphere: { windSpeed: 12, windGust: 31 } });
+    expect(calls).toBe(first + 1);
+    publishHeroScene(base);
+    expect(calls).toBe(first + 2);
+    expect(getHeroScene()).toEqual(base);
+    stop();
+  });
+});

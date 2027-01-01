@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import fixture from './__fixtures__/open-meteo-ancud.json';
-import { OPEN_METEO_URL, WIND_THRESHOLD_KMH, WeatherSchema, fetchAncudWeather, weatherState } from './weather';
+import { OPEN_METEO_URL, WIND_THRESHOLD_KMH, WeatherDataSchema, WeatherSchema, fetchAncudWeather, weatherState } from './weather';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -67,6 +67,7 @@ describe('WeatherSchema', () => {
     expect(WeatherSchema.parse(fixture)).toEqual({
       temperature: 12.8,
       state: 'llovizna',
+      weatherCode: 51,
       windSpeed: 8.8,
       isDay: false,
       sunrise: 6.25,
@@ -81,6 +82,62 @@ describe('WeatherSchema', () => {
   it('rejects a wrong temperature type and an empty daily block', () => {
     expect(WeatherSchema.safeParse({ ...fixture, current: { ...fixture.current, temperature_2m: '12' } }).success).toBe(false);
     expect(WeatherSchema.safeParse({ ...fixture, daily: { sunrise: [], sunset: [] } }).success).toBe(false);
+  });
+});
+
+// PR 04 (meteorology): four optional fields beside the contract; each one is range-checked on its own and dropped when invalid.
+describe('WeatherSchema: optional atmosphere fields', () => {
+  const withCurrent = (extra: Record<string, unknown>) => ({ ...fixture, current: { ...fixture.current, ...extra } });
+
+  it('carries the code, gust, direction and cloud cover when present and valid', () => {
+    const parsed = WeatherSchema.parse(withCurrent({ wind_gusts_10m: 80, wind_direction_10m: 270, cloud_cover: 90 }));
+    expect(parsed).toMatchObject({ weatherCode: 51, windGust: 80, windDirection: 270, cloudCover: 90 });
+  });
+
+  it('accepts the range edges', () => {
+    expect(WeatherSchema.parse(withCurrent({ wind_gusts_10m: 0, wind_direction_10m: 360, cloud_cover: 100 }))).toMatchObject({ windGust: 0, windDirection: 360, cloudCover: 100 });
+    expect(WeatherSchema.parse(withCurrent({ wind_direction_10m: 0, cloud_cover: 0 }))).toMatchObject({ windDirection: 0, cloudCover: 0 });
+  });
+
+  it.each([
+    ['wind_gusts_10m', -1, 'windGust'],
+    ['wind_direction_10m', 361, 'windDirection'],
+    ['wind_direction_10m', -5, 'windDirection'],
+    ['cloud_cover', 101, 'cloudCover'],
+    ['cloud_cover', '80', 'cloudCover'],
+    ['cloud_cover', null, 'cloudCover'],
+  ] as const)('drops only %s=%s and keeps the rest valid', (name, value, key) => {
+    const parsed = WeatherSchema.parse(withCurrent({ wind_gusts_10m: 30, wind_direction_10m: 90, cloud_cover: 50, [name]: value }));
+    expect(parsed).not.toHaveProperty(key);
+    expect(parsed).toMatchObject({ temperature: 12.8, state: 'llovizna', windSpeed: 8.8 });
+  });
+
+  it('drops a weather code that is not a WMO-sized integer', () => {
+    expect(WeatherSchema.parse(withCurrent({ weather_code: 3.5 }))).not.toHaveProperty('weatherCode');
+    expect(WeatherSchema.parse(withCurrent({ weather_code: 100 }))).not.toHaveProperty('weatherCode');
+  });
+
+  it('leaves state, wind speed and the viento threshold as they were', () => {
+    const parsed = WeatherSchema.parse(withCurrent({ weather_code: 0, wind_speed_10m: 55, wind_gusts_10m: 80, wind_direction_10m: 270, cloud_cover: 10 }));
+    expect(parsed).toMatchObject({ state: 'viento', windSpeed: 55, weatherCode: 0 });
+  });
+});
+
+describe('WeatherDataSchema: the /api/clima body', () => {
+  const old = { temperature: 12.8, state: 'llovizna', windSpeed: 8.8, isDay: false, sunrise: 6.25, sunset: 21.4 };
+
+  it('accepts an old body without the new fields (for example one cached by the CDN)', () => {
+    expect(WeatherDataSchema.parse(old)).toEqual(old);
+  });
+
+  it('accepts the four fields, some of them, or none', () => {
+    expect(WeatherDataSchema.parse({ ...old, weatherCode: 95, windGust: 80, windDirection: 270, cloudCover: 90 })).toMatchObject({ weatherCode: 95, windGust: 80 });
+    expect(WeatherDataSchema.parse({ ...old, cloudCover: 40 })).toEqual({ ...old, cloudCover: 40 });
+  });
+
+  it('drops an out-of-range field without invalidating the body', () => {
+    const parsed = WeatherDataSchema.parse({ ...old, windGust: -3, windDirection: 400, cloudCover: 55 });
+    expect(parsed).toEqual({ ...old, cloudCover: 55 });
   });
 });
 
@@ -99,7 +156,8 @@ describe('fetchAncudWeather', () => {
     expect(url).toBe(OPEN_METEO_URL);
     expect(parsed.searchParams.get('latitude')).toBe('-41.8667');
     expect(parsed.searchParams.get('longitude')).toBe('-73.8167');
-    expect(parsed.searchParams.get('current')).toBe('temperature_2m,weather_code,wind_speed_10m,is_day');
+    expect(parsed.searchParams.get('current')).toBe('temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,cloud_cover,is_day');
+    expect(parsed.searchParams.get('wind_speed_unit')).toBe('kmh');
     expect(parsed.searchParams.get('daily')).toBe('sunrise,sunset');
     expect(parsed.searchParams.get('timezone')).toBe('America/Santiago');
     expect(parsed.searchParams.get('forecast_days')).toBe('1');
